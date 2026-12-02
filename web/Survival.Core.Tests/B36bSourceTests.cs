@@ -26,6 +26,20 @@ public class B36bSourceTests
     }
 
     /// <summary>
+    /// 合同 12 条验收都有对应测试（对照表在 doc/开发记录/B36b 岗位与人物、城市底图轮廓.md「合同验收对照」）：合同新增或改号时这里先红，提醒补测试。
+    /// </summary>
+    [Test]
+    public void ContractAcceptanceIds_AllMapped()
+    {
+        var ids = ((Newtonsoft.Json.Linq.JArray)SourceText.Contract("b36b-q956-q960-actor-recruit-ui.json")["acceptance"]!).Select(x => (string)x["id"]!).ToArray();
+        Assert.That(ids, Is.EqualTo(new[]
+        {
+            "B36B-Q956-01", "B36B-Q956-02", "B36B-Q956-03", "B36B-Q957-01", "B36B-Q957-02", "B36B-Q957-03",
+            "B36B-Q958-01", "B36B-Q958-02", "B36B-Q959-01", "B36B-Q959-02", "B36B-Q960-01", "B36B-Q960-02",
+        }));
+    }
+
+    /// <summary>
     /// B36B-Q956-03（Q956「Q920的主角其他小头像头脸裁窗不变，正常大立绘不变」）：本批只动地点人物卡图位；
     /// 主角小头像仍走头脸裁窗 ActorFace、对白大肖像仍原 Portrait（配对：人物卡仍用全身 Figure）。
     /// </summary>

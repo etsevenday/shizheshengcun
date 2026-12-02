@@ -99,6 +99,8 @@ public class B36bPersonCardUiTests : WebTestBase
         Assert.That(lin.QuerySelector(".oc-badge")!.TextContent, Is.EqualTo("固定同行者"));
         Assert.That(lin.QuerySelectorAll(".oc-body .oc-line")[0].TextContent, Is.EqualTo("固定同行者 · 营区巡路"));
         Assert.That(Art(lin), Is.EqualTo("actor:npc_lin_zhao"));
+        Assert.That(lin.QuerySelector("[data-pt=npc-talk] strong")!.TextContent, Is.EqualTo("交谈"), "原交谈／邀约入口不变（RN01 交谈后才登记同行）");
+        Assert.That(lin.QuerySelector("[data-pt=npc-talk]")!.HasAttribute("aria-disabled"), Is.False);
         var xu = cut.Find("#npc-npc_xu_an");
         Assert.That(xu.QuerySelector(".oc-head b")!.TextContent, Is.EqualTo("许安 · 公事务协调员"));
         Assert.That(Art(xu), Is.EqualTo("actor:npc_xu_an"));

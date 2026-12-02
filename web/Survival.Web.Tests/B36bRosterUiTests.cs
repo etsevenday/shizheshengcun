@@ -48,7 +48,7 @@ public class B36bRosterUiTests : WebTestBase
         Assert.That(cand.TextContent, Is.EqualTo(Contract.B36b("roster.candidateHeading")));
         Assert.That(cand.NextElementSibling!.ClassList.Contains("rc-cards"), Is.True, "小标题只标候选区");
         Assert.That(cut.Find(".recruit-panel h3 small").TextContent, Does.EndWith("· 查看不耗时"), "原段头保留");
-        Assert.That(cut.Find(".recruit-panel").TextContent, Does.Contain(v.OpenText));
+        Assert.That(cut.Find(".recruit-panel").TextContent, Does.Contain(v.OpenText).And.Contain(v.CostText), "开放句与登记耗时说明保留");
     }
 
     /// <summary>B36B-Q958-01：已用 1、上限 3 时仍写原「1/3」，不改成剩余数「2」（登记一名进营区广场候补后）。</summary>
@@ -135,6 +135,28 @@ public class B36bRosterUiTests : WebTestBase
         Assert.That(S.GameMinute, Is.EqualTo(minute), "展开与选择不耗时");
         Assert.That(S.Main, Is.Null, "不开工登记");
         Assert.That(E.RecruitPreview(S).Candidates.Select(c => c.Status), Is.All.EqualTo("available"), "不登记");
+    }
+
+    /// <summary>
+    /// B36B-Q959-02（可测部分）：本批没有正式本人组合图（Q835／B37 未到），名册卡仍是过渡态；登记入队后本人图仍按 Q884 统一问号（glyph:unknown），
+    /// 不拿职业模板图冒充本人，入队前后候选的性别与外观资料不变（不重抽）。正式图到位后撤短标属 B37，本批未做。
+    /// </summary>
+    [Test]
+    public async Task Q959_02_JoinedStillUnknown_NoReroll()
+    {
+        var cut = Shelter();
+        var c0 = S.Recruit.Candidates[0];
+        var identity = E.RecruitPreview(S).Candidates[0].IdentityText;
+        cut.FindAll("[data-pt=rc-pick-dest]")[0].Click();
+        cut.Find("[data-pt=rc-dest-reserve]").Change(true);
+        await cut.Find("[data-pt=rc-register]").ClickAsync(new MouseEventArgs());
+        AckAll();
+        var after = S.Recruit.Candidates.Single(c => c.CandidateId == c0.CandidateId);
+        Assert.That(after.Status, Is.EqualTo("recruited"));
+        Assert.That(after.ActorId, Is.Not.Null);
+        Assert.That(S.Roster.Single(r => r.ActorId == after.ActorId).IsRandom, Is.True);
+        Assert.That(Survival.Web.Services.ActorArt.ForActor(Survival.Web.Services.ArtAssets.Catalog, S, after.ActorId!), Is.EqualTo(Survival.Web.Services.ActorArt.Unknown), "Q884 入队问号过渡不变");
+        Assert.That(E.RecruitPreview(S).Candidates.Single(c => c.CandidateId == c0.CandidateId).IdentityText, Is.EqualTo(identity), "外观资料不重抽");
     }
 
     /// <summary>B36B-Q959-01：候选卡职业模板图——清单 recruitTemplate:{模板}、读屏「{职业模板名}（职业示意）」、图上短标「职业示意」，不加解释句；本局真实姓名在图下资料里。</summary>
