@@ -22,10 +22,14 @@ internal static class Contract
         Assert.That(hits, Has.Length.EqualTo(1), "合同应唯一：" + fileName);
         using var doc = JsonDocument.Parse(File.ReadAllText(hits[0]));
         var node = doc.RootElement;
-        foreach (var part in path.Split('.')) node = node.GetProperty(part);
+        // B36b：纯数字段按数组下标取（如 dutyPanel.badges.0）
+        foreach (var part in path.Split('.')) node = int.TryParse(part, out var i) ? node[i] : node.GetProperty(part);
         return node.GetString()!;
     }
 
     /// <summary>B36a 次要答复合同（02 Q950—Q955）。</summary>
     public static string B36a(string path) => Text("b36a-q950-q955-ui-copy.json", path);
+
+    /// <summary>B36b 人物卡、岗位事项与名册合同（Q956—Q960）。</summary>
+    public static string B36b(string path) => Text("b36b-q956-q960-actor-recruit-ui.json", path);
 }

@@ -17,135 +17,160 @@
     var npc = e.CityNpc(npcId);
     var services = e.CityServicesOf(s, npcId);
     var quests = e.CityPanelQuests(s, npcId);   // Q317：接取与工作按钮的行动占用原因用事项盘统一句
-    var absent = npc != null && s.City.Absent.Contains(npcId);
+    // B36b（Q957 A、Q826 A）：当班身份与岗位卡同源（在岗原人／代班接续员、真实原岗位名、势力、在岗／代班、离岗句）；换当班后按当前身份刷新
+    var duty = e.CityPostIdentity(s, npcId);
+    var dutyArt = duty == null ? null : ActorArt.ForNpc(ArtAssets.Catalog, npcId, duty.Substitute);
 }
 
-<div class="sub-panel city-panel" role="dialog" aria-label="事项">
+@* B36b（S14 Q957 A、Q817 A、Q827 A、Q829 A；逐字稿 P07e「岗位事项」「当班人员」「事项」「委托」「当前进度」「交谈」「返回」）：
+   盘标题统一「岗位事项」，删去原副标「{势力} · {代}{岗位} · 查看不耗时」；左栏「当班人员」放当班人全身图、「{当班人名} · {岗位名}」、势力、在岗／代班（代班悬停「{原人名}已不在岗」）；
+   右侧最上是原岗位短句「{当班人名}：{短句}」，下面先「事项」（服务，名册／鉴定仍是盘内段落）、后「委托」（主线／委托／同行邀约），空的分区不显示。
+   B68（Q1045-02）：本盘不挂帮助角标。 *@
+<div class="sub-panel city-panel" role="dialog" aria-label="岗位事项">
     <div class="sub-head">
         <div>
-            <h2>@(absent ? "机构当班接续员" : npc?.Name ?? "事项")</h2>
-            <span class="sub">@(npc == null ? "" : $"{e.FactionName(npc.FactionId)} · {(absent ? "代" : "")}{npc.Role}") · 查看不耗时</span>
+            <h2>岗位事项</h2>
         </div>
         <button class="secondary" @onclick="Close">@G.PanelCloseLabel<EscCap On="@(G.EscOwner == EscOwner.Panel)" /></button>
     </div>
-    <div class="sub-body city-body" data-wheel="y">
-        @if (npc != null)
+    <div class="sub-body city-body post-split">
+        @if (duty != null)
         {
-            <p class="city-offer"><b>@(absent ? "机构当班接续员" : npc.Name)：</b>@e.CityOfferLine(npcId)</p>
+            <aside class="post-duty" data-pt="post-duty" aria-label="当班人员">
+                <h3>当班人员</h3>
+                <div class="post-duty-art" data-pt="post-duty-art">@ArtAssets.Figure(dutyArt!, "post-duty-fig", ActorArt.AltText(dutyArt!, duty.Speaker))</div>
+                <b class="post-duty-name" data-pt="post-duty-name">@duty.CardTitle</b>
+                <span class="post-duty-faction" data-pt="post-duty-faction">@duty.FactionName</span>
+                <span class="post-duty-mark @(duty.Substitute ? "sub" : "")" data-pt="post-duty-mark" title="@(duty.Substitute ? duty.AbsentNote : null)">@duty.Mark</span>
+            </aside>
         }
-        @* B15：这名岗位名下的主线与委托（正式名、状态、下一步；接取与交谈同效，0 分钟；完成后可回看，不重发奖励） *@
-        @foreach (var q in quests)
-        {
-            var qid = q.Id;
-            var qbusy = G.Running ? GameEngine.CityBusyText : null;
-            var qkey = Peek.Card("city-q-" + qid);
-            var qstate = $"{q.KindLabel} · {q.StatusText}{(q.ChoiceLabel != null ? $" · {q.ChoiceLabel}" : "")}{(q.Retro ? " · 旧档追认" : "")}";
-            <section class="city-svc city-quest @(q.Status)" data-peek="@qkey">
-                <h3>@q.Title <small>@qstate</small></h3>
-                @QuestLines(q)
-                @* B42：悬停事项时右栏显示同一事项的原公开内容（只读，不含接取／工作等按钮） *@
-                <PeekSource Key="@qkey" Title="@q.Title" State="@qstate" Body="@QuestLines(q)" />
-                <div class="btn-row">
-                    @if (q.AcceptHere)
+        <div class="post-main" data-wheel="y">
+            @if (npc != null)
+            {
+                <p class="city-offer"><b>@(duty?.Speaker ?? npc.Name)：</b>@e.CityOfferLine(npcId)</p>
+            }
+            @if (services.Count > 0)
+            {
+                <h3 class="post-sec" data-pt="post-sec-items">事项</h3>
+            }
+            @foreach (var v in services.Where(x => e.IsAppraisalService(x.Id)))
+            {
+                @* B18：鉴定所三项在专用面板里分页办理（R07 X3.6） *@
+                <AppraisalPanel Title="@v.Title" NpcLine="@v.NpcLine" />
+            }
+            @foreach (var v in services.Where(x => e.IsRecruitService(x.Id)))
+            {
+                @* B19：收容所周期候选与退役在专用面板里办理（R08 RC3/RC4） *@
+                <RecruitPanel Title="@v.Title" NpcLine="@v.NpcLine" />
+            }
+            @foreach (var v in services.Where(x => !e.IsAppraisalService(x.Id) && !e.IsRecruitService(x.Id)))
+            {
+                var id = v.Id;
+                var pickTarget = PickedTarget(v);
+                var pickChoice = PickedChoice(v);
+                var t = v.Targets.FirstOrDefault(x => x.ActorId == pickTarget);
+                var c = v.Choices.FirstOrDefault(x => x.Id == pickChoice);
+                var why = v.Blocked ?? (v.NeedsTarget && t?.Blocked != null ? t.BlockedLine ?? $"{t.Name}：{t.Blocked}" : null)
+                          ?? (v.Choices.Count > 0 && c == null ? "先选一项。" : null)
+                          ?? c?.Blocked
+                          ?? (G.Running ? GameEngine.CityBusyText : null);
+                @* B38b（N02 附录 §2、Q285 选 A）：服务名下依次为岗位短句、对象与选项、耗时与费用、完成结果（EffectText，缺失时才用 Summary，只出现一次）、
+                   实际限制与原确认区；普通按钮“{服务名}（{工时}）”，打开类沿原动词 *@
+                var skey = Peek.Card("city-s-" + id);
+                <section class="city-svc @(v.Implemented ? "" : "pending")" data-peek="@skey">
+                    <h3>@v.Title</h3>
+                    <PeekSource Key="@skey" Title="@v.Title" Body="@SvcLines(v)" />
+                    @if (!string.IsNullOrEmpty(v.NpcLine)) { <p class="city-line">“@v.NpcLine”</p> }
+                    @if (v.NeedsTarget && v.Implemented)
                     {
-                        var why = q.AcceptBlocked ?? qbusy;
-                        <GateButton Class="primary" Name="接取（0分钟）" Blocked="@why" Title="接取（0分钟，与交谈同效）" OnClick="() => G.AcceptQuest(qid)">接取（0分钟）</GateButton>
-                        @if (why != null) { <span class="muted small">@why</span> }
+                        <div class="city-targets">
+                            @foreach (var x in v.Targets)
+                            {
+                                var aid = x.ActorId;
+                                <label class="@(x.Blocked != null ? "muted" : "")" title="@(x.Blocked ?? x.Detail)">
+                                    <input type="radio" name="@($"tgt-{id}")" checked="@(aid == pickTarget)" @onchange="() => SetTarget(id, aid)" />
+                                    <b>@x.Name</b>
+                                    @* BM10（Q752）：换药目标真实濒死——原预估前两个相邻标签「濒死」「致死抵抗{抵抗率}」，与队伍栏（Q750）同一写法 *@
+                                    @if (x.DyingResist != null) {<text> </text><b class="danger-text" title="@GameEngine.DyingIconText">@GameEngine.DyingWord</b><text> </text><span class="dying-res">@x.DyingResist</span>}
+                                    <span class="small">@x.Detail</span>
+                                    @if (x.Blocked != null) { <em class="warn-text small">（@x.Blocked）</em> }
+                                </label>
+                            }
+                        </div>
                     }
-                    @if (q.WorkLabel != null)
+                    @if (v.Choices.Count > 0 && v.Implemented)
                     {
-                        var why = q.WorkBlocked ?? qbusy;
-                        <GateButton Class="primary" Name="@q.WorkLabel" Blocked="@why" Title="@q.WorkLabel" OnClick="() => QuestWork(qid)">@q.WorkLabel</GateButton>
-                        @if (why != null) { <span class="muted small">@why</span> }
+                        <div class="btn-row">
+                            @foreach (var ch in v.Choices)
+                            {
+                                var cid = ch.Id;
+                                @* B23：公开抄录完全已知的资料包禁用（灰色，原因写在悬停与按钮下） *@
+                                <GateButton Class="@($"{(cid == pickChoice ? "primary" : "secondary")} {(ch.Blocked != null ? "btn-off" : "")}")" Name="@ch.Label" Blocked="@ch.Blocked"
+                                            Title="@ch.Label" data-choice="@cid" OnClick="() => SetChoice(id, cid)">@ch.Label</GateButton>
+                            }
+                        </div>
+                        @foreach (var ch in v.Choices.Where(x => x.Blocked != null)) { <p class="muted small">@ch.Label：@ch.Blocked</p> }
                     }
-                    @if (q.CanReview)
-                    {
-                        <button class="secondary" title="回看对白（0分钟，不重发奖励）" @onclick="() => G.ReviewQuest(qid)">回看</button>
-                    }
-                    @if (q.HasNote)
-                    {
-                        <button class="secondary" title="回看外部医疗线索（0分钟）" @onclick="() => G.ReviewQuest(qid, true)">外部医疗线索</button>
-                    }
-                </div>
-            </section>
-        }
-        @foreach (var v in services.Where(x => e.IsAppraisalService(x.Id)))
-        {
-            @* B18：鉴定所三项在专用面板里分页办理（R07 X3.6） *@
-            <AppraisalPanel Title="@v.Title" NpcLine="@v.NpcLine" />
-        }
-        @foreach (var v in services.Where(x => e.IsRecruitService(x.Id)))
-        {
-            @* B19：收容所周期候选与退役在专用面板里办理（R08 RC3/RC4） *@
-            <RecruitPanel Title="@v.Title" NpcLine="@v.NpcLine" />
-        }
-        @foreach (var v in services.Where(x => !e.IsAppraisalService(x.Id) && !e.IsRecruitService(x.Id)))
-        {
-            var id = v.Id;
-            var pickTarget = PickedTarget(v);
-            var pickChoice = PickedChoice(v);
-            var t = v.Targets.FirstOrDefault(x => x.ActorId == pickTarget);
-            var c = v.Choices.FirstOrDefault(x => x.Id == pickChoice);
-            var why = v.Blocked ?? (v.NeedsTarget && t?.Blocked != null ? t.BlockedLine ?? $"{t.Name}：{t.Blocked}" : null)
-                      ?? (v.Choices.Count > 0 && c == null ? "先选一项。" : null)
-                      ?? c?.Blocked
-                      ?? (G.Running ? GameEngine.CityBusyText : null);
-            @* B38b（N02 附录 §2、Q285 选 A）：服务名下依次为岗位短句、对象与选项、耗时与费用、完成结果（EffectText，缺失时才用 Summary，只出现一次）、
-               实际限制与原确认区；普通按钮“{服务名}（{工时}）”，打开类沿原动词 *@
-            var skey = Peek.Card("city-s-" + id);
-            <section class="city-svc @(v.Implemented ? "" : "pending")" data-peek="@skey">
-                <h3>@v.Title</h3>
-                <PeekSource Key="@skey" Title="@v.Title" Body="@SvcLines(v)" />
-                @if (!string.IsNullOrEmpty(v.NpcLine)) { <p class="city-line">“@v.NpcLine”</p> }
-                @if (v.NeedsTarget && v.Implemented)
-                {
-                    <div class="city-targets">
-                        @foreach (var x in v.Targets)
-                        {
-                            var aid = x.ActorId;
-                            <label class="@(x.Blocked != null ? "muted" : "")" title="@(x.Blocked ?? x.Detail)">
-                                <input type="radio" name="@($"tgt-{id}")" checked="@(aid == pickTarget)" @onchange="() => SetTarget(id, aid)" />
-                                <b>@x.Name</b>
-                                @* BM10（Q752）：换药目标真实濒死——原预估前两个相邻标签「濒死」「致死抵抗{抵抗率}」，与队伍栏（Q750）同一写法 *@
-                                @if (x.DyingResist != null) {<text> </text><b class="danger-text" title="@GameEngine.DyingIconText">@GameEngine.DyingWord</b><text> </text><span class="dying-res">@x.DyingResist</span>}
-                                <span class="small">@x.Detail</span>
-                                @if (x.Blocked != null) { <em class="warn-text small">（@x.Blocked）</em> }
-                            </label>
-                        }
-                    </div>
-                }
-                @if (v.Choices.Count > 0 && v.Implemented)
-                {
+                    @SvcFacts(v)
                     <div class="btn-row">
-                        @foreach (var ch in v.Choices)
+                        @* B35a1（Q930 B；Q968 A 定稿 R305：「使用营区工坊（0分钟）」「使用试制工坊（0分钟）」）：工坊服务办完不再打开制作页，提交按钮改用通用格式「{服务名}（{工时}）」 *@
+                        @{ var startLabel = v.StartLabel ?? $"{v.Title}（{v.TimeText}）"; }
+                        <GateButton Class="primary" Name="@startLabel" Blocked="@why" Title="@($"办理：{v.Title}")" OnClick="() => Do(id, pickTarget, pickChoice)">
+                            @startLabel
+                        </GateButton>
+                        @if (why != null) { <span class="muted small">@why</span> }
+                    </div>
+                </section>
+            }
+            @* B15：这名岗位名下的主线与委托（正式名、状态、当前进度；接取与交谈同效，0 分钟；完成后可回看，不重发奖励）。B36b（Q827 A）：排在事项之后 *@
+            @if (quests.Count > 0)
+            {
+                <h3 class="post-sec" data-pt="post-sec-quests">委托</h3>
+            }
+            @foreach (var q in quests)
+            {
+                var qid = q.Id;
+                var qbusy = G.Running ? GameEngine.CityBusyText : null;
+                var qkey = Peek.Card("city-q-" + qid);
+                var qstate = $"{q.KindLabel} · {q.StatusText}{(q.ChoiceLabel != null ? $" · {q.ChoiceLabel}" : "")}{(q.Retro ? " · 旧档追认" : "")}";
+                <section class="city-svc city-quest @(q.Status)" data-peek="@qkey">
+                    <h3>@q.Title <small>@qstate</small></h3>
+                    @QuestLines(q)
+                    @* B42：悬停事项时右栏显示同一事项的原公开内容（只读，不含接取／工作等按钮） *@
+                    <PeekSource Key="@qkey" Title="@q.Title" State="@qstate" Body="@QuestLines(q)" />
+                    <div class="btn-row">
+                        @if (q.AcceptHere)
                         {
-                            var cid = ch.Id;
-                            @* B23：公开抄录完全已知的资料包禁用（灰色，原因写在悬停与按钮下） *@
-                            <GateButton Class="@($"{(cid == pickChoice ? "primary" : "secondary")} {(ch.Blocked != null ? "btn-off" : "")}")" Name="@ch.Label" Blocked="@ch.Blocked"
-                                        Title="@ch.Label" data-choice="@cid" OnClick="() => SetChoice(id, cid)">@ch.Label</GateButton>
+                            var why = q.AcceptBlocked ?? qbusy;
+                            <GateButton Class="primary" Name="接取（0分钟）" Blocked="@why" Title="接取（0分钟，与交谈同效）" OnClick="() => G.AcceptQuest(qid)">接取（0分钟）</GateButton>
+                            @if (why != null) { <span class="muted small">@why</span> }
+                        }
+                        @if (q.WorkLabel != null)
+                        {
+                            var why = q.WorkBlocked ?? qbusy;
+                            <GateButton Class="primary" Name="@q.WorkLabel" Blocked="@why" Title="@q.WorkLabel" OnClick="() => QuestWork(qid)">@q.WorkLabel</GateButton>
+                            @if (why != null) { <span class="muted small">@why</span> }
+                        }
+                        @if (q.CanReview)
+                        {
+                            <button class="secondary" title="回看对白（0分钟，不重发奖励）" @onclick="() => G.ReviewQuest(qid)">回看</button>
+                        }
+                        @if (q.HasNote)
+                        {
+                            <button class="secondary" title="回看外部医疗线索（0分钟）" @onclick="() => G.ReviewQuest(qid, true)">外部医疗线索</button>
                         }
                     </div>
-                    @foreach (var ch in v.Choices.Where(x => x.Blocked != null)) { <p class="muted small">@ch.Label：@ch.Blocked</p> }
-                }
-                @SvcFacts(v)
-                <div class="btn-row">
-                    @* B35a1（Q930 B；Q968 A 定稿 R305：「使用营区工坊（0分钟）」「使用试制工坊（0分钟）」）：工坊服务办完不再打开制作页，提交按钮改用通用格式「{服务名}（{工时}）」 *@
-                    @{ var startLabel = v.StartLabel ?? $"{v.Title}（{v.TimeText}）"; }
-                    <GateButton Class="primary" Name="@startLabel" Blocked="@why" Title="@($"办理：{v.Title}")" OnClick="() => Do(id, pickTarget, pickChoice)">
-                        @startLabel
-                    </GateButton>
-                    @if (why != null) { <span class="muted small">@why</span> }
-                </div>
-            </section>
-        }
+                </section>
+            }
+        </div>
     </div>
 </div>
 
 @code {
-    /// <summary>事项条目的原说明行（盘内与 B42 右栏悬停共用同一片段）。</summary>
+    /// <summary>事项条目的原说明行（盘内与 B42 右栏悬停共用同一片段）。B36b（Q900 A）：未结算行标签「下一步：」改「当前进度：」，已结算「结果：」不变。</summary>
     private RenderFragment QuestLines(QuestView q) => __builder =>
     {
-        <p class="city-summary">@(q.Status == "done" ? "结果：" : "下一步：")@q.Step</p>
+        <p class="city-summary">@(q.Status == "done" ? "结果：" : "当前进度：")@q.Step</p>
         @if (!string.IsNullOrEmpty(q.WorkHint)) { <p class="small muted">@q.WorkHint</p> }
         @if (q.Status == "locked" && q.AcceptBlocked != null) { <p class="small muted">@q.AcceptBlocked</p> }
     };
