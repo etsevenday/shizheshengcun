@@ -117,6 +117,10 @@ public class B35a2aStationFuelUiTests : WebTestBase
         var src = $"card:{ItemInstance.Carried}|charcoal|{coal.InstanceId}";
         var map = JObject.Parse(dc.DragBegin(src, new[] { "fac:forge" }));
         Assert.That(((bool)map["fac:forge"]!["ok"]!, (string)map["fac:forge"]!["label"]!), Is.EqualTo((true, "添加燃料 · 木炭")));
+        // 试玩修复（B35A2-Q995-01）：燃料落点不让拖影追加“按住 Shift 松手可选数量”与「选数量 Shift」键帽（drag.js 只在 qty 为真时追加）；对照：拖到地面放下的多份落点仍为真
+        Assert.That((bool)map["fac:forge"]!["qty"]!, Is.False, "燃料落点无 Shift 提示");
+        var ground = JObject.Parse(dc.DragBegin(src, new[] { $"zone:{S.Ground}" }));
+        Assert.That(ground.Properties().Select(p => (bool)p.Value["qty"]!), Is.EqualTo(new[] { true }), "对照：放到地面仍可 Shift 选数量");
         var r = JObject.Parse(dc.DragDrop(src, "fac:forge", 0, false));
         Assert.That((bool)r["ok"]!, Is.True);
         Assert.That(G.PendingDrop, Is.Not.Null, "普通松手也开数量窗");

@@ -527,9 +527,15 @@
 .craft-tabs .craft-site span { display: flex; flex-direction: column; min-width: 0; }
 .craft-tabs .craft-site small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* B35a2a（S14 Q945 A）：设施块下的本座燃料行与「添加燃料」 */
-.craft-tabs .craft-site-fuel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 8px 6px; font-size: var(--fs-aux); }
-.craft-tabs .craft-site-fuel button { padding: 2px 8px; min-height: 28px; }
-.craft-tabs .craft-site-fuel small { flex-basis: 100%; }
+.craft-tabs .craft-site-fuel { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 2px 8px; padding: 0 8px 6px; font-size: var(--fs-aux); }
+.craft-tabs .craft-site-fuel button { padding: 2px 8px; min-height: 28px; white-space: nowrap; }
+/* B35a2a 试玩修复：原因小字（「无木炭。」等）原为浏览器 small 缩到 11.67px，改用辅助字号令牌（14px，Q327 不写零散像素字号），单独占第二行 */
+.craft-tabs .craft-site-fuel small { grid-column: 1 / -1; font-size: var(--fs-aux); }
+/* B35a2a 试玩修复（1280×720 陶窑有批次时设施块被挤成「制作设施」折行、「陶窑」竖排、状态截断）：
+   页签行里有设施块时，「制作设施」、设施块、燃料块按内容宽度不被压缩、不折字；一行放不下时页签整体换到下一行（不再横向挤压） */
+.craft-tabs:has(.craft-site) { flex-wrap: wrap; overflow-x: visible; align-items: center; }
+.craft-tabs > .craft-site-cap, .craft-tabs > .craft-site, .craft-tabs > .craft-site-fuel { flex: 0 0 auto; max-width: 100%; }
+.craft-tabs > .craft-site-cap, .craft-tabs .craft-site b, .craft-tabs .craft-site-fuel > span { white-space: nowrap; }
 
 /* ───── B51c2b／B59a 试玩修复 M1137：被动设施面板只盖①②（S11／S14 §Q778、Q1028 答复）时的紧凑排版 ─────
    S14 FACPROC-A11「主要动作与关闭可见，长内容内部滚动，不卡屏外、不遮唯一确认」：①②在 1280×720 只有约 288px 高，

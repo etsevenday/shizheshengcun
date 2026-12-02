@@ -53,7 +53,8 @@ public sealed class DragController
                 label = i.Label,
                 reason = i.Reason,
                 fall = i.FallThrough,
-                qty = i.Ok && i.Quantifiable,
+                // B35a2a 试玩修复（S14 Q995 A「添加燃料 · {燃料名}」、Q941 A 普通松手也开数量窗）：松手本就开数量窗的落点不追加“按住 Shift 松手可选数量”与「选数量 Shift」键帽
+                qty = i.Ok && i.Quantifiable && !i.AskQuantity,
             };
         }
         return JsonConvert.SerializeObject(map);

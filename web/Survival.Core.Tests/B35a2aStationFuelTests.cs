@@ -278,6 +278,20 @@ public class B35a2aStationFuelTests : TestBase
     // ───────────── 存档 60→61 ─────────────
 
     /// <summary>
+    /// B35a2a 试玩修复（1280×720 陶窑有批次时左侧设施块被挤：「制作设施」折行、「陶窑」竖排、状态截断；原因小字 11.67px）：
+    /// 页签行有设施块时换行排、三块不被压缩不折字；燃料原因小字用辅助字号令牌（14px，≥12px）、单占第二行。布局在样式里，这里只守住规则（网页壳实测见试玩场景 b35a2a-fuel-stock）。
+    /// </summary>
+    [Test]
+    public void PlayFix_FuelBlockCss_NoSqueeze_Why12px()
+    {
+        var css = SourceText.Web("wwwroot/css/cards.css");
+        Assert.That(css, Does.Contain(".craft-tabs:has(.craft-site) { flex-wrap: wrap; overflow-x: visible; align-items: center; }"));
+        Assert.That(css, Does.Contain(".craft-tabs > .craft-site-cap, .craft-tabs > .craft-site, .craft-tabs > .craft-site-fuel { flex: 0 0 auto; max-width: 100%; }"));
+        Assert.That(css, Does.Contain(".craft-tabs > .craft-site-cap, .craft-tabs .craft-site b, .craft-tabs .craft-site-fuel > span { white-space: nowrap; }"));
+        Assert.That(css, Does.Contain(".craft-tabs .craft-site-fuel small { grid-column: 1 / -1; font-size: var(--fs-aux); }"), "辅助字号令牌 14px（≥12px）");
+    }
+
+    /// <summary>
     /// 60→61（开发假设 B35a2a-A6）：进行中的锻炉制作，旧档把燃料炭与原料炭一起按本行动预留在地面——读档后燃料份额（燃料×份数）移进营地锻炉库存并按本行动预留，
     /// 原料炭仍按本行动预留；完成一次核销两边。重复读档不变。
     /// </summary>
