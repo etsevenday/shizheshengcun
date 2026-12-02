@@ -532,3 +532,14 @@ button .kc, .wasteland button kbd.kc { color: inherit; border-color: currentColo
 .help-badge:disabled { opacity: .45; cursor: default; }
 .rail-head > .help-badge { align-self: flex-start; margin-left: auto; }
 .apop-head > .help-badge, .st-pop-head > .help-badge { margin-left: 0; }
+/* B68 试玩修复（M1201）：
+   ① 被动设施面板（火堆／柴炉加工菜单、晾制架、陶窑、固定净水台）紧凑表头里 cards.css「.sub-head button」的 min-height 32px／padding 2px 12px
+      比 .help-badge 更具体，把角标撑成 26×32；这里用更具体的选择器还原成正方形，不动那条规则下的其他按钮。
+   ② 角标不参与撑高标题行：上下各收 4px 外边距（只缩它占的行高，视觉中线不变），标题行高度与加角标前一致。
+   ③ 右栏物品详情表头有缩略图时，角标叠在缩略图右下角（压进与名称列之间的空隙与表头下内边距），不再占名称列宽度：
+      1280 档右栏窄，原来排在名称右侧会把「分量水壶」挤成两行、整列下移。不透明底色同缩略图，名称与来源行的换行与加角标前一致。 */
+.center-scroll.four.passive-panel .panel-host .sub-panel > .sub-head .help-badge { min-height: 0; padding: 0; }
+.sub-head > div > .help-badge { margin-block: -4px; }
+[data-detail-rail] .rail-head:has(> .rail-thumb):has(> .help-badge) { position: relative; }
+/* 缩略图 44px、与名称列间距 10px：右缘停在间距内 2px（44 + 8 − 22 = 30），下缘伸进表头下内边距 6px（44 + 6 − 22 = 28） */
+[data-detail-rail] .rail-head:has(> .rail-thumb) > .help-badge { position: absolute; left: 30px; top: 28px; margin: 0; background: #0b1214; }
