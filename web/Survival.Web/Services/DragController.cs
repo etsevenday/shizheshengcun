@@ -76,7 +76,8 @@ public sealed class DragController
         // 松手时按当前状态重新解析：起拖后状态可能已变（引用失效即刷新）
         var intent = G.E.ResolveDrop(G.S, src, dst);
         if (!intent.Ok) return Result(false, intent.Silent ? "" : intent.Reason);
-        if (shift && intent.Quantifiable)
+        // B35a2a（S14 Q941 A）：拖燃料到锻炉／陶窑／公共锻炉卡普通松手也先开数量窗（不快投，Shift 不跳过）
+        if ((shift || intent.AskQuantity) && intent.Quantifiable)
         {
             G.AskDropQuantity(intent, _requestId);
             return Result(true, "");

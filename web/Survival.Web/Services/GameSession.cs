@@ -2255,6 +2255,15 @@ public sealed partial class GameSession
         Notify();
     }
 
+    /// <summary>
+    /// B35a2a（S14 Q941 A）：设施工作区左侧点「添加燃料」——与拖卡松手同一数量窗（标题「添加燃料 · {燃料名}」、默认 1、确认「确认{数量}」）；不能添时不开窗（按钮本身置灰写原因）。
+    /// </summary>
+    public void AskStationFuel(string key, string itemId)
+    {
+        if (State == null || E.StationFuelButtonIntent(S, key, itemId) is not DropIntent intent) return;
+        AskDropQuantity(intent, Guid.NewGuid().ToString("N"));
+    }
+
     public void AskDropQuantity(DropIntent intent, string requestId)
     {
         PendingDrop = intent;

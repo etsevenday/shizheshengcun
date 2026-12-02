@@ -354,7 +354,7 @@ public class B35bCraftPageUiTests : WebTestBase
         S.Progress.Flags.Add("h03_ceramic_notice_read");
         S.Items.RemoveAll(i => i.ItemId is "clay" or "charcoal" or "ceramic_shell");
         E.CreateItems(S, "clay", 4, S.Ground);
-        E.CreateItems(S, "charcoal", 2, S.Ground);
+        E.DebugStationFuel(S, "kiln", "charcoal", 2);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         G.OpenWorkspace(E.WorkspaceForStationHere(S, "kiln")!, "ex_ceramic_shell");
         var cut = Ctx.RenderComponent<CraftOverlay>();
         var load = cut.Find("[data-pt=craft-run] [data-pt=station-load]");

@@ -118,7 +118,7 @@ public class BM14UiTests : WebTestBase
     {
         Workshops();
         E.CreateItems(S, "clay", 4, S.Ground);   // ex_ceramic_shell：黏土2＋木炭1／批（config.v0.6）
-        E.CreateItems(S, "charcoal", 2, S.Ground);
+        E.DebugStationFuel(S, "kiln", "charcoal", 2);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(S, "ex_ceramic_shell", "k0"));
         var old = Batches("kiln").Single().BatchId;
         G.OpenWorkspace(E.WorkspaceForStationHere(S, "kiln")!, "ex_ceramic_shell");
@@ -142,13 +142,13 @@ public class BM14UiTests : WebTestBase
     {
         Workshops();
         E.CreateItems(S, "clay", 4, S.Ground);
-        E.CreateItems(S, "charcoal", 2, S.Ground);
+        E.DebugStationFuel(S, "kiln", "charcoal", 2);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(S, "ex_ceramic_shell", "k0", 2));
         var first = Batches("kiln")[0];
         var second = Batches("kiln")[1].BatchId;
         var clay = E.StationBatchInputs(S, S.Ground, first).Single();
         Ok(E.DoInstant(S, InstantRequest.FacilityTake(clay.InstanceId, 1, S.Ground, E.FacilityItemStamp(S, clay))));
-        E.CreateItems(S, "charcoal", 1, S.Ground);
+        E.DebugStationFuel(S, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Assert.That(Batches("kiln").Select(b => b.Residual), Is.EqualTo(new[] { true, false }), "起点：第 1 条余料、第 2 批加工中");
         G.OpenWorkspace(E.WorkspaceForStationHere(S, "kiln")!, "ex_ceramic_shell");
         var cut = Ctx.RenderComponent<CraftOverlay>();
@@ -186,7 +186,7 @@ public class BM14UiTests : WebTestBase
     {
         Workshops();
         E.CreateItems(S, "clay", 4, S.Ground);
-        E.CreateItems(S, "charcoal", 2, S.Ground);
+        E.DebugStationFuel(S, "kiln", "charcoal", 2);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(S, "ex_ceramic_shell", "k0", 2));
         G.OpenWorkspace(E.WorkspaceForStationHere(S, "kiln")!, "ex_ceramic_shell");
         var cut = Ctx.RenderComponent<CraftOverlay>();

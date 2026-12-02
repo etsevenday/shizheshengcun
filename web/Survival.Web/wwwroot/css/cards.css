@@ -526,6 +526,10 @@
 .craft-tabs .craft-site svg, .craft-tabs .craft-site img { width: 28px; height: 28px; flex: none; }
 .craft-tabs .craft-site span { display: flex; flex-direction: column; min-width: 0; }
 .craft-tabs .craft-site small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* B35a2a（S14 Q945 A）：设施块下的本座燃料行与「添加燃料」 */
+.craft-tabs .craft-site-fuel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 8px 6px; font-size: var(--fs-aux); }
+.craft-tabs .craft-site-fuel button { padding: 2px 8px; min-height: 28px; }
+.craft-tabs .craft-site-fuel small { flex-basis: 100%; }
 
 /* ───── B51c2b／B59a 试玩修复 M1137：被动设施面板只盖①②（S11／S14 §Q778、Q1028 答复）时的紧凑排版 ─────
    S14 FACPROC-A11「主要动作与关闭可见，长内容内部滚动，不卡屏外、不遮唯一确认」：①②在 1280×720 只有约 288px 高，

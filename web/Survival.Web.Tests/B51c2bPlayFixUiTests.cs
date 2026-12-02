@@ -31,7 +31,7 @@ public class B51c2bPlayFixUiTests : WebTestBase
         E.CreateItems(S, "berry", 2, ItemInstance.Carried);
         Ok(E.StartDrying(S, "dry_berries"));
         E.CreateItems(S, "clay", 2, S.Ground);
-        E.CreateItems(S, "charcoal", 1, S.Ground);
+        E.DebugStationFuel(S, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(S, KilnRecipe, "k"));
     }
 

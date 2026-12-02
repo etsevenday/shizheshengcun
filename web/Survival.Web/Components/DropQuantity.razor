@@ -8,11 +8,19 @@
     var invalid = n < 1 || n > d.MaxQuantity;
     <div class="modal-back" @onclick="Cancel">
         <div class="modal" data-enter-scope tabindex="-1" role="dialog" aria-label="选择数量" @onclick:stopPropagation="true" @onkeydown="OnKey">
-            @{ var src = d.Instant == null ? null : G.S.Items.FirstOrDefault(i => i.InstanceId == d.Instant.InstanceId); }
-            <h3 class="dq-head">@if (src != null) {<span class="ir-icon">@Icons.Markup(src.ItemId)</span>}@Verb(d)@(src != null ? $" · {G.E.ItemName(src.ItemId)}" : "")</h3>
+            @{ var src = d.Instant == null ? null : G.S.Items.FirstOrDefault(i => i.InstanceId == d.Instant.InstanceId); var fuel = d.Verb == DropVerb.AddStationFuel; }
+            @if (fuel)
+            {
+                @* B35a2a（S14 Q941 A／Q995 A）：按钮与拖卡同一窗，标题「添加燃料 · {燃料名}」（与拖动提示同一句） *@
+                <h3 class="dq-head" data-pt="fuel-qty-title"><span class="ir-icon">@Icons.Markup(d.Instant?.ExpectItemId ?? "")</span>@d.Label</h3>
+            }
+            else
+            {
+                <h3 class="dq-head">@if (src != null) {<span class="ir-icon">@Icons.Markup(src.ItemId)</span>}@Verb(d)@(src != null ? $" · {G.E.ItemName(src.ItemId)}" : "")</h3>
+            }
             @* B59a：晾制拖入的短动作带默认份数（「投入{物名}×{n}」），数量框里去掉「×{n}」只留动作，份数看输入框与「最多」 *@
             @* B57b 试玩修复（顺手）：投入工地的标题已是「投入材料 · {物名}」，小字不再重复动作名，只留「最多 {n}」 *@
-            <div class="small muted">@(d.Verb == DropVerb.InvestSite ? "" : (d.Verb == DropVerb.LoadDrying && d.Label.LastIndexOf('×') is var x && x > 0 ? d.Label.Substring(0, x) : d.Label.Replace("1份", "").Replace("1", "")) + " · ")最多 @d.MaxQuantity</div>
+            <div class="small muted">@(d.Verb is DropVerb.InvestSite or DropVerb.AddStationFuel ? "" : (d.Verb == DropVerb.LoadDrying && d.Label.LastIndexOf('×') is var x && x > 0 ? d.Label.Substring(0, x) : d.Label.Replace("1份", "").Replace("1", "")) + " · ")最多 @d.MaxQuantity</div>
             <div class="tbar-row">
                 <button type="button" class="tbar-step" aria-label="减少" @onclick="() => Step(-1)">−</button>
                 <span class="tbar-qlabel">@ShellKeys.Qty <kbd class="kc">@ShellKeys.Digits</kbd></span>
@@ -22,7 +30,7 @@
             </div>
             @if (invalid) { <div class="tbar-note bad">请输入 1 到 @d.MaxQuantity 之间的数字</div> }
             <div class="btn-row">
-                <button class="primary" data-enter aria-keyshortcuts="@(invalid ? null : _qtyEditing ? "Enter" : "Space Enter")" disabled="@invalid" @onclick="Confirm">@(d.Verb == DropVerb.InvestSite && !invalid ? GameEngine.SiteInvestConfirm(n) : "确认" + (invalid ? "" : $" {n}"))<EnterCap On="@(!invalid)" Edit="@_qtyEditing" /></button>
+                <button class="primary" data-enter aria-keyshortcuts="@(invalid ? null : _qtyEditing ? "Enter" : "Space Enter")" disabled="@invalid" @onclick="Confirm">@(d.Verb == DropVerb.InvestSite && !invalid ? GameEngine.SiteInvestConfirm(n) : fuel && !invalid ? GameEngine.StationFuelConfirm(n) : "确认" + (invalid ? "" : $" {n}"))<EnterCap On="@(!invalid)" Edit="@_qtyEditing" /></button>
                 <button class="secondary" @onclick="Cancel">取消<EscCap On="@(G.EscOwner == EscOwner.DropQty)" /></button>
             </div>
         </div>

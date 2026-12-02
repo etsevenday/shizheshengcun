@@ -83,6 +83,23 @@
                                 @Icons.Markup("facility:" + site.StationId)
                                 <span><b>@site.Name</b><small class="@(siteBlock != null ? "warn-text" : "muted")">@siteState</small></span>
                             </div>
+                            @* B35a2a（S14 Q799、Q945 A、Q1017 A、Q941 A）：有燃料需求的设施在左侧设施块下常驻本座燃料行（总库存含预留，有预留才接「（预留{n}）」）与「添加燃料」；
+                               无燃料需求的设施不出燃料行（Q799「不伪造燃料0」）。按钮先开数量窗，不能添时置灰并写原因（Q938 B 忙碌句、Q942 B「无{燃料名}。」） *@
+                            var fuelKey = site.PublicId ?? site.StationId;
+                            foreach (var (fid, fline) in e.StationFuelLines(s, fuelKey))
+                            {
+                                var fItem = fid;
+                                var fWhy = siteBlock != null ? null : e.StationFuelAddBlocked(s, fuelKey, fItem);
+                                <div class="craft-site-fuel" data-pt="station-fuel" data-item="@fItem">
+                                    <span data-pt="station-fuel-line">@fline</span>
+                                    @if (siteBlock == null)
+                                    {
+                                        <button type="button" class="secondary" data-pt="station-fuel-add" data-item="@fItem" disabled="@(fWhy != null)" title="@fWhy"
+                                                @onclick="() => G.AskStationFuel(fuelKey, fItem)">@GameEngine.StationFuelAddLabel</button>
+                                        @if (fWhy != null) { <small class="muted" data-pt="station-fuel-why">@fWhy</small> }
+                                    }
+                                </div>
+                            }
                         }
                         @foreach (var (tid, tname) in tabs)
                         {
@@ -174,7 +191,7 @@
                             <span>@RecipeMeta(rc)</span>
                             @if (SourceText(rc) is string src) { <span class="muted">来源：@src</span> }
                             @* B23（A10 §4）：配方状态逐类（知识未得/熟练不足/设施未到/工具燃料不足）；材料缺口在下面的原料行 *@
-                            @foreach (var (cat, text, _) in e.RecipeStatus(s, rc, batch).Where(x => x.Category is not ("材料缺口" or "来源当前不可达"))) { <span class="warn-text" title="@text" data-recipe-status="@cat">@cat：@text</span> }
+                            @foreach (var (cat, text, _) in e.RecipeStatus(s, rc, batch, site != null ? site.PublicId ?? site.StationId : null).Where(x => x.Category is not ("材料缺口" or "来源当前不可达"))) { <span class="warn-text" title="@text" data-recipe-status="@cat">@cat：@text</span> }
                             @if (GameEngine.IsWildFireRecipe(rc))
                             {
                                 @* B22e（Q173）：建野外火堆的不合格原因逐项列出，施工不能消除危险。
@@ -257,41 +274,12 @@
                                 @if (pots.Count == 0) { <div class="risk none">随身和当前地面没有锅。</div> }
                             </div>
                         }
-                        @if (rc.Fuel.Count > 0)
-                        {
-                            @* Q112：锻炉每份配方另需木炭1；分列份数/成品/原料炭/燃料炭/总炭，原料与燃料按同一库存合计校验 *@
-                            <div class="forge-fuel" data-forge-fuel>
-                                @* Q398：陶窑／固定净水台写「批数」（等于投料批数），锻炉仍写「份数」 *@
-                                <span>@(stationRecipe ? "批数" : "份数")<b>@batch</b></span>
-                                <span>成品<b>@string.Join("、", rc.Outputs.Select(o => $"{e.ItemName(o.Key)}{o.Value * batch}"))</b></span>
-                                @foreach (var fid in rc.Fuel.Keys)
-                                {
-                                    var (fing, ffuel, ftotal) = GameEngine.RecipeItemSplit(rc, fid, batch);
-                                    var fhave = e.AvailableCount(s, fid, true);
-                                    var fn = fid == "charcoal" ? "炭" : e.ItemName(fid);
-                                    <span>原料@(fn)<b>@fing</b></span>
-                                    <span>燃料@(fn)<b>@ffuel</b></span>
-                                    <span>总@(fn)<b>@ftotal</b></span>
-                                    <span class="@(fhave < ftotal ? "warn-text" : "muted")">现有@(fhave)@(fhave < ftotal ? $" · 缺少{ftotal - fhave}" : "")</span>
-                                }
-                                <span class="muted">@e.RecipeFuelRule(rc)</span>
-                            </div>
-                        }
-                        <div class="mat-scroll @(rc.AllInputs.Count == 0 && rc.Outputs.Count == 0 && rc.Catalysts.Count == 0 ? "mat-empty" : "")" data-wheel="y">
+                        @* B35a2a（S14 Q905 B）：删 Q112／Q400 的「份数／成品／原料炭／燃料炭／总炭／现有」混算分账条；份数在本次制作区、成品在产物与右栏，燃料只看左侧本座库存 *@
+                        <div class="mat-scroll @(rc.Inputs.Count == 0 && rc.Outputs.Count == 0 && rc.Catalysts.Count == 0 ? "mat-empty" : "")" data-wheel="y">
                         @* B32e 试玩修复 M680 曾把队列区放进原料滚动区顶部；B51b 试玩修复 M972 移出到 .cm-body 下方自成一区（见下） *@
-                        @* B35b（逐字稿 P06a「所需材料」）：材料表标题；燃料行与混算分账条的删除（Q905 B）随燃料库存挪到 B35a2a *@
+                        @* B35b（逐字稿 P06a「所需材料」）：材料表标题。B35a2a（S14 Q905 B）：材料表只列配方原料，不再列燃料行（燃料看左侧本座库存） *@
                         <div class="tiny muted" data-pt="craft-mats-head">所需材料</div>
                         <div class="mat-grid">
-                        @foreach (var kv in rc.Fuel)
-                        {
-                            @* Q112（A05/A07/S08 本轮章）：锻炉每份配方另需木炭1作燃料（N份扣N），与原料一起预留、完成一次核销；原料里也有木炭时合计校验 *@
-                            @* B32g（S08 Q400）：陶窑／固定净水台燃料行计算部分写「每批{单批燃料数量}×{投料批数}批」，锻炉仍「每份配方{n}×{份数}份」 *@
-                            var fneed = kv.Value * batch;
-                            var fall = rc.AllInputs[kv.Key] * batch;
-                            var fhave = e.AvailableCount(s, kv.Key, true);
-                            <ItemRow Icon="@kv.Key" Name="@e.ItemName(kv.Key)" Qty="@($"燃料{fneed}")" Missing="@(fhave < fall)" CssClass="mat-row"
-                                     Status="@($"{(stationRecipe ? $"每批{kv.Value}×{batch}批" : $"每份配方{kv.Value}×{batch}份")} · 现有{fhave}{(fall != fneed ? $"（连同原料共需{fall}）" : "")}{(fhave < fall ? $" · 缺少{fall - fhave}" : "")}")" />
-                        }
                         @foreach (var kv in rc.Inputs)
                         {
                             var item = kv.Key;
@@ -487,7 +475,8 @@
                         var startBusy = runBusy || _starting;
                         @if (batchable)
                         {
-                            var enough = rc.AllInputs.Count == 0 ? 1 : rc.AllInputs.Min(kv => e.AvailableCount(s, kv.Key, true) / Math.Max(1, kv.Value));
+                            @* B35a2a（Q799／Q905 B）：材料够几份只按原料；本座燃料不足由开工原因「燃料不足，先添加{燃料名}。」独立拦 *@
+                            var enough = rc.Inputs.Count == 0 ? 1 : rc.Inputs.Min(kv => e.AvailableCount(s, kv.Key, true) / Math.Max(1, kv.Value));
                             var maxBatch = Math.Max(1, enough);
                             @* Q112（S08/S14 本轮章）：数量是“配方份数”（执行一次配方的输入→输出），不是成品件数；钢材一份产2件 *@
                             <div class="batch-row" data-pt="craft-batch">

@@ -176,7 +176,7 @@ public class B51c2bFacilityItemUiTests : WebTestBase
         S.Progress.Flags.Add("h03_ceramic_notice_read");
         S.Items.RemoveAll(i => i.ItemId is "clay" or "charcoal" or "ceramic_shell");
         E.CreateItems(S, "clay", 4, S.Ground);
-        E.CreateItems(S, "charcoal", 2, S.Ground);
+        E.DebugStationFuel(S, "kiln", "charcoal", 2);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(S, "ex_ceramic_shell", "k", 2));
         G.OpenWorkspace(E.WorkspaceForStationHere(S, "kiln")!, "ex_ceramic_shell");
         var cut = Ctx.RenderComponent<CraftOverlay>();
@@ -194,9 +194,9 @@ public class B51c2bFacilityItemUiTests : WebTestBase
         Assert.That(rows[1].ClassList, Does.Not.Contain("residual"));
 
         Ok(E.DoInstant(S, InstantRequest.Drop(S.Items.Single(i => i.ItemId == "clay" && i.Owner == ItemInstance.Carried).InstanceId, 1)));
-        E.CreateItems(S, "charcoal", 1, S.Ground);
+        E.DebugStationFuel(S, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         cut.Render();
-        Assert.That(cut.Find("[data-station-refill]").TextContent, Is.EqualTo("先用余料黏土×1，再从随身与当前地面取黏土×1、木炭×1"));
+        Assert.That(cut.Find("[data-station-refill]").TextContent, Is.EqualTo("先用余料黏土×1，再从随身与当前地面取黏土×1"));   // B35a2a 改期望（S14 Q799：燃料从本座库存取，不再是随身／地面补足来源）：原「…、木炭×1」
     }
 
     /// <summary>Q870 B：设施里只剩余料条目时不显示「加工中{批数}批」标题与并行说明。</summary>
@@ -208,7 +208,7 @@ public class B51c2bFacilityItemUiTests : WebTestBase
         S.Progress.Flags.Add("h03_ceramic_notice_read");
         S.Items.RemoveAll(i => i.ItemId is "clay" or "charcoal" or "ceramic_shell");
         E.CreateItems(S, "clay", 2, S.Ground);
-        E.CreateItems(S, "charcoal", 1, S.Ground);
+        E.DebugStationFuel(S, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(S, "ex_ceramic_shell", "k"));
         G.OpenWorkspace(E.WorkspaceForStationHere(S, "kiln")!, "ex_ceramic_shell");
         var cut = Ctx.RenderComponent<CraftOverlay>();
@@ -277,7 +277,7 @@ public class B51c2bFacilityItemUiTests : WebTestBase
         S.Progress.Flags.Add("h03_ceramic_notice_read");
         S.Items.RemoveAll(i => i.ItemId is "clay" or "charcoal" or "ceramic_shell");
         E.CreateItems(S, "clay", 2, S.Ground);
-        E.CreateItems(S, "charcoal", 1, S.Ground);
+        E.DebugStationFuel(S, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(S, "ex_ceramic_shell", "k"));
         G.OpenWorkspace(E.WorkspaceForStationHere(S, "kiln")!, "ex_ceramic_shell");
         var cut = Ctx.RenderComponent<CraftOverlay>();
