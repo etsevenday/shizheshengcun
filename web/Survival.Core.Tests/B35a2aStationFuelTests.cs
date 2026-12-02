@@ -51,6 +51,10 @@ public class B35a2aStationFuelTests : TestBase
         Assert.That(GameEngine.StationFuelBadSource, Is.EqualTo(Copy("invalidSource")));
         Assert.That(GameEngine.StationFuelLackText("{燃料名}"), Is.EqualTo(Copy("insufficientStationFuel")));
         Assert.That(GameEngine.StationFuelHelp, Is.EqualTo(Copy("fuelHelp")));
+        var q799 = SourceText.Contract("workshop-adjudications.json")["q793ToQ805"]!["fixedRecipeFuel"]!["copy"]!;   // Q799 用户批准的库存／不足／成功短句
+        Assert.That(GameEngine.StationFuelAddedText("{设施名}", "{燃料名}", 9).Replace("9", "{数量}"), Is.EqualTo((string)q799["success"]!));
+        Assert.That(GameEngine.StationFuelLackText("{燃料名}"), Is.EqualTo((string)q799["insufficient"]!));
+        Assert.That(GameEngine.StationFuelLine("{燃料名}", 9, 0).Replace("9", "{数量}"), Is.EqualTo((string)q799["stock"]!));
         Assert.That(DiscardCopy.Changed, Is.EqualTo(Copy("changed")));
         Assert.That(GameEngine.StationFuelTitle("{燃料名}"), Is.EqualTo((string)Secondary["fuelQuantity"]!["title"]!));
         Assert.That(GameEngine.StationFuelConfirm(3), Is.EqualTo(((string)Secondary["fuelQuantity"]!["confirm"]!).Replace("{数量}", "3")));
