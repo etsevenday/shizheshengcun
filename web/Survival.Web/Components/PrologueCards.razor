@@ -31,27 +31,33 @@
                 var preview = why == null ? n.TalkPreview : null;
                 var post = n.Kind == "post";
                 var companion = n.Kind == "companion";
+                // B36b（次要细节 1 A）：点卡面只在右栏查看、交谈只走按钮——悬停说明删去「点卡片或」；
+                // Q826 A：代班的「{原人名}已不在岗」移进悬停说明（卡面不再带长离岗括注）
                 var tip = post
-                    ? $"{n.Name}：{n.FactionName}·{n.Role}（{n.KindLabel}）。{n.Status}。{n.RecruitText}。{(n.QuestText.Length > 0 ? n.QuestText + "。" : "")}点卡片或“交谈”开始（不耗时，不赠物资、不改变身体状态）{(n.ServiceCount > 0 || n.HasQuests ? "；“事项”查看可办的服务与委托" : "")}"
+                    ? $"{n.Name}：{n.FactionName}·{n.Role}（{n.KindLabel}）。{(n.AbsentNote.Length > 0 ? n.AbsentNote + "。" : "")}{n.Status}。{n.RecruitText}。{(n.QuestText.Length > 0 ? n.QuestText + "。" : "")}“交谈”开始（不耗时，不赠物资、不改变身体状态）{(n.ServiceCount > 0 || n.HasQuests ? "；“事项”查看可办的服务与委托" : "")}"
                     : companion
-                        ? $"{n.Name}（{n.KindLabel}·{n.Role}）：{n.Background.TrimEnd('。')}。{n.RecruitText}。点卡片或“{n.ActionLabel}”（0分钟）"
-                        : $"{n.Name}：{n.Role}。{n.Status}。点卡片或“交谈”开始（不耗时，不赠物资、不改变身体状态；不是队友）";
+                        ? $"{n.Name}（{n.KindLabel}·{n.Role}）：{n.Background.TrimEnd('。')}。{n.RecruitText}。“{n.ActionLabel}”（0分钟）"
+                        : $"{n.Name}：{n.Role}。{n.Status}。“交谈”开始（不耗时，不赠物资、不改变身体状态；不是队友）";
                 var npcArt = ActorArt.ForNpc(ArtAssets.Catalog, n.NpcId, n.Substitute);   // BM11（Q886 A）：读屏名按是否正式图
-                <ObjectCard @key="@("npc-" + id)" Id="@($"npc-{id}")" CssClass="@($"res-card npc-card{(post || companion ? " post-card" : "")}{(preview != null ? " has-preview" : "")}{(focus == "npc:" + id ? " tut-lit" : "")}")" Title="@n.Name" Badge="@(post || companion ? n.KindLabel : n.HasNews ? "来客" : "可交谈")" BadgeClass="@(n.HasNews ? "new" : "")"
-                            Tooltip="@tip" DescribedBy="@(preview != null ? $"npc-pv-{id}" : null)" OnClick="() => Talk(id, why)">
-                    <Art>@* B37a2（P01e card art actor:*）：人物卡画本人全身图，代班画岗位 duty（不借原人图）；读屏名沿原 alt *@@ArtAssets.Figure(npcArt, "npc-portrait", ActorArt.AltText(npcArt, n.Name))</Art>
+                <ObjectCard @key="@("npc-" + id)" Id="@($"npc-{id}")" CssClass="@($"res-card npc-card{(post || companion ? " post-card" : "")}{(preview != null ? " has-preview" : "")}{(focus == "npc:" + id ? " tut-lit" : "")}")" Title="@n.CardTitle" Badge="@(post || companion ? n.KindLabel : n.HasNews ? "来客" : "可交谈")" BadgeClass="@(n.HasNews ? "new" : "")"
+                            Tooltip="@tip" DescribedBy="@(preview != null ? $"npc-pv-{id}" : null)" OnClick="() => View(id)">
+                    <Art>@* B37a2（P01e card art actor:*）：人物卡画本人全身图，代班画岗位 duty（不借原人图）；读屏名沿原 alt。
+                           B36b（Q956 A）：恢复 80×80 全身图位（取代 Q920 地点卡暂藏）；卡高不够 80 时整块隐藏（app.css 容器查询） *@<span class="npc-art" data-pt="npc-art">@ArtAssets.Figure(npcArt, "npc-portrait", ActorArt.AltText(npcArt, n.Name))</span></Art>
                     <ChildContent>
                         @{
-                            // B24（A10-CITY §6）：卡面补组织、在场/代班与可接/可交短标（只定位，不自动接任务）
-                            var org = post ? $"{n.FactionName} · {n.Role}" : companion ? $"{n.KindLabel} · {n.Role}" : n.Role;
+                            // B24（A10-CITY §6）：卡面补组织、在岗/代班与可接/可交短标（只定位，不自动接任务）。
+                            // B36b（Q826 A）：岗位卡第二行只写势力名（岗位名已在卡名里）；固定同行者沿原「固定同行者 · {所属}」（Q960 A）
+                            var org = post ? n.FactionName : companion ? $"{n.KindLabel} · {n.Role}" : n.Role;
                             var marks = string.Join(" · ", new[] { n.Presence, n.QuestMarks }.Where(x => x.Length > 0));
+                            var lineTip = $"{(marks.Length > 0 ? marks + " · " : "")}{n.Status}";
                         }
                         @if (post || companion) { <div class="oc-line" title="@org">@org</div> }
-                        @* Q309（B39）：状态行持续写本卡的在场、代班、委托等实际状态，忙碌等全局原因只由「交谈」按钮表达 *@
-                        <div class="oc-line" title="@($"{(marks.Length > 0 ? marks + " · " : "")}{n.Status}")">@(marks.Length > 0 ? $"{marks} · {n.Status}" : n.Status)</div>
+                        @* Q309（B39）：状态行持续写本卡的在岗、代班、委托等实际状态，忙碌等全局原因只由「交谈」按钮表达；
+                           B36b（Q826 A）：代班时悬停状态行另带「（{原人名}已不在岗）」 *@
+                        <div class="oc-line" data-pt="npc-status" title="@(n.AbsentNote.Length > 0 ? $"{lineTip}（{n.AbsentNote}）" : lineTip)">@(marks.Length > 0 ? $"{marks} · {n.Status}" : n.Status)</div>
                     </ChildContent>
                     <Footer>
-                        <GateButton Class="loc-btn res-btn" Name="@n.ActionLabel" Blocked="@why" Title="@($"{n.ActionLabel}（0分钟）")" DescribedBy="@(preview != null ? $"npc-pv-{id}" : null)"
+                        <GateButton Class="loc-btn res-btn" Name="@n.ActionLabel" Blocked="@why" Title="@($"{n.ActionLabel}（0分钟）")" DescribedBy="@(preview != null ? $"npc-pv-{id}" : null)" data-pt="npc-talk"
                                     StopPropagation="true" OnClick="() => Talk(id, null)">
                             <strong>@n.ActionLabel</strong><small>0分钟</small>
                         </GateButton>
@@ -136,6 +142,12 @@
         if (why != null) { G.Notice = why; G.Notify(); return; }
         G.TalkNpc(id);
     }
+
+    /// <summary>
+    /// B36b（05 P07「岗位卡点图只查」、06 §2「点击仍选择/查看」；次要细节 1 A 扩到全部人物卡）：点卡面只在右栏显示本卡原公开内容
+    /// （与悬停同一份：卡名、角标、悬停说明、全身图、卡面两行），不交谈、不耗时；交谈只走「交谈」按钮。
+    /// </summary>
+    private void View(string id) => G.PeekEnter(Peek.Card($"npc-{id}"));
 
     /// <summary>
     /// 告示选项按钮上的短名（试玩修复 M306 A2：完整选项名放进 title/aria-label；原长名在 1280×720 下把两个按钮撑高，上沿被卡片裁掉）。

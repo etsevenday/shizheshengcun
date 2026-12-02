@@ -111,13 +111,17 @@ public class BM11ArtTests
         Assert.That(WebText("wwwroot", "css", "app.css"), Does.Contain(".dlog-read-head img, .dlog-read-head svg {"));
     }
 
-    /// <summary>ARTF-Q920-02：地点人物卡细插画区各分辨率统一暂藏（只藏人物卡，不藏物品／敌人卡图）。</summary>
+    /// <summary>
+    /// ARTF-Q920-02：地点人物卡细插画区各分辨率统一暂藏（只藏人物卡，不藏物品／敌人卡图）。
+    /// B36b 改期望：S14「2026-11-18 B36b」Q956 A「此后续排版取代Q920……‘地点人物卡各窗口统一暂藏’的阶段目标」——
+    /// 不再无条件隐藏人物卡图位（改为 80×80 图位、卡高不足才整块隐藏，见 B36bPersonCardUiTests）；仍不全局隐藏卡图。
+    /// </summary>
     [Test]
     public void Q920_NpcCardArtHidden()
     {
-        var app = WebText("wwwroot", "css", "app.css");
-        Assert.That(app, Does.Contain("\n.npc-card .oc-art { display: none; }\n"));
-        Assert.That(app.Split("display: none; }").Count(x => x.EndsWith(".npc-card .oc-art { ")), Is.EqualTo(1));
+        var app = SourceText.Web("wwwroot/css/app.css");
+        Assert.That(app, Does.Not.Contain(".npc-card .oc-art { display: none; }"), "Q956 取代 Q920 暂藏");
+        Assert.That(app, Does.Contain(".npc-card .oc-art { container-type: size; overflow: hidden; }"));
         Assert.That(app, Does.Not.Contain(".ocard .oc-art { display: none"), "不全局隐藏卡图");
     }
 }
