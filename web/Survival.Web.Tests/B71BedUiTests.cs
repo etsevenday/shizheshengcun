@@ -139,6 +139,15 @@ public class B71BedUiTests : WebTestBase
         cut.Render();
         Assert.That(G.Panel, Is.EqualTo(GameSession.BedPanel));
         Assert.That(Picked(cut), Is.Empty, "关掉再开不预选");
+
+        // 检查层被顶栏页盖在下层时再点床垫卡：替换打开是真正新开，同样不预选（不恢复下层那份草稿）
+        Pick(cut, "sleep", 240).Click();
+        G.OpenTopPanel("log");
+        Assert.That(G.PanelsUnder, Has.Member(GameSession.BedPanel), "起点核对：检查层在下层");
+        BedCard().Find(".ocard").Click();
+        cut.Render();
+        Assert.That(G.Panel, Is.EqualTo(GameSession.BedPanel));
+        Assert.That(Picked(cut), Is.Empty, "从卡再开是新开，不预选");
     }
 
     /// <summary>
