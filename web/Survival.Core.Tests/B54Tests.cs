@@ -269,11 +269,13 @@ public class B54Tests : TestBase
         Assert.That(r, Is.EqualTo(100));
         var rc = Cfg.Recipes.Single(x => x.Id == "wild_fixed_fire");
         var stone = s.Items.Single(i => i.ItemId == "stone");
-        Assert.That((stone.Owner, stone.Count, stone.ShelfPausedMinutes, stone.ReservedBy), Is.EqualTo(("field", 4, (int?)null, (int?)null)));
+        // B57b 改期望（S09 文首 2026-11-18 Q980“完工校验没通过时，工地、实际已投材料及累计进度保留……主动拆除才退料”）：原期望材料回 field 地面；现留在工地 site:field#1（解开预留、恢复保质）
+        Assert.That((stone.Owner, stone.Count, stone.ShelfPausedMinutes, stone.ReservedBy), Is.EqualTo((ItemInstance.SiteOwner("field", 1), 4, (int?)null, (int?)null)));
+        Assert.That(E.SitesIn(s, "field").Single().RecipeId, Is.EqualTo("wild_fixed_fire"), "工地保留");
         var log = s.Log.Last(l => l.Kind == nameof(GameEventKind.ActionAborted));
         var why = E.WildFireSiteReasons(s).Single();
-        // BM11 改断言出处：S08 文首 2026-11-17 §Q882 用户新裁定（返料不附恢复保质说明）
-        Assert.That(log.Text, Is.EqualTo($"{rc.Name}未完成：{why}。材料已退回{E.ZoneName(s, "field")}地面。无经验。"));
+        // B57b 改期望（Q980 提示“{配方名}未完成：{实际原因}。无经验。”，合同 b57-q980 failureText）：原期望含“材料已退回{地点}地面。”半句
+        Assert.That(log.Text, Is.EqualTo($"{rc.Name}未完成：{why}。无经验。"));
         Assert.That(stone.ExpiresAt!.Value - 100, Is.InRange(log.Minute - 5, log.Minute), "截止＝实际释放 C＋R");
         Assert.That(s.Log.Count(l => l.Kind == nameof(GameEventKind.ActionAborted)), Is.EqualTo(1), "仍一条日志");
     }
@@ -286,8 +288,9 @@ public class B54Tests : TestBase
         Assert.That(r, Is.Null);
         var rc = Cfg.Recipes.Single(x => x.Id == "wild_fixed_fire");
         var why = E.WildFireSiteReasons(s).Single();
+        // B57b 改期望（S09 文首 2026-11-18 Q980 提示“{配方名}未完成：{实际原因}。无经验。”）：原期望含“材料已退回{地点}地面。”半句
         Assert.That(s.Log.Last(l => l.Kind == nameof(GameEventKind.ActionAborted)).Text,
-            Is.EqualTo($"{rc.Name}未完成：{why}。材料已退回{E.ZoneName(s, "field")}地面。无经验。"));
+            Is.EqualTo($"{rc.Name}未完成：{why}。无经验。"));
     }
 
     // ───────────── Q791 陶窑／净水台缺料失败 ─────────────

@@ -280,7 +280,7 @@ public class B13aQTests : TestBase
             var items = s.Items.Count;
             foreach (var rid in new[] { "shelter", "bed", "build_workbench" })
             {
-                var r = E.Start(s, ActionRequest.Craft(rid));
+                var r = StartAny(s, ActionRequest.Craft(rid));   // B57b（Q935 B）：建造先放工地再开工，地点原因在放置时给出
                 Assert.That(r.Ok, Is.False, $"{loc}/{rid}");
                 // Q134：棚/床只写“只能在临时营地建造”；B17 起工坊按 Q107 真实范围写“只能在临时营地或已建成的安全屋屋内建造”
                 Assert.That(r.Reason, Is.EqualTo(rid == "build_workbench" ? GameEngine.WorkshopBuildOnly : "只能在临时营地建造"), $"{loc}/{rid}");
@@ -288,11 +288,11 @@ public class B13aQTests : TestBase
                 Assert.That(Cfg.Locations.First(l => l.Id == loc).PrivateBuildForbidden, Is.EqualTo(why), "住宅禁建原因仍在地点数据上");
             }
             // B17 住宅入口（安全屋基础）按实际禁建原因写（Q134）
-            Assert.That(E.CanStart(s, ActionRequest.Craft("safehouse_base")), Is.EqualTo(why), $"{loc} 住宅入口");
+            Assert.That(BuildWhy(s, "safehouse_base"), Is.EqualTo(why), $"{loc} 住宅入口");
             Assert.That((s.GameMinute, s.Items.Count, s.Main), Is.EqualTo((minute, items, (ActionState?)null)), "不扣费、不花时间");
         }
         E.DebugTeleport(s, "w13_mill");
-        var ok = E.Start(s, ActionRequest.Craft("shelter"));
+        var ok = StartAny(s, ActionRequest.Craft("shelter"));
         Assert.That(ok.Reason, Is.EqualTo("只能在临时营地建造"), "允许地块也没有住宅入口（B17）");
     }
 

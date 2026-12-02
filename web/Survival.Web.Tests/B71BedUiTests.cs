@@ -153,18 +153,19 @@ public class B71BedUiTests : WebTestBase
     }
 
     /// <summary>
-    /// Q1043-01「灰卡仍进入实际工地」：施工中的床垫卡点开进原工地（手工制作），不进床垫检查层。配对见 BuiltBedCard_OpensBedLayer…。
+    /// Q1043-01「灰卡仍进入实际工地」：未建成的床垫不出床垫设施卡，而是灰色工地卡，点开进这处工地页，不进床垫检查层。配对见 BuiltBedCard_OpensBedLayer…。
+    /// B57b 改起点（S09 Q935 B：建造改为持续工地，原期望用“暂存的建造行动＋设施卡 Building 阶段”造施工中床垫，新流程里工地是独立状态、设施卡只表示已建成）：
+    /// 放置床垫工地，点灰色工地卡（data-pt=site-card）进工地页（G.Panel == site），不进床垫检查层。
     /// </summary>
     [Test]
     public void BuildingBedCard_StillOpensSite()
     {
         Camp.ShelterBuilt = true;
-        S.StashedWork = new ActionState { Type = ActionType.Build, TargetId = "bed", SourceLocation = "camp", Status = ActionStatus.Paused };
+        var placed = E.PlaceSite(S, "bed");
+        Assert.That(placed.Ok, Is.True, placed.Reason);
         G.Notify();
-        var view = E.FacilityCardsHere(S).Single(c => c.Kind == "bed");
-        Assert.That(view.Stage, Is.EqualTo(FacilityStage.Building), "起点核对：床垫施工中");
-        Ctx.RenderComponent<FacilityCard>(ps => ps.Add(p => p.View, view)).Find(".ocard").Click();
-        Assert.That(G.Panel, Is.EqualTo("craft"));
+        Assert.That(E.FacilityCardsHere(S).Where(c => c.Kind == "bed"), Is.Empty, "B57b：未建成不出床垫设施卡");
+        Assert.That(E.SitesHere(S).Select(x => x.RecipeId), Is.EqualTo(new[] { "bed" }), "起点核对：床垫工地一处");
         Assert.That(G.BedAt, Is.Null);
     }
 

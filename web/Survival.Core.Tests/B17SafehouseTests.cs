@@ -68,14 +68,14 @@ public class B17SafehouseTests : TestBase
         Assert.That(reasons, Has.Some.Contains("敌踪"));
         var t0 = s.GameMinute;
         var n0 = s.Items.Count;
-        var r = E.Start(s, Craft("safehouse_base"));
+        var r = StartAny(s, Craft("safehouse_base"));
         Assert.That(r.Ok, Is.False);
         Assert.That((s.GameMinute, s.Items.Count, s.Main), Is.EqualTo((t0, n0, (ActionState?)null)));
         Assert.That(E.SafehouseSiteReasons(s, "w14_cemeteryroad"), Has.Some.Contains("实际到访"), "仅发现的远处地点不能远程建");
 
         // 公共土地/地牢：住宅入口写实际禁建原因（Q134）
         E.DebugTeleport(s, "c02_church");
-        Assert.That(E.CanStart(s, Craft("safehouse_base")), Is.EqualTo("势力/公共土地不可建设私人住宅"));
+        Assert.That(BuildWhy(s, "safehouse_base"), Is.EqualTo("势力/公共土地不可建设私人住宅"));
     }
 
     [Test]
@@ -89,7 +89,7 @@ public class B17SafehouseTests : TestBase
         Assert.That(E.SafehouseSiteReasons(v, "h05_homestead"), Is.EqualTo(new[] { "要先在幸存者营区登记（解锁安全屋建造）" }));
         var s = Site("h05_homestead");
         Assert.That(E.SafehouseSiteReasons(s, "h05_homestead"), Is.Empty);
-        Assert.That(E.CanStart(s, Craft("safehouse_base")), Is.Null);
+        Assert.That(BuildWhy(s, "safehouse_base"), Is.Null);
         // 四类材料都是普通物资，没有高级工坊/随机地契前置
         Assert.That(E.SafehouseRecipe.Inputs, Is.EqualTo(new Dictionary<string, int> { ["wood"] = 8, ["fiber"] = 6, ["cloth"] = 2, ["stone"] = 4 }));
         Assert.That((E.SafehouseRecipe.BaseMinutes, E.SafehouseRecipe.MinSkills["crafting"], E.SafehouseRecipe.Station), Is.EqualTo((240, 1, "hand")));
@@ -102,12 +102,13 @@ public class B17SafehouseTests : TestBase
     {
         var s = Site();
         Assert.That(E.SafehouseStatus(s, "camp"), Is.EqualTo(GameEngine.SafehouseNotStarted));
-        Assert.That(E.CanStart(s, Craft("safehouse_bed")), Does.Contain("屋内"), "未完工不能铺屋内床");
+        Assert.That(BuildWhy(s, "safehouse_bed"), Does.Contain("屋内"), "未完工不能铺屋内床");
         var xp0 = s.Skills["crafting"].Xp;
         Start(s, Craft("safehouse_base"));
         Assert.That(E.SafehouseStatus(s, "camp"), Is.EqualTo(GameEngine.SafehouseBuildingStatus));
         Assert.That(E.SafehouseDoorBlocked(s, true), Does.Contain("施工"), "施工中没有门/安全/柜");
-        Assert.That(E.SafehouseSiteReasons(s, "camp"), Has.Some.Contains("正在施工"));
+        // B57b 改期望（S09 文首 2026-11-17 Q935 B“同类工地占位防重复”、2026-11-19 Q1015①）：原期望地点原因里有“正在施工”；现占位由这处工地表示，重复放置另由放置校验写“这里已有安全屋工地。”
+        Assert.That(E.SitesForRecipeHere(s, "safehouse_base"), Has.Count.EqualTo(1));
         Run(s);
         Assert.That(E.SafehouseStatus(s, "camp"), Is.EqualTo(GameEngine.SafehouseBuiltStatus));
         var sh = s.Locations["camp"].Safehouse!;
@@ -120,7 +121,7 @@ public class B17SafehouseTests : TestBase
         GiveBase(s);
         var xp1 = s.Skills["crafting"].Xp;
         var n = s.Items.Count;
-        Assert.That(E.CanStart(s, Craft("safehouse_base")), Does.Contain("已有安全屋"));
+        Assert.That(BuildWhy(s, "safehouse_base"), Does.Contain("已有安全屋"));
         Assert.That((s.Items.Count, s.Skills["crafting"].Xp), Is.EqualTo((n, xp1)));
         // 旧营地设施不变（camp 外部棚/床/火堆与屋内是不同区）
         Assert.That(s.Locations["camp"].Facility.FacilityId, Is.EqualTo("camp:fire"));
@@ -144,17 +145,20 @@ public class B17SafehouseTests : TestBase
         Assert.That(E.SafehouseBuilt(t, "camp"), Is.True);
         Assert.That(t.Log.Count(l => l.Text.Contains("安全屋建成")), Is.EqualTo(1));
 
-        // 取消：材料全部回到当前外部地面、进度归零、无半屋、无经验
+        // 取消：B57b 改期望（S09 文首 2026-11-17 Q935 B 补问 A“中断保工地、已投材料及基础工作进度”，取代旧“取消返地面／进度归零”）：
+        // 原期望状态回 not_started、材料回当前外部地面；现工地仍在（状态仍“施工中”，Q989 各处沿原句）、材料留在工地、进度保留，无半屋、无经验、不再预留
         var xp = s.Skills["crafting"].Xp;
+        var siteId = s.Main!.SiteId!.Value;
         Ok(E.Cancel(s));
-        Assert.That(E.SafehouseStatus(s, "camp"), Is.EqualTo(GameEngine.SafehouseNotStarted));
+        Assert.That(E.SafehouseStatus(s, "camp"), Is.EqualTo(GameEngine.SafehouseBuildingStatus));
         Assert.That(s.Locations["camp"].Safehouse, Is.Null);
         foreach (var (id, n) in new[] { ("wood", 8), ("fiber", 6), ("cloth", 2), ("stone", 4) })
-            Assert.That(s.Items.Where(i => i.ItemId == id && i.Owner == "camp" && i.ReservedBy == null).Sum(i => i.Count), Is.GreaterThanOrEqualTo(n), id);
+            Assert.That(E.SiteInvested(s, "camp", siteId, id), Is.EqualTo(n), id);
+        Assert.That(E.SiteViewHere(s, siteId)!.Fraction, Is.GreaterThan(0));
         Assert.That(s.Items.Any(i => i.ReservedBy != null), Is.False);
         Assert.That(s.Skills["crafting"].Xp, Is.EqualTo(xp));
         // 重新开工重新计算
-        Assert.That(E.CanStart(s, Craft("safehouse_base")), Is.Null);
+        Assert.That(BuildWhy(s, "safehouse_base"), Is.Null);
     }
 
     // ───────────── SH08 门 ─────────────
@@ -245,7 +249,7 @@ public class B17SafehouseTests : TestBase
         Assert.That((fac.FacilityId, fac.FireLit, fac.FuelMinutes), Is.EqualTo(("camp:safehouse:fire", false, 0)));
         Assert.That(GameEngine.FireIdOf("camp", GameState.SafehouseZone), Is.EqualTo("camp:safehouse:fire"));
         Assert.That(E.FacilityLocation("camp:safehouse:fire"), Is.EqualTo("safehouseFloor:sh_camp"));
-        Assert.That(E.CanStart(s, Craft("safehouse_fire")), Does.Contain("每区一处"));
+        Assert.That(BuildWhy(s, "safehouse_fire"), Does.Contain("每区一处"));
 
         // 屋内放锅：锅 owner 是屋内火堆；外部火堆不受影响
         var pot = E.CreateItems(s, "pot", 1, s.Ground).Single();
@@ -267,14 +271,14 @@ public class B17SafehouseTests : TestBase
         var s = Built("w13_mill");
         s.Skills["crafting"].Level = 3;
         foreach (var (id, n) in new[] { ("plank", 4), ("fastener", 4), ("parts", 2) }) E.CreateItems(s, id, n, s.Ground);
-        Assert.That(E.CanStart(s, Craft("build_workbench")), Is.EqualTo(GameEngine.WorkshopBuildOnly), "屋外（非营地）不能建");
+        Assert.That(BuildWhy(s, "build_workbench"), Is.EqualTo(GameEngine.WorkshopBuildOnly), "屋外（非营地）不能建");
         Ok(E.EnterSafehouse(s));
         foreach (var (id, n) in new[] { ("plank", 4), ("fastener", 4), ("parts", 2) }) E.CreateItems(s, id, n, s.Ground);
         Start(s, Craft("build_workbench"));
         Run(s);
         Assert.That(s.Locations["w13_mill"].Safehouse!.Interior.Workshops, Does.Contain("workbench"));
         Assert.That(E.StationUsableHere(s, "workbench"), Is.True);
-        Assert.That(E.CanStart(s, Craft("build_workbench")), Does.Contain("每区每类一座"));
+        Assert.That(BuildWhy(s, "build_workbench"), Does.Contain("每区每类一座"));
         Ok(E.ExitSafehouse(s));
         Assert.That(E.StationUsableHere(s, "workbench"), Is.False, "屋外不能远程用屋内工坊");
 
@@ -374,14 +378,16 @@ public class B17SafehouseTests : TestBase
         E.DebugSpawnEnemy(s, "shambler", "w13_mill");
         var reasons = E.SafehouseSiteReasons(s, "w13_mill");
         Assert.That(reasons[0], Does.Contain("营区登记"), "未登记时登记排第一（S09 X2.1）");
-        var why = E.CanStart(s, Craft("safehouse_base"))!;
+        var why = BuildWhy(s, "safehouse_base")!;
         foreach (var r in reasons) Assert.That(why, Does.Contain(r), "开工原因一次列全");
 
         var b = Site();
         Start(b, Craft("safehouse_base"));
         Steps(b, 2);
+        var logs = b.Log.Count;
         Ok(E.Cancel(b));
-        Assert.That(b.Log.Last().Text, Does.StartWith("已取消建造"));
+        // B57b 改期望（S09 文首 2026-11-18 Q984 用户定“退出前后两处提示都省去”）：原期望退出后末条日志以“已取消建造”开头；现施工退出不写结果句
+        Assert.That(b.Log.Count, Is.EqualTo(logs));
 
         var h = Built("camp");
         Ok(E.RenameSafehouse(h, "camp", "老窝"));

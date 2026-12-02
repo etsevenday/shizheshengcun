@@ -155,6 +155,8 @@ namespace Survival.Core.Engine
                 info.Estimated = true;
                 info.RemainingMinutes = end.HasValue ? end.Value - s.GameMinute : (int?)null;
                 info.Fraction = a.BaseWorkMinutes <= 0 ? 0 : Math.Min(1, (a.CarryReserved + a.WorkDone) / a.BaseWorkMinutes);
+                // B57b（S09 Q982）：工地施工的中央条显示整座工程的累计进度（续建承接此前已完成工作量）
+                if (SiteProgressOf(s, a) is double siteFrac) info.Fraction = siteFrac;
             }
             var why = ExitBlocked(s);
             // B41c2（S01 Q506、S14 Q506）：锁定行动没有退出入口（不是灰色按钮），说明固定「本次行动不可中途退出。」
@@ -189,7 +191,8 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>中途退出会作废成果的行动：退出后果短提示（与 Cancel 的实际结算一致，已耗时间不退）。其余行动返回 null。</summary>
-        private string? ExitForfeitText(GameState s, ActionState a) => KeptExitApplies(s, a) ? KeptExitText(s, a, KeptSources(s, a), false) : a.Type switch
+        private string? ExitForfeitText(GameState s, ActionState a) => a.SiteId != null ? null   // B57b（S09 Q984 用户定）：施工退出省去施工专用预告
+            : KeptExitApplies(s, a) ? KeptExitText(s, a, KeptSources(s, a), false) : a.Type switch
         {
             ActionType.Explore => "退出将放弃本次探索：探索度不变、不获得物资（已耗时间不退）",
             ActionType.Clear => "退出将放弃本次清理：不获得物资，已扣的1次清理机会不返还（已耗时间不退）",

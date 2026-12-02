@@ -82,12 +82,15 @@ public class B35bCraftButtonTests : TestBase
     {
         var s = New();
         s.Items.RemoveAll(i => i.ItemId is "wood" or "fiber" or "stick");
-        var blocked = E.Preview(s, ActionRequest.Craft("shelter"));
+        // B57b 改起点（S09 文首 2026-11-17 Q935 B：建造从工地开工）：先放空工地，预估请求带工地；期望不变
+        var site = E.PlaceSite(s, "shelter").ActionId!.Value;
+        var blocked = E.Preview(s, ActionRequest.BuildSite("shelter", site));
         Assert.That(blocked.Ok, Is.False);
         Assert.That(blocked.ConfirmText, Is.EqualTo("开始建造"));
 
         foreach (var kv in Rc("shelter").AllInputs) E.CreateItems(s, kv.Key, kv.Value, s.Ground);
-        var ok = E.Preview(s, ActionRequest.Craft("shelter"));
+        InvestAll(s, site);
+        var ok = E.Preview(s, ActionRequest.BuildSite("shelter", site));
         Assert.That(ok.Ok, Is.True, ok.Reason);
         Assert.That(ok.ConfirmText, Is.EqualTo($"开始建造（{Clock.Duration(ok.EstimatedMinutes)}）"));
     }

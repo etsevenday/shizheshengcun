@@ -223,12 +223,8 @@ namespace Survival.Core.Engine
         /// 建造类设施在当前区的阶段：已建成；或本人主行动（含暂存的在办工作）正在建它＝施工中；都不是为 null（不出占位卡）。
         /// B57 持续工地把“施工中”换成工地状态时只改这里。
         /// </summary>
-        public FacilityStage? BuildStageHere(GameState s, RecipeConfig rc)
-        {
-            if (FacilityBuiltHere(s, rc)) return FacilityStage.Built;
-            if (CardStates.BusyBuild(s, rc.Id)) return FacilityStage.Building;
-            return null;
-        }
+        /// <para>B57b（S09 Q935 B）：未完工改由独立灰工地卡（<see cref="SitesHere"/>）表示，这里只剩已建成；施工中不再借原设施卡显示。</para>
+        public FacilityStage? BuildStageHere(GameState s, RecipeConfig rc) => FacilityBuiltHere(s, rc) ? FacilityStage.Built : (FacilityStage?)null;
 
         /// <summary>Q796／Q909：本人正在这座真实设施主动制作（主行动或暂存的在办工作；暂停未退出仍算，Q972 A 定稿 R305）。同类另一座不算。</summary>
         public bool CraftingAt(GameState s, CraftWorkspace w) =>

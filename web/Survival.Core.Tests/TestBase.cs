@@ -64,9 +64,25 @@ public abstract class TestBase
 
     protected void Start(GameState s, ActionRequest r)
     {
-        var res = E.Start(s, r);
+        var res = StartAny(s, r);
         Assert.That(res.Ok, Is.True, $"开始行动失败：{res.Reason}");
     }
+
+    /// <summary>
+    /// B57b（S09 文首 2026-11-17 Q935 B、Q990）：建造改为「放置工地 → 投料 → 开始建造」。旧用例里不带工地的建造请求（Craft／Build 某条现场建造配方）
+    /// 按新流程代办：当前区还没有这条配方的工地就先放置（放置被拒直接返回该拒绝），再从随身与当前地面按缺口投入能投的材料，最后带工地开工。
+    /// 其余请求原样交给 E.Start。只是旧调用的走法适配，不改任何期望值。
+    /// </summary>
+    protected ActionResult StartAny(GameState s, ActionRequest r) => SiteFlow.Start(E, s, r);
+
+    /// <summary>
+    /// B57b：旧用例里 E.CanStart(建造配方) 的新流程对应——在副本上放置（或用当前区已有的那处）工地、投入能投的材料后，返回带工地开工的校验原因；
+    /// 放置被拒直接返回放置原因（原地点、知识、技能、唯一限额都在放置时校验，S09 Q935“原选址／知识／技能／区域／唯一限额仍校验”）。真实状态不动。
+    /// </summary>
+    protected string? BuildWhy(GameState s, string recipeId) => SiteFlow.Why(E, s, recipeId);
+
+    /// <summary>B57b：把随身与当前地面能投的材料按缺口投进这处工地（按钮路径，每项一次）。</summary>
+    protected void InvestAll(GameState s, int siteId) => SiteFlow.InvestAll(E, s, siteId);
 
     /// <summary>推进直到当前（主或子）行动结束、暂停或死亡；autoResume 时阈值暂停自动继续。</summary>
     protected SegmentStatus Run(GameState s, bool autoResume = true, int max = 3000)

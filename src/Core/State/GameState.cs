@@ -85,7 +85,7 @@ namespace Survival.Core.State
         /// "59" 起晾制位留位原料（余料、新投未齐、停止位）与烹饪中原料冻结真实剩余保鲜量（ItemInstance.ShelfPausedMinutes；S11 §Q769、§Q1036，开发记录 B59b）：
         /// 58→59 按升级时刻剩余量冻结（静默），升级时已越过原截止的不冻结。
         /// </summary>
-        public const string CurrentSchema = "59";
+        public const string CurrentSchema = "60";
 
         /// <summary>主角的 actorId（R08 §5：旧档主角创建 actorId 一次）。</summary>
         public const string PlayerId = "p0";
@@ -1571,6 +1571,15 @@ namespace Survival.Core.State
         public int? ToolGuardId { get; set; }
         /// <summary>B51a（Q701.3）：本单自己的正常生产磨损已把保障工具减到 0（状态「本次生产结束后损坏」），本单仍按原资格走到结束；外部损毁不记。</summary>
         public bool ToolGuardSpent { get; set; }
+
+        /// <summary>
+        /// B57b（S09 文首 2026-11-17 Q935 B，存档 60）：本次建造所绑定的持续工地 ID（ConstructionSite.Id）；其他行动与非工地建造为 null。
+        /// 工地材料在开工时按本行动预留（owner 仍是工地），退出／中断只解预留、不搬出；完工才核销。
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? SiteId { get; set; }
+        /// <summary>B57b：开工那一刻工地已完成的基础工作量（分钟）；每段按本次实际进度把工地 DoneWork 写回为 本值＋本次占比×(配方基础工作量−本值)。</summary>
+        public double SiteWorkFrom { get; set; }
 
         public bool IsWorkType => IsWork(Type);
 

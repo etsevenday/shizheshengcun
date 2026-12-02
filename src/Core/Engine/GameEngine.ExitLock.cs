@@ -285,6 +285,15 @@ namespace Survival.Core.Engine
         {
             // Q518-A02：已丢失或改属别人的预留不在本次释放之列（不补造、不解别人的标记）
             a.ReservedItemIds.RemoveAll(id => FindItem(s, id) is not ItemInstance i || i.ReservedBy != a.ActionId);
+            if (a.SiteId != null && _recipes.TryGetValue(a.TargetId, out var siteRc))
+            {
+                // B57b（S09 Q980）：工地续建的锁定行动永久失效——工地、材料与累计进度保留，写“{配方名}未完成：{实际原因}。无经验。”
+                FailSiteBuild(s, a, siteRc, reason);
+                RestoreStashedWork(s);
+                UpdateFlags(s);
+                if (boundary) EnemyApproachBoundary(s);
+                return;
+            }
             var kept = a.RetreatKept;
             var src = kept ? KeptSources(s, a) : default;
             var groundName = ZoneName(s, s.Ground);

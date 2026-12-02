@@ -319,6 +319,10 @@ namespace Survival.Core.Engine
             public string? CommitDungeon;
             /// <summary>B28：给同行者吃喝（校验通过后的目标、出物人与真实对象）。</summary>
             public FeedPlan? Feed;
+            /// <summary>B57b：本次建造绑定的工地（校验通过后）。</summary>
+            public ConstructionSite? Site;
+            /// <summary>B57b（Q980）：建造的失败来自工地开工校验（知识、技能、地点许可、前置），Start 失败句按“{配方名}未完成：{实际原因}。无经验。”。</summary>
+            public bool SiteCheck;
         }
 
         private string? Validate(GameState s, ActionRequest r, out Plan plan)
@@ -425,6 +429,8 @@ namespace Survival.Core.Engine
                     if (r.BatchCount < 1) return "配方份数须为正整数（至少1份）";
                     var batch = r.BatchCount;
                     if (batch > 1 && (rc.IsBuild || rc.IsRepair || rc.IsSalvage)) return "建造、维护与拆解每次只能做1件";
+                    // B57b（S09 Q935 B、Q990）：建造一律从工地开工——须当前区真实工地且材料投齐
+                    if (IsSiteRecipe(rc)) return ValidateSiteBuild(s, r, rc, plan);
                     // B16（A07 X1.3/X1.5、S10 X4）：火堆锅食谱在锅卡上投料；固定等待的净水每次一批 2L
                     if (rc.IsPot) return $"{rc.Name}在火堆里的锅中做：把锅放进燃烧的火堆、装好净水，在锅卡“锅食谱”里投料";
                     // B22c（Q170）：晾制在晾制架卡上选位投料（0 分钟，被动晾制），不在制作面板开工
@@ -865,7 +871,8 @@ namespace Survival.Core.Engine
             // 重发同一开始请求不再扣次数、不再抽签（清理案 C15、探索案 E05）；点火同一 requestId 不重复点火（v0.7 第 4.3 节）
             if (SeenRequest(s, r.RequestId)) return ActionResult.Repeated();
             var err = Validate(s, r, out var p);
-            if (err != null) return ActionResult.Fail(err);
+            // B57b（S09 Q980）：工地开工／继续时的实际校验没通过，工地、材料与进度不动，提示“{配方名}未完成：{实际原因}。无经验。”
+            if (err != null) return ActionResult.Fail(p.SiteCheck && p.Recipe != null ? SiteFailText(p.Recipe.Name, err) : err);
             RememberRequest(s, r.RequestId);
 
             var a = new ActionState
@@ -943,10 +950,11 @@ namespace Survival.Core.Engine
                     a.FixedWait = p.FixedWait;
                     // Q110：完成经验门类开工即快照（医疗台三材料→医疗，其余→制造）；拆解另按拆解经验
                     if (!rc.IsSalvage) a.XpSkill = rc.XpSkill ?? Crafting;
-                    foreach (var kv in rc.AllInputs)
-                    {
-                        a.ReservedItemIds.AddRange(Reserve(s, kv.Key, kv.Value * p.Batch, a.ActionId));
-                    }
+                    // B57b（S09 Q935 B）：工地建造不从随身／地面预留，改为按本行动预留本工地已投材料（owner 仍是工地）
+                    if (p.Site != null) BindSiteOnStart(s, a, p.Site, s.Ground);
+                    else
+                        foreach (var kv in rc.AllInputs)
+                            a.ReservedItemIds.AddRange(Reserve(s, kv.Key, kv.Value * p.Batch, a.ActionId));
                     foreach (var c in p.Catalysts) a.LockedItemIds.Add(c.InstanceId);
                     if ((rc.IsRepair || rc.IsSalvage) && p.Tool != null)
                     {
@@ -1079,6 +1087,13 @@ namespace Survival.Core.Engine
             if (a.IsSub) s.Sub = null; else s.Main = null;
             // B41b（R05 Q472 第 5 条）：退出暂存期间的当前移动只取消移动；原工作随后放回主行动位、仍暂停，预留不被移动取消释放
             var keptWork = a.IsSub ? null : RestoreStashedWork(s);
+            if (a.SiteId != null)
+            {
+                // B57b（S09 Q984 用户定）：施工退出（含撤退离地保留后的退出）省去“已停止建造。”等结果提示；工地、材料与累计进度保留
+                UpdateFlags(s);
+                EnemyApproachBoundary(s);
+                return ActionResult.Success(a.ActionId);
+            }
 
             string text = keptExit ? KeptExitText(s, a, keptSrc, true, keptParts) : a.Type switch
             {
@@ -1192,7 +1207,18 @@ namespace Survival.Core.Engine
                 rs.Available = (rs.Available ?? 0) + a.ReservedResourceUnits;
                 a.ReservedResourceUnits = 0;
             }
-            if (a.ReservedItemIds.Count > 0 && bySource && a.RetreatKept)
+            if (a.SiteId != null)
+            {
+                // B57b（S09 Q935 B、Q984）：工地建造中断／退出／失败只解开本行动预留，材料留在工地（不搬回地面或来源），恢复真实保质
+                foreach (var id in a.ReservedItemIds)
+                {
+                    if (FindItem(s, id) is not ItemInstance inst) continue;
+                    if (inst.ReservedBy == a.ActionId) inst.ReservedBy = null;
+                    ResumeReleased(s, inst);
+                }
+                a.ReservedItemIds.Clear();
+            }
+            else if (a.ReservedItemIds.Count > 0 && bySource && a.RetreatKept)
             {
                 ReleaseToSources(s, a);   // B41b（R05 Q466）：本批因撤退离地保留的行动按开工来源返还
             }

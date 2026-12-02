@@ -95,6 +95,7 @@ namespace Survival.Core.Save
         public const string Schema56 = "56";
         public const string Schema57 = "57";
         public const string Schema58 = "58";
+        public const string Schema59 = "59";
         /// <summary>schema 11 以前（B6 之前）的单场敌人上限 3：迁移进行中的旧战斗时作为它锁存的容量 C（Q62：旧战斗保持到结束）。</summary>
         public const int LegacyBattleCapacity = 3;
 
@@ -168,6 +169,7 @@ namespace Survival.Core.Save
             if (s.SchemaVersion == Schema56) From56To57(s, config);
             if (s.SchemaVersion == Schema57) From57To58(s, config);
             if (s.SchemaVersion == Schema58) From58To59(s);
+            if (s.SchemaVersion == Schema59) From59To60(s, config);
             RejudgeGates(s, config);
             AdoptEnemyCards(s, config);
             PurgeSafePlaceEnemies(s, config);   // B48（R05 Q636）：迁移完成后、呈现敌踪与接敌检查前清岗位安全地点残留敌人
@@ -1678,7 +1680,7 @@ namespace Survival.Core.Save
         /// </summary>
         private static void From58To59(GameState s)
         {
-            s.SchemaVersion = GameState.CurrentSchema;
+            s.SchemaVersion = Schema59;
             var u = s.GameMinute;
             foreach (var (place, fac) in DryingFacilities(s))
             {
@@ -1691,6 +1693,44 @@ namespace Survival.Core.Save
             }
             foreach (var id in Engine.GameEngine.CookFrozenIds(s))
                 if (s.Items.FirstOrDefault(i => i.InstanceId == id) is ItemInstance it) Engine.GameEngine.FreezeShelfAt(it, u, clearExpiry: false);
+        }
+
+        /// <summary>
+        /// 59 → 60（B57b 持续工地，S09 文首 2026-11-17 Q935 B；04 文档“旧档问题暂缓”，开发方合理迁移，见开发记录 B57b 开发假设）：
+        /// 旧档里进行中（含暂停、撤退离地暂存）的建造行动迁成一处工地——在开工所在区新建 ConstructionSite（配方＝该行动配方，
+        /// 已完成基础工作量＝配方基础工作量×本次已做工作占比，放置分钟＝开工分钟），本行动已预留的材料移进这处工地（owner site:，预留标记不变，行动照常继续），
+        /// 行动绑定该工地（SiteId，SiteWorkFrom＝0）。之后退出也只停工、材料与进度留在工地；完工才核销。没有在办建造时只改版本号。静默。
+        /// </summary>
+        private static void From59To60(GameState s, GameConfig config)
+        {
+            s.SchemaVersion = GameState.CurrentSchema;
+            foreach (var a in s.MainWorks().ToList())
+            {
+                if (a.Type != ActionType.Build || a.SiteId != null) continue;
+                var rc = config.Recipes.FirstOrDefault(r => r.Id == a.TargetId);
+                if (rc == null || rc.FacilityResult == null || !s.Locations.TryGetValue(a.SourceLocation, out var ls)) continue;
+                var zone = a.StartZone ?? GameState.ExteriorZone;
+                var fac = zone == GameState.SafehouseZone ? ls.Safehouse?.Interior : ls.Facility;
+                if (fac == null) continue;
+                var place = Engine.GameEngine.ZonePlace(a.SourceLocation, zone);
+                var site = new ConstructionSite
+                {
+                    Id = s.NextSiteId++,
+                    RecipeId = rc.Id,
+                    DoneWork = a.BaseWorkMinutes <= 0 ? 0 : rc.BaseMinutes * Math.Min(1, Math.Max(0, a.WorkDone / a.BaseWorkMinutes)),
+                    PlacedMinute = a.StartMinute,
+                };
+                fac.Sites.Add(site);
+                var owner = ItemInstance.SiteOwner(place, site.Id);
+                foreach (var id in a.ReservedItemIds)
+                    if (s.Items.FirstOrDefault(i => i.InstanceId == id && i.ReservedBy == a.ActionId) is ItemInstance it)
+                    {
+                        it.Owner = owner;
+                        it.PlacedOrder = null;
+                    }
+                a.SiteId = site.Id;
+                a.SiteWorkFrom = 0;
+            }
         }
 
         /// <summary>

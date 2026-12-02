@@ -113,7 +113,7 @@ public sealed class SurvivalBot
     private bool Do(ActionRequest r)
     {
         ReadDialogues();
-        var res = E.Start(S, r);
+        var res = SiteFlow.Start(E, S, r);   // B57b（S09 Q935 B）：建造走 放置工地→投料→开工
         if (!res.Ok) return false;
         Log($"{r.Type} {r.TargetId}{(r.Minutes > 0 ? " " + r.Minutes : "")}");
         Drive();

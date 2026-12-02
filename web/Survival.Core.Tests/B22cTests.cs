@@ -48,13 +48,13 @@ public class B22cTests : TestBase
         Assert.That(Cfg.Workshops.Stations.Single(x => x.Id == "drying_rack").Slots, Is.EqualTo(8));
         var w = Cook();
         E.DebugTeleport(w, "w13_mill");
-        Assert.That(E.CanStart(w, Craft("build_drying_rack")), Is.EqualTo(GameEngine.WorkshopBuildOnly));
+        Assert.That(BuildWhy(w, "build_drying_rack"), Is.EqualTo(GameEngine.WorkshopBuildOnly));
 
         var s = Cook();
         BuildRack(s);
         E.CreateItems(s, "wood", 4, s.Ground);
         E.CreateItems(s, "rope", 2, s.Ground);
-        Assert.That(E.CanStart(s, Craft("build_drying_rack")), Does.Contain("已有晾制架（每区每类一座）"));
+        Assert.That(BuildWhy(s, "build_drying_rack"), Does.Contain("已有晾制架（每区每类一座）"));
         Assert.That(E.CanStart(s, Craft("dry_meat")), Does.Contain("晾制架"), "晾制不在制作面板开工");
     }
 

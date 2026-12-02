@@ -80,15 +80,15 @@ public class B10WorkshopTests : TestBase
         Start(s, Craft("build_workbench"));
         Run(s);
         Assert.That(s.Locations["camp"].Facility.Workshops, Is.EqualTo(new[] { "workbench" }));
-        Assert.That(E.CanStart(s, Craft("build_workbench")), Does.Contain("已有工作台").And.Contain("每区每类一座"));
+        Assert.That(BuildWhy(s, "build_workbench"), Does.Contain("已有工作台").And.Contain("每区每类一座"));
         // 锻炉要制造3级
         Give(s, ("stone", 8), ("iron_plate", 4), ("parts", 2));
-        Assert.That(E.CanStart(s, Craft("build_forge")), Does.Contain("需要制造3级"));
+        Assert.That(BuildWhy(s, "build_forge"), Does.Contain("需要制造3级"));
         s.Skills["crafting"].Level = 3;
-        Assert.That(E.CanStart(s, Craft("build_forge")), Is.Null);
+        Assert.That(BuildWhy(s, "build_forge"), Is.Null);
         // 军械台另需军械蓝图
         s.Skills["crafting"].Level = 7;
-        Assert.That(E.CanStart(s, Craft("build_armory")), Does.Contain("未掌握：需要军械台蓝图"));
+        Assert.That(BuildWhy(s, "build_armory"), Does.Contain("未掌握：需要军械台蓝图"));
         // 工作台配方：在营地可做（登记后才会砍刀）
         s.Progress.Flags.Add("hub_registered");
         Give(s, ("iron_plate", 2), ("wood", 1), ("cloth", 1));

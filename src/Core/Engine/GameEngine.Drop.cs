@@ -38,7 +38,7 @@ namespace Survival.Core.Engine
     /// 落点种类。基础UI修订 v0.7 第 6.2 节取消了左栏“自身”投放卡：不再有 Self 落点，拖到左栏、右栏或人物页签一律无效，
     /// 对自身使用统一走选中物品后的卡下按钮。
     /// </summary>
-    public enum DropTargetKind { Zone, Card, FireFuel, FirePotSlot, FireSlot, FireCard, PotFill, PotFood, Resource, Location, RecipeSlot, DryingSlot }
+    public enum DropTargetKind { Zone, Card, FireFuel, FirePotSlot, FireSlot, FireCard, PotFill, PotFood, Resource, Location, RecipeSlot, DryingSlot, Site }
 
     /// <summary>拖拽落点。Id：区 ID / 卡片键 / 地点 ID / 锅实例 ID / 资源点 ID / 配方 ID；ItemId 只给配方材料槽。</summary>
     public sealed class DropTarget
@@ -81,6 +81,8 @@ namespace Survival.Core.Engine
                 case "res": return new DropTarget { Kind = DropTargetKind.Resource, Id = rest };
                 // B51c2b：晾制架面板的晾制位（位号 0 起）；B59a（§Q1029）起合法拖入即投料
                 case "dryslot": return new DropTarget { Kind = DropTargetKind.DryingSlot, Id = rest };
+                // B57b（S09 Q935、Q987）：灰工地卡（工地 ID）
+                case "site": return new DropTarget { Kind = DropTargetKind.Site, Id = rest };
                 case "loc": return new DropTarget { Kind = DropTargetKind.Location, Id = rest };
                 case "slot":
                 {
@@ -97,7 +99,7 @@ namespace Survival.Core.Engine
     /// 拖拽动词。Ignite 是 v0.7 第 4.1 节的点火专用修订：打火器松手即开始点火（不再打开需要再按“开始”的预览），
     /// 其余耗时交互（指定工具采集、配方）仍是预览类。
     /// </summary>
-    public enum DropVerb { None, Reorder, Transfer, AddFuel, Ignite, FillPot, Decant, PutInFire, PutFood, TakeOut, PreviewGatherTool, PreviewRecipe, MoveToPot, LoadDrying }
+    public enum DropVerb { None, Reorder, Transfer, AddFuel, Ignite, FillPot, Decant, PutInFire, PutFood, TakeOut, PreviewGatherTool, PreviewRecipe, MoveToPot, LoadDrying, InvestSite }
 
     /// <summary>落点解析结果：即时类带 Instant（壳直接提交），开始类带 Action（壳松手即开始），预览类带 Action 或候选配方（壳打开面板预选）。</summary>
     public sealed class DropIntent
@@ -186,7 +188,8 @@ namespace Survival.Core.Engine
         public DropIntent ResolveDrop(GameState s, DropSource src, DropTarget dst)
         {
             var intent = ResolveDropCore(s, src, dst);
-            return dst.Kind == DropTargetKind.DryingSlot && !intent.Ok ? DropIntent.Quiet() : intent;
+            // B57b（S09 Q987）：拖到灰工地卡的任何拒绝也一律静默（不高亮、不提示、物品留原处）
+            return (dst.Kind == DropTargetKind.DryingSlot || dst.Kind == DropTargetKind.Site) && !intent.Ok ? DropIntent.Quiet() : intent;
         }
 
         private DropIntent ResolveDropCore(GameState s, DropSource src, DropTarget dst)
@@ -219,6 +222,7 @@ namespace Survival.Core.Engine
                 case DropTargetKind.Location: intent = DropOnLocation(s, src, head, dst.Id); break;
                 case DropTargetKind.RecipeSlot: intent = DropOnSlot(s, src, head, dst.Id, dst.ItemId); break;
                 case DropTargetKind.DryingSlot: intent = DropOnDryingSlot(s, src, head, dst.Id); break;
+                case DropTargetKind.Site: intent = DropOnSite(s, src, head, dst.Id); break;
                 default: intent = DropIntent.No(Unsupported); break;
             }
             return intent.Ok ? Busy(s, intent) ?? intent : intent;

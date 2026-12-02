@@ -195,8 +195,9 @@ public class B71RestTierTests : TestBase
 
         var building = New();
         Camp(building).ShelterBuilt = true;
-        building.StashedWork = new ActionState { Type = ActionType.Build, TargetId = "bed", SourceLocation = "camp", Status = ActionStatus.Paused };
-        Assert.That(E.FacilityCardsHere(building).Single(c => c.Kind == "bed").Stage, Is.EqualTo(FacilityStage.Building), "起点核对：床垫施工中");
+        // B57b 改起点（S09 文首 2026-11-17 Q935 B：未完工的床垫是一处灰工地，原设施卡不再出“施工中”）：放一处床垫工地作“未完成的床垫”
+        Assert.That(E.PlaceSite(building, "bed").Ok, Is.True);
+        Assert.That(E.SitesHere(building).Single().Badge, Is.EqualTo(GameEngine.SiteIdleBadge), "起点核对：床垫未完工");
         AssertTiers(building, NoBedRest, NoBedSleep, "未完成的床垫");
 
         var away = New();

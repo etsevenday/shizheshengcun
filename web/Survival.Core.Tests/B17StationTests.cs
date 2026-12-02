@@ -45,7 +45,7 @@ public class B17StationTests : TestBase
         // 普通野外外部区不能建
         var w = Potter();
         E.DebugTeleport(w, "w13_mill");
-        Assert.That(E.CanStart(w, Craft("build_kiln")), Is.EqualTo(GameEngine.WorkshopBuildOnly));
+        Assert.That(BuildWhy(w, "build_kiln"), Is.EqualTo(GameEngine.WorkshopBuildOnly));
 
         BuildKiln(s);
         s.Items.RemoveAll(i => i.ItemId is "clay" or "charcoal" or "ceramic_shell");

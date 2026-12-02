@@ -170,7 +170,7 @@ namespace Survival.Core.Engine
         public string ResultText { get; set; } = "";
     }
 
-    public enum InstantKind { Pickup, Drop, AddFuel, Extinguish, FillPot, Decant, PutInFire, PutFoodInPot, TakeOut, Reorder, LoadCharcoal, FillCanteen, PourCanteen, LoadPotRecipe, StoreCabinet, TakeCabinet, MoveToPot, FacilityTake, DryingDrop }
+    public enum InstantKind { Pickup, Drop, AddFuel, Extinguish, FillPot, Decant, PutInFire, PutFoodInPot, TakeOut, Reorder, LoadCharcoal, FillCanteen, PourCanteen, LoadPotRecipe, StoreCabinet, TakeCabinet, MoveToPot, FacilityTake, DryingDrop, SiteInvest }
 
     public sealed class InstantRequest
     {
@@ -210,8 +210,12 @@ namespace Survival.Core.Engine
         /// 所选这一座失效时按真实原因拒绝，不改投同区另一座。
         /// </summary>
         public string? FireId { get; set; }
-        /// <summary>B57b（S09 文首 Q935）：投料／拆除所针对的工地 ID。</summary>
+        /// <summary>B57b（S09 文首 Q935）：拖卡投料（InstantKind.SiteInvest）所针对的工地 ID。</summary>
         public int? SiteId { get; set; }
+
+        /// <summary>B57b（S09 Q935、Q987）：材料卡拖到灰工地卡投 count 份（只取这一张卡；可堆叠卡另经 AsGroup 按同组配批）。</summary>
+        public static InstantRequest SiteInvest(int headInstanceId, int siteId, int count) =>
+            new InstantRequest { Kind = InstantKind.SiteInvest, InstanceId = headInstanceId, SiteId = siteId, Count = count };
 
         /// <summary>B57a：同一请求改投指定火堆（火堆键）。</summary>
         public InstantRequest AtFire(string? fireKey) { FireId = fireKey; return this; }

@@ -160,7 +160,7 @@ public class B22eTests : TestBase
         // B57a 改断言出处：S09 文首 2026-11-18 Q981（取代 Q173 区域火源唯一）——同区可再建第二座
         E.CreateItems(s, "stone", 4, s.Ground);
         E.CreateItems(s, "wood", 2, s.Ground);
-        Assert.That(E.CanStart(s, Fire()), Is.Null);
+        Assert.That(BuildWhy(s, "wild_fixed_fire"), Is.Null);
     }
 
     [Test]
@@ -169,22 +169,22 @@ public class B22eTests : TestBase
         foreach (var loc in new[] { "h02_square", "b01_school", "c02_church", "r02_academy", "d06_06", "d01_01" })
         {
             var x = At(loc);
-            Assert.That(E.CanStart(x, Fire()), Does.Contain("普通野外"), loc);
+            Assert.That(BuildWhy(x, "wild_fixed_fire"), Does.Contain("普通野外"), loc);
             Assert.That(E.WildFireReasons(x), Has.Some.Contains("普通野外"), loc);
         }
         // B57a 改断言出处：S09 文首 2026-11-18 Q981（B57-Q981-02）——营地原火堆不再作为拒绝理由（其余地点许可照旧）
         var c = At("camp");
-        Assert.That(E.CanStart(c, Fire()) ?? "", Does.Not.Contain("已有火堆").And.Not.Contain("一处火源"));
+        Assert.That(BuildWhy(c, "wild_fixed_fire") ?? "", Does.Not.Contain("已有火堆").And.Not.Contain("一处火源"));
         // 安全屋屋内不能用这个配方（屋内用“建屋内火堆”）
         var h = At("h05_homestead");
         E.DebugBuildSafehouse(h);
         Ok(E.EnterSafehouse(h));
         E.CreateItems(h, "stone", 4, h.Ground);
         E.CreateItems(h, "wood", 2, h.Ground);
-        Assert.That(E.CanStart(h, Fire()), Does.Contain("屋外"));
+        Assert.That(BuildWhy(h, "wild_fixed_fire"), Does.Contain("屋外"));
         // 建野外火堆不扩大屋外工坊许可
         Ok(E.ExitSafehouse(h));
-        Assert.That(E.CanStart(h, ActionRequest.Craft("build_workbench", null, null, 1)), Is.Not.Null.And.Not.Contain("普通野外"));
+        Assert.That(BuildWhy(h, "build_workbench"), Is.Not.Null.And.Not.Contain("普通野外"));
     }
 
     [Test]
@@ -192,8 +192,10 @@ public class B22eTests : TestBase
     {
         var s = At("field", false);
         E.CreateItems(s, "stone", 1, s.Ground);
-        var why = E.CanStart(s, Fire());
-        Assert.That(why, Does.Contain("缺少石块（现有1/需4）").And.Contain("缺少木材（现有0/需2）"), "材料逐项写全");
+        var why = BuildWhy(s, "wild_fixed_fire");
+        // B57b 改期望（S09 文首 2026-11-17 Q935 B：放置不需材料，齐料才开工；“材料未齐……仍按现有真实原因禁用”）：原期望开工原因“缺少石块（现有1/需4）”“缺少木材（现有0/需2）”一次列全；
+        // 现在材料先投进工地，开工原因按工地实际已投写第一项缺口“缺少石块（1/4）”（逐项缺口仍由 WildFireReasons 列全，见下一行）
+        Assert.That(why, Is.EqualTo("缺少石块（1/4）"));
         Assert.That(E.WildFireReasons(s), Has.Count.EqualTo(2));
         // 战斗中：不能靠施工躲开（B41e3 起敌踪卡本身不挡施工，旧「发现敌踪」一句随旧接敌流程删除）
         s.Battle = new BattleState();
@@ -210,7 +212,7 @@ public class B22eTests : TestBase
         var stove = E.CreateItems(s, "folding_stove", 1, ItemInstance.Carried).Single();
         Start(s, GameEngine.Deploy(stove));
         Run(s);
-        Assert.That(E.CanStart(s, Fire()), Is.Null);
+        Assert.That(BuildWhy(s, "wild_fixed_fire"), Is.Null);
         Start(s, Fire());
         Run(s);
         Assert.That(E.FiresIn(s, s.Ground).Count(), Is.EqualTo(2), "柴炉与新建火堆同区并存");
@@ -231,20 +233,26 @@ public class B22eTests : TestBase
         Assert.That(s.Main, Is.Not.Null);
         var elapsed = s.GameMinute - t0;
         Assert.That(elapsed, Is.GreaterThan(0));
-        // B51c1（S08 B51 Q771；Q874 A 暂用引句）：建造退出预告按实际动作分句，Q471 建造预告后果原句
-        Assert.That(E.ActionProgress(s)!.ExitNote, Is.EqualTo($"退出将取消建造。材料将退回{E.ZoneName(s, s.Ground)}地面。本次建造进度会清除，不会建成。已耗时间不退。"));
+        // B57b 改期望（S09 文首 2026-11-18 Q984 用户定“退出前省去施工专用的预告”）：原期望建造退出预告“退出将取消建造。材料将退回…”；现为通用退出说明
+        Assert.That(E.ActionProgress(s)!.ExitNote, Is.EqualTo("在当前5分钟段结束处停止，已发生的消耗与收获保留"));
+        var siteId = s.Main!.SiteId!.Value;
+        var logs = s.Log.Count;
         Ok(E.Cancel(s));
         Assert.That(s.GameMinute - t0, Is.EqualTo(elapsed), "已过时间不退");
-        Assert.That((Sum(s, "stone", "w03_quarry"), Sum(s, "wood", "w03_quarry")), Is.EqualTo((4, 2)), "预留材料返还当前地面");
+        // B57b 改期望（S09 文首 2026-11-17 Q935 B 补问 A“中断保工地、已投材料及基础工作进度”）：原期望预留材料返还当前地面；现材料留在工地，地面没有返料
+        Assert.That((Sum(s, "stone", "w03_quarry"), Sum(s, "wood", "w03_quarry")), Is.EqualTo((0, 0)), "材料留在工地，不返地面");
+        Assert.That((E.SiteInvested(s, "w03_quarry", siteId, "stone"), E.SiteInvested(s, "w03_quarry", siteId, "wood")), Is.EqualTo((4, 2)));
         Assert.That(s.Items.Any(i => i.ReservedBy != null), Is.False);
         Assert.That((s.Locations["w03_quarry"].Facility.FireBuilt, E.HasFireAt(s, "w03_quarry")), Is.EqualTo((false, false)));
         Assert.That(s.Skills["crafting"].Xp, Is.EqualTo(xp0), "取消经验 0");
-        // B51c1（S08 B51 Q771）：建造普通取消按实际动作分句——引句、材料退回当前地面、Q471 建造后果原句、一次已耗时间不退（无保质返料不接到期句）
-        Assert.That(s.Log.Last(l => l.Kind == GameEventKind.ActionCancelled.ToString()).Text,
-            Is.EqualTo($"已取消建造。材料已退回{E.ZoneName(s, s.Ground)}地面。本次建造进度已清除，没有建成。已耗时间不退。"));
-        // 重新开工从头计算
+        // B57b 改期望（S09 文首 2026-11-18 Q984 用户定“停止后也省去‘已停止建造。’等施工结果提示”）：原期望写取消结果句；现退出不写日志
+        Assert.That(s.Log.Count, Is.EqualTo(logs));
+        // B57b 改期望（Q935 补问 A“再回原工程点击‘继续建造’……从剩余工作继续”）：原期望重新开工从头计算；现从工地已做进度续建
+        var done = E.SiteViewHere(s, siteId)!.Fraction;
+        Assert.That(done, Is.GreaterThan(0));
         Start(s, Fire());
-        Assert.That(s.Main!.WorkDone, Is.EqualTo(0));
+        Assert.That(s.Main!.SiteId, Is.EqualTo(siteId));
+        Assert.That(s.Main.SiteWorkFrom, Is.EqualTo(done * 30).Within(1e-9), "续建从已做基础工作量起算（建野外火堆基础 30 分钟）");
     }
 
     [Test]
@@ -292,7 +300,7 @@ public class B22eTests : TestBase
         var s = At("field", false);
         s.Items.RemoveAll(i => i.ItemId is "stone" or "wood");
         Assert.That(E.DebugWildFireKit(s), Does.Contain("这里可以建野外火堆"));
-        Assert.That(E.CanStart(s, Fire()), Is.Null);
+        Assert.That(BuildWhy(s, "wild_fixed_fire"), Is.Null);
         var q = At("h02_square", false);
         Assert.That(E.DebugWildFireKit(q), Does.Contain("这里不能建").And.Contain("普通野外"));
     }

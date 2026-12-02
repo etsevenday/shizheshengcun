@@ -53,8 +53,10 @@ public class B57aMutationGapTests : TestBase
         BuildWildFire(s);
         BuildWildFire(s);
         BuildWildFire(s);
-        Assert.That(E.FiresIn(s, s.Ground).Select(f => f.Id), Is.EqualTo(new[] { "w19_survey:fire", "w19_survey:fire#1", "w19_survey:fire#2" }));
-        Assert.That(s.NextSiteId, Is.EqualTo(3));
+        // B57b 改期望（B57 开发假设 1“追加火堆 n 取 GameState.NextSiteId，与工地编号共用一个自增号”；S09 Q935 B 建造先放工地）：
+        // 原期望 fire#1、fire#2、NextSiteId 3；现在每次建造先放一张工地占一号（工地 1→首座、工地 2→fire#3、工地 4→fire#5），NextSiteId 6
+        Assert.That(E.FiresIn(s, s.Ground).Select(f => f.Id), Is.EqualTo(new[] { "w19_survey:fire", "w19_survey:fire#3", "w19_survey:fire#5" }));
+        Assert.That(s.NextSiteId, Is.EqualTo(6));
     }
 
     [Test]
@@ -137,10 +139,10 @@ public class B57aMutationGapTests : TestBase
         Run(s);
         var fac = s.Locations["w19_survey"].Facility;
         Assert.That(fac.ExtraFires.Count, Is.EqualTo(1));
-        Assert.That(E.StoveFire(s, stove)!.Id, Is.EqualTo("w19_survey:fire#1"));
+        Assert.That(E.StoveFire(s, stove)!.Id, Is.EqualTo("w19_survey:fire#2"));   // B57b 改期望（B57 开发假设 1：与工地共用自增号，首座火堆的工地占了 1 号）：原 "w19_survey:fire#1"
         // 加木后放弃燃料收起：只清这一座
         E.CreateItems(s, "wood", 1, ItemInstance.Carried);
-        Ok(E.DoInstant(s, InstantRequest.AddFuel(1).AtFire("w19_survey:fire#1")));
+        Ok(E.DoInstant(s, InstantRequest.AddFuel(1).AtFire("w19_survey:fire#2")));
         Assert.That(E.CanStart(s, GameEngine.Pack(stove)), Does.StartWith("柴炉里还剩燃料"), "看这件柴炉自己的燃料");
         Start(s, GameEngine.Pack(stove, abandonFuel: true));
         Run(s);

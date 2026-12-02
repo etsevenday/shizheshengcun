@@ -222,7 +222,7 @@ public class GatherCraftTests : TestBase
         Assert.That(s.Locations["camp"].Facility.ShelterBuilt, Is.True);
         var minute = s.GameMinute;
         var wood = Count(s, "wood");
-        var r = E.Start(s, ActionRequest.Craft("shelter"));
+        var r = StartAny(s, ActionRequest.Craft("shelter"));
         Assert.That(r.Ok, Is.False);
         Assert.That(r.Reason, Is.EqualTo("已建造"));
         Assert.That(s.GameMinute, Is.EqualTo(minute));
@@ -276,7 +276,10 @@ public class GatherCraftTests : TestBase
         f.FireLit = true;
         f.FuelMinutes = 55;
 
-        var p = E.Preview(s, ActionRequest.Craft("shelter"));
+        // B57b 改起点（S09 文首 2026-11-17 Q935 B：建造从工地开工）：先放工地、投料，预估请求带工地；期望不变
+        var site = E.PlaceSite(s, "shelter").ActionId!.Value;
+        InvestAll(s, site);
+        var p = E.Preview(s, ActionRequest.BuildSite("shelter", site));
         Assert.That(p.Ok, Is.True, p.Reason);
         Assert.That(p.FactorAtStart, Is.EqualTo(1).Within(1e-9), "有照明时开工倍率为 1");
         Assert.That(p.EstimatedMinutes, Is.GreaterThan(120), "火堆燃尽后剩余工作按 ×1.5 计时");

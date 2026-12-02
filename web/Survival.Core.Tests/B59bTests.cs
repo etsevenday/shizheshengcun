@@ -447,7 +447,7 @@ public class B59bTests : TestBase
         var carried = Make(s, "berry", 1, ItemInstance.Carried, u + 300);
 
         var m = SaveSerializer.Deserialize(AsSchema(s, "58"), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("59"));
+        Assert.That(m.SchemaVersion, Is.EqualTo("60"));   // B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"
         (int? E, int? R) Of(GameState g, ItemInstance i) { var x = g.Items.Single(y => y.InstanceId == i.InstanceId); return (x.ExpiresAt, x.ShelfPausedMinutes); }
         Assert.That(Of(m, resBerry), Is.EqualTo(((int?)null, (int?)100)), "余料位 R＝旧E−U，截止暂空");
         Assert.That(Of(m, stopMeat), Is.EqualTo(((int?)null, (int?)50)), "停止位原料同样冻结");

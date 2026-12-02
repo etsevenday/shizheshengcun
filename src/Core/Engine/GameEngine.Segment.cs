@@ -249,6 +249,7 @@ namespace Survival.Core.Engine
             {
                 a.WorkDone += Tick / ctx.Factor;
                 a.ElapsedMinutes += Tick;
+                if (a.SiteId != null) SyncSiteWork(s, a);   // B57b（Q935）：进度逐段写回工地（退出、读档都保留）
                 // Q61：原锁余额 C + 本次已做工作 ≥ 需求工作量即完成（旧在途动作 C=0）；每次至少推进一个真实 5 分钟段
                 done = a.CarryReserved + a.WorkDone >= a.BaseWorkMinutes - Eps;
             }
@@ -528,6 +529,13 @@ namespace Survival.Core.Engine
 
         private void AbortSpoiled(GameState s, ActionState a)
         {
+            if (a.SiteId != null && _recipes.TryGetValue(a.TargetId, out var siteRc))
+            {
+                // B57b（S09 Q980）：工地建造的材料不返地面，工地与进度保留；原因沿原“原料已腐败”
+                SpoilWorkInputs(s, a.ReservedItemIds.ToList());
+                FailSiteBuild(s, a, siteRc, "原料已腐败");
+                return;
+            }
             // BM5b2（Q610）：预留里到期的输入先静默转为腐败物（只这次真实腐败的部分），再按原规则返还当前地面
             var turned = SpoilWorkInputs(s, a.ReservedItemIds.ToList());
             Release(s, a, s.Ground, bySource: false);
@@ -583,9 +591,15 @@ namespace Survival.Core.Engine
                     }
                     var rc = _recipes[a.TargetId];
                     var batch = Math.Max(1, a.BatchCount);
+                    // B57b（S09 Q980）：工地完工终验没通过——工地、材料与累计进度保留，回未完工，无经验
+                    if (a.SiteId != null && SiteCompleteBlocked(s, a, rc) is string siteFail)
+                    {
+                        FailSiteBuild(s, a, rc, siteFail);
+                        return false;
+                    }
                     // B51a（Q720 选 C）：口粮棒/应急恢复剂成品从真实完成起按自身保质，不再取原料最早截止（取代 B16 min_inputs）
                     // B17（Q107、S09 X2.4）：建造完工时重验地点与所在区，失败不扣料、不多建、不给经验，预留材料返回当前地面
-                    if (rc.FacilityResult != null && BuildSiteBlockedAtCompletion(s, rc) is string siteWhy)
+                    if (a.SiteId == null && rc.FacilityResult != null && BuildSiteBlockedAtCompletion(s, rc) is string siteWhy)
                     {
                         // B54（S08 Q788）：原失败条件与当前地面返料不变，失败句换逐字稿 buildSiteFailure；BM11（Q882 用户新裁定）撤恢复保质短句
                         Release(s, a, s.Ground, bySource: false);
@@ -595,6 +609,7 @@ namespace Survival.Core.Engine
                     }
                     foreach (var id in a.ReservedItemIds) s.Items.RemoveAll(i => i.InstanceId == id);
                     a.ReservedItemIds.Clear();
+                    if (a.SiteId is int doneSite) RemoveSite(s, doneSite);   // B57b（Q980-02）：只核销本工地材料、移除这处工地
                     var made = new List<string>();
                     foreach (var kv in rc.Outputs)
                     {

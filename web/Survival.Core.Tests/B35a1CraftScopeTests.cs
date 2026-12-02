@@ -801,8 +801,8 @@ public class B35a1CraftScopeTests : TestBase
         var c2 = Camp();
         c2.StashedWork = new ActionState { Type = ActionType.Build, TargetId = "shelter", SourceLocation = "camp", Status = ActionStatus.Paused };
         var here = E.FacilityCardsHere(c2);
-        Assert.That(here, Has.Count.EqualTo(1));
-        Assert.That((here[0].Kind, here[0].Stage), Is.EqualTo(("shelter", FacilityStage.Building)));
+        // B57b 改期望（S09 文首 2026-11-17 Q935 B：未完工由玩家放置的独立灰工地卡表示，取代“施工中借原设施卡”）：原期望出一张施工中的遮蔽棚卡；现原设施卡只出已建成
+        Assert.That(here, Is.Empty);
     }
 
     /// <summary>Q727：陶窑独立卡状态行用被动批次汇总句（不是“{名} · 制作中／空闲”）。</summary>

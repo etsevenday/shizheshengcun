@@ -235,7 +235,7 @@ public class MigrationTests : TestBase
         Assert.That(SaveSerializer.NeedsMigration(json), Is.True);
         Assert.Throws<SaveVersionException>(() => SaveSerializer.Deserialize(json));
         var bogus = JObject.Parse(json);
-        bogus["SchemaVersion"] = "60";   // B56 起 58 是当前版本（M1083 57→58 水份数×5），未知版本改用 59；B59b 起 59 是当前版本（58→59 晾制／烹饪原料冻结保鲜），未知版本改用 60
+        bogus["SchemaVersion"] = "61";   // B57b 起 60 是当前版本（59→60 进行中建造迁成工地），未知版本改用 61；   // B56 起 58 是当前版本（M1083 57→58 水份数×5），未知版本改用 59；B59b 起 59 是当前版本（58→59 晾制／烹饪原料冻结保鲜），未知版本改用 60
         Assert.Throws<SaveVersionException>(() => SaveSerializer.Deserialize(bogus.ToString(), Cfg));
     }
 

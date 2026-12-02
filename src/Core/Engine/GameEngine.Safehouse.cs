@@ -25,8 +25,9 @@ namespace Survival.Core.Engine
         public bool SafehouseBuilt(GameState s, string locationId) => SafehouseAt(s, locationId)?.Built == true;
 
         /// <summary>该地点正在建安全屋：主行动是安全屋基础的建造且在此地开工（暂停也算）；取消即回到未开工。</summary>
+        /// <para>B57b（S09 Q935 B、Q989）：改为该地点外部区有安全屋工地（备料、停工与实际施工都算“还在施工”，各处沿原句）；拆除工地即回到未开工。</para>
         public bool SafehouseBuilding(GameState s, string locationId) =>
-            s.MainWorks().Any(a => a.Type == ActionType.Build && a.TargetId == Config.Safehouse.BuildRecipe && a.SourceLocation == locationId);
+            !SafehouseBuilt(s, locationId) && SitesIn(s, locationId).Any(x => x.RecipeId == Config.Safehouse.BuildRecipe);
 
         /// <summary>not_started / building / built（S09 X2.4）。</summary>
         public string SafehouseStatus(GameState s, string locationId) =>
@@ -67,7 +68,7 @@ namespace Survival.Core.Engine
             var need = Config.Safehouse.RequiredExplore;
             if (ls.Progress < need) list.Add($"{LocName(locationId)}探索度{ls.Progress}%，要先探索到{need}%");
             if (SafehouseBuilt(s, locationId)) list.Add($"{LocName(locationId)}已有安全屋（每个地点最多一间）");
-            else if (SafehouseBuilding(s, locationId)) list.Add($"{LocName(locationId)}的安全屋正在施工");
+            // B57b（S09 Q1015①）：已有安全屋工地时由放置校验写“这里已有安全屋工地。”，这里不再按在建另列（否则自家工地开工也被挡）
             var hostiles = LocalHostiles(s, locationId).Count;
             if (hostiles > 0) list.Add($"先清掉{LocName(locationId)}的敌踪（还有{hostiles}个）");
             if (s.CurrentLocation == locationId && s.CurrentZone == SafehouseZone) list.Add("在屋内不能再建安全屋，先出门");

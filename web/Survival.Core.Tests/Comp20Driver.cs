@@ -111,7 +111,7 @@ public sealed class Comp20Driver
     public bool Do(ActionRequest r, bool required = false)
     {
         ReadDialogues();
-        var res = E.Start(S, r);
+        var res = SiteFlow.Start(E, S, r);   // B57b（S09 Q935 B）：建造走 放置工地→投料→开工
         if (!res.Ok)
         {
             if (required) throw Stuck($"{r.Type} {r.TargetId} 被拒：{res.Reason}");
