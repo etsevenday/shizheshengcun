@@ -1817,13 +1817,15 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
 .city-svc.city-quest.done { opacity: .75; border-left-color: var(--line); }
 .city-svc.city-quest.locked { opacity: .7; }
 /* B36b（Q957 A、Q827 A；逐字稿 P07e）：岗位事项盘左栏「当班人员」固定、右侧内容单独滚动；分区小标题「事项」「委托」 */
-.city-panel .post-split { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 12px; padding: 0; overflow: hidden; }
-.city-panel .post-duty { min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 10px 14px; text-align: center; overflow: hidden; }
+.city-panel .post-split { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 0; overflow: hidden; container: post-split / size; }
+.city-panel .post-split:not(:has(> .post-duty)) { grid-template-columns: minmax(0, 1fr); }
+.city-panel .post-duty { width: 168px; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 10px 14px; text-align: center; overflow: hidden; }
 .city-panel .post-duty h3 { align-self: stretch; margin: 0; font-size: var(--fs-aux); font-weight: 500; color: var(--muted); text-align: left; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 .city-panel .post-duty-art { flex: 1 1 0; min-height: 0; max-height: 180px; width: 100%; container-type: size; }
 .city-panel .post-duty-art > .ink-sprite { display: block; width: 100%; height: 100%; }
 @container (max-height: 47.9px) { .city-panel .post-duty-art > .ink-sprite { display: none; } }
-.city-panel .post-duty-name { font-size: var(--fs-body); font-weight: 500; line-height: 1.3; word-break: break-all; }
+/* 试玩修复（M1213）：名牌在「 · 」处优先换行（不把「公事务协调员」拆成「公／事务协调员」），单段放不下时才在段内断开 */
+.city-panel .post-duty-name { font-size: var(--fs-body); font-weight: 500; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
 .city-panel .post-duty-faction { font-size: var(--fs-aux); color: #cfd5c6; }
 .city-panel .post-duty-mark { font-size: var(--fs-aux); padding: 0 6px; border: 1px solid var(--good); border-radius: 4px; color: var(--good); }
 .city-panel .post-duty-mark.sub { border-color: var(--accent); color: var(--accent); cursor: help; }
@@ -1832,6 +1834,18 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
 .city-panel .post-main { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 10px 14px 10px 0; }
 .city-panel .post-sec { margin: 4px 0 0; font-size: var(--fs-body); font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 .city-panel .post-sec:first-of-type { margin-top: 0; }
+/* B36b 试玩修复（M1213；Q957「下方放当前当班人的全身图」）：盘身矮时（营区广场 1280×720 盘身 227、1366×768 251），竖排的全身图格只剩 9／33px 被整块隐藏。
+   盘身不足 280（竖排最挤：代班两行名牌＋两行预告时图格才够 48）时左栏加宽到 200 并改两列：全身图（64 宽，跨名牌、势力、在岗／代班三行）在左、
+   三行字在右；「交谈」与接取预告仍整宽在下。按盘身高（容器查询）而不按屏高：同在 1280×720，收容所盘身 368 仍竖排大图。 */
+@container post-split (max-height: 279.9px) {
+  .city-panel .post-duty { width: 200px; display: grid; grid-template-columns: 64px minmax(0, 1fr); align-content: start; align-items: start; justify-items: start;
+    column-gap: 8px; row-gap: 3px; padding: 8px 0 8px 14px; text-align: left; }
+  .city-panel .post-duty > * { grid-column: 2; }
+  .city-panel .post-duty > :is(h3, .post-talk, .post-talk-pv, .muted) { grid-column: 1 / -1; justify-self: stretch; }
+  .city-panel .post-duty-art { grid-column: 1; grid-row: 2 / span 3; width: 64px; height: auto; max-height: none; align-self: stretch; }
+  .city-panel .post-duty-name { font-size: var(--fs-aux); }
+  .city-panel .post-talk { margin-top: 2px; }
+}
 .city-line { font-size: var(--fs-aux); color: #e3e7da; }
 .city-summary { font-size: var(--fs-aux); color: #cfd5c6; }
 .city-targets { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-aux); }

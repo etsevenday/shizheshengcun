@@ -1080,11 +1080,12 @@
 }
 
 /* B39 Q312：人物卡「交谈」旁的接取预告。有预告时按钮区单独占一整行（任何屏高），预告排在两键下面整行换行；
-   卡高不变、状态行保留：主图让位、组织职务行收起（悬停说明里仍有）；屏高 ≤800 主图不显示，按钮沿该档 34px 可见高 + 40px 热区。 */
+   卡高不变、状态行保留：主图让位；屏高 ≤800 主图不显示，按钮沿该档 34px 可见高 + 40px 热区。
+   B36b 试玩修复（M1213）：删去原「带预告时收起第一行」规则——那行原是「势力 · 岗位」，Q826 后是势力行，带预告时也要看得见；
+   地点人物卡的排版改由下方「B36b 地点人物卡横排」接管。 */
 .center-scroll.four .dg-cards > .res-card.has-preview { grid-template-rows: minmax(0, 1fr) auto auto auto; }
 .center-scroll.four .dg-cards > .res-card.has-preview :is(.oc-head, .oc-body) { grid-column: 1 / -1; padding-right: 14px; }
 .center-scroll.four .dg-cards > .res-card.has-preview .oc-body { padding-bottom: 2px; }
-.center-scroll.four .dg-cards > .res-card.post-card.has-preview .oc-body .oc-line:first-child:not(:last-child) { display: none; }
 .center-scroll.four .dg-cards > .res-card.has-preview .oc-foot { grid-column: 1 / -1; grid-row: 4; align-self: end; justify-self: stretch; display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 0 10px 8px; }
 .center-scroll.four .dg-cards > .res-card.has-preview .oc-foot .res-btn { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 2px 4px; }
 .center-scroll.four .dg-cards > .res-card.has-preview .oc-foot .npc-preview { order: 1; flex: 1 0 100%; contain: inline-size; font-size: var(--fs-aux); line-height: 1.2; }
@@ -1096,6 +1097,44 @@
   .center-scroll.four .dg-cards > .res-card.has-preview .oc-foot { gap: 1px 4px; padding-bottom: 5px; }
   .center-scroll.four .dg-cards > .res-card.has-preview .oc-foot .res-btn { min-height: 34px; }
   .center-scroll.four .dg-cards > .res-card.has-preview .oc-foot .npc-preview { font-size: var(--fs-aux); line-height: 1.2; }
+}
+
+/* ───── B36b 试玩修复（M1213）：地点人物卡横排（P01e 80×80 全身图位，Q956 A；Q826 势力行） ─────
+   原竖排卡（166／190 宽）四档常规画面里图格都不足 80 被整块隐藏，1280 档按钮还把状态行挤成细条、1600 档预告第二行被卡底裁半。
+   改为：左列 80×80 全身图（跨名称、势力、状态三行），右侧名称（可折两行，在「 · 」处优先断开）、势力、状态；
+   卡底一行先「交谈」「事项」两键、再接取预告（预告两行以内）。卡宽 288（1280×720 为 272；人物组与设施、资源同在横向滚动行内）。
+   屏高 ≥768（1366×768 起）图位显示；1280×720 卡高 118、放图要约 128（80 图位 + 34 按钮 + 内边距），差约 10px，整块不放图、不留空列。 */
+.center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card {
+  width: 288px; flex: 0 0 288px;
+  display: grid; grid-template-columns: 80px minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "art head" "art body" "art ." "foot foot";
+  column-gap: 6px; row-gap: 2px; padding: 4px 10px;
+}
+.center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-art { grid-area: art; display: block; width: 80px; height: auto; min-height: 0; margin: 0; align-self: stretch; }
+.center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-head { grid-area: head; flex-wrap: nowrap; align-items: flex-start; padding: 0; align-self: start; }
+.center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-head b {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden;
+  word-break: keep-all; overflow-wrap: anywhere; flex: 0 1 auto; min-width: 0;
+}
+.center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-body { grid-area: body; padding: 0; align-self: start; }
+.center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-foot { grid-area: foot; display: flex; flex-wrap: nowrap; align-items: stretch; gap: 4px; padding: 0; align-self: end; justify-self: stretch; }
+.center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-foot .res-btn { flex: 0 0 auto; min-width: 52px; min-height: 40px; padding: 1px 6px; justify-content: center; }
+.center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-foot .res-btn :is(strong, small) { line-height: 1.1; }
+.center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card:not(.has-preview) .oc-foot .res-btn { flex: 1 1 0; }
+.center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-foot .npc-preview { order: 1; flex: 1 1 0; min-width: 0; align-self: center; font-size: var(--fs-aux); line-height: 1.2; }
+@media (max-height: 800px) {
+  /* 1366×768：卡高 130，上下内边距收到 2、卡底按钮 38 高（两行字离按钮描边留空），图位格 84；
+     名称最多两行时状态行一行省略（Q36 低屏每条一行，全文在悬停说明），三行合计不超出图位高 */
+  .center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card { padding-top: 2px; padding-bottom: 2px; row-gap: 0; }
+  .center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-head { margin-bottom: 2px; }
+  .center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-foot .res-btn { min-height: 38px; }
+}
+@media (max-height: 767.98px) {
+  /* 1280×720：卡宽收到 272，营区广场一张设施卡＋两张人物卡正好放进该行不出横向滚动；名称一行（代班长名约 198px 连角标放得下），状态行沿 Q36 一行省略 */
+  .center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card { width: 272px; flex-basis: 272px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "body" "." "foot"; }
+  .center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-art { display: none; }
+  .center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card .oc-head b { -webkit-line-clamp: 1; }
 }
 
 /* ───── B16 试玩修复 M351：锅食谱按钮与水壶操作在 1280×720 完整可见 ───── */

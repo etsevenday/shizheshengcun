@@ -58,6 +58,104 @@ public class B36bSourceTests
             Does.Contain(".city-side .ci-emblem { display: none; }"));
     }
 
+    private const string NpcCard = ".center-scroll.four .desk-group.people .dg-cards > .res-card.npc-card";
+
+    /// <summary>从 at 处的「{」起取到与之配对的「}」（含两端）。</summary>
+    private static string Braced(string css, int at)
+    {
+        int open = css.IndexOf('{', at), depth = 0;
+        for (int i = open; i < css.Length; i++)
+        {
+            if (css[i] == '{') depth++;
+            else if (css[i] == '}' && --depth == 0) return css.Substring(at, i - at + 1);
+        }
+        throw new InvalidOperationException("花括号不配对");
+    }
+
+    /// <summary>所有「header」开头的块里，含 marker 的那一块；没有则空串。</summary>
+    private static string BlockWith(string css, string header, string marker)
+    {
+        for (int at = css.IndexOf(header, StringComparison.Ordinal); at >= 0; at = css.IndexOf(header, at + 1, StringComparison.Ordinal))
+        {
+            var b = Braced(css, at);
+            if (b.Contains(marker, StringComparison.Ordinal)) return b;
+        }
+        return "";
+    }
+
+    /// <summary>
+    /// B36b 试玩修复（M1213；B36B-Q956-01／02，S14 Q956 A「1280、1366、1600、1920……统一采用该图位；卡高不足时整块隐藏」）：
+    /// 原竖排人物卡四档常规画面图格都不足 80（许安 0／0／0／11px、林昭 40／47／11／47px）被整块隐藏。改横排——左列 80×80 全身图跨名称、势力、状态三行，
+    /// 卡底一行两键＋接取预告；屏高 ≤800 卡底按钮 38 高、上下内边距 2（1366×768 图位格 84）；只有屏高 &lt;768（1280×720 卡高 118）整块不放图，且改单列、不留 80 空列。
+    /// </summary>
+    [Test]
+    public void PlayFix_NpcCardArtRow()
+    {
+        var css = SourceText.Web("wwwroot/css/fourrows.css");
+        var card = Braced(css, css.IndexOf(NpcCard + " {", StringComparison.Ordinal));
+        Assert.That(card, Does.Contain("width: 288px; flex: 0 0 288px;"));
+        Assert.That(card, Does.Contain("grid-template-columns: 80px minmax(0, 1fr);"));
+        Assert.That(card, Does.Contain("grid-template-areas: \"art head\" \"art body\" \"art .\" \"foot foot\";"));
+        Assert.That(css, Does.Contain(NpcCard + " .oc-art { grid-area: art; display: block; width: 80px; height: auto; min-height: 0; margin: 0; align-self: stretch; }"));
+        Assert.That(css, Does.Contain(NpcCard + " .oc-foot .npc-preview { order: 1; flex: 1 1 0; min-width: 0;"), "预告在两键之后、同一行");
+        var low = BlockWith(css, "@media (max-height: 800px) {", NpcCard);
+        Assert.That(low, Does.Contain(NpcCard + " { padding-top: 2px; padding-bottom: 2px; row-gap: 0; }"));
+        Assert.That(low, Does.Contain(NpcCard + " .oc-foot .res-btn { min-height: 38px; }"));
+        Assert.That(low, Does.Not.Contain(".oc-art { display: none; }"), "1366×768 仍放图");
+        var tiny = BlockWith(css, "@media (max-height: 767.98px) {", NpcCard);
+        Assert.That(tiny, Does.Contain(NpcCard + " { width: 272px; flex-basis: 272px; grid-template-columns: minmax(0, 1fr); grid-template-areas: \"head\" \"body\" \".\" \"foot\"; }"), "不放图时单列，不留空列");
+        Assert.That(tiny, Does.Contain(NpcCard + " .oc-art { display: none; }"));
+        Assert.That(css.Split(NpcCard + " .oc-art { display: none; }").Length - 1, Is.EqualTo(1), "整块不放图只在屏高 <768");
+    }
+
+    /// <summary>
+    /// B36b 试玩修复（M1213；Q826 A「第二行只'{势力名}'」）：带交谈预告的岗位卡势力行高度为 0——B39 旧规则「has-preview 时收起第一行」原藏「势力 · 岗位」，
+    /// Q826 后第一行就是势力行，规则删去。配对：B39 预告整行换行等其余规则保留。
+    /// </summary>
+    [Test]
+    public void PlayFix_FactionLineShownWithPreview()
+    {
+        var css = SourceText.Web("wwwroot/css/fourrows.css");
+        Assert.That(System.Text.RegularExpressions.Regex.IsMatch(css, @"has-preview[^{}]*\.oc-line:first-child[^{}]*\{\s*display:\s*none"), Is.False, "没有带预告时收起第一行的规则");
+        Assert.That(css, Does.Contain(".center-scroll.four .dg-cards > .res-card.has-preview .oc-foot .npc-preview { order: 1; flex: 1 0 100%;"), "B39 原规则保留");
+    }
+
+    /// <summary>
+    /// B36b 试玩修复（M1213；试玩报告「城市层悬停闪烁」）：分钟／未开通标签不接指针——原 pointer-events:auto 时指针停在标签出现处，
+    /// 标签抢指针 → 轮廓 mouseleave → 标签消失 → 再悬停，反复闪，选中时点该处也没反应。配对：轮廓热区仍接指针。
+    /// </summary>
+    [Test]
+    public void PlayFix_RoadTagIgnoresPointer()
+    {
+        var css = SourceText.Web("wwwroot/css/cityoverview.css");
+        var tag = Braced(css, css.IndexOf(".road-tag {", StringComparison.Ordinal));
+        Assert.That(tag, Does.Contain("pointer-events: none;"));
+        Assert.That(tag, Does.Not.Contain("pointer-events: auto"));
+        Assert.That(css, Does.Contain(".city-base .bldg-outline { fill: #eac48906; stroke: #e0b276; stroke-opacity: .48; stroke-width: 1.8; pointer-events: all; cursor: pointer; }"));
+    }
+
+    /// <summary>
+    /// B36b 试玩修复（M1213；B36B-Q957-01，Q957「下方放当前当班人的全身图」）：岗位事项盘左栏在 1280、1366 档全身图格只有 9／33px，被 48px 阈值整块藏掉。
+    /// 盘身（.post-split 容器）不足 280 时左栏加宽到 200、改两列：64 宽全身图跨名牌、势力、在岗／代班三行；按盘身高不按屏高（同 1280 档收容所盘身 368 仍竖排）。
+    /// 配对：阈值 48 与盘身够高时的 168 宽竖排不改。名牌在「 · 」处优先换行（keep-all），不再 break-all 拆成「公／事务协调员」（试玩 7）；人物卡名同样。
+    /// </summary>
+    [Test]
+    public void PlayFix_PostDutyArtOnShortScreens()
+    {
+        var css = SourceText.Web("wwwroot/css/app.css");
+        Assert.That(css, Does.Contain(".city-panel .post-split { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 0; overflow: hidden; container: post-split / size; }"));
+        Assert.That(css, Does.Contain(".city-panel .post-duty { width: 168px; min-height: 0; display: flex; flex-direction: column;"), "盘身够高：168 宽竖排");
+        var low = BlockWith(css, "@container post-split (max-height: 279.9px) {", ".city-panel .post-duty");
+        Assert.That(low, Does.Contain(".city-panel .post-duty { width: 200px; display: grid; grid-template-columns: 64px minmax(0, 1fr);"));
+        Assert.That(low, Does.Contain(".city-panel .post-duty-art { grid-column: 1; grid-row: 2 / span 3; width: 64px; height: auto; max-height: none; align-self: stretch; }"));
+        Assert.That(css, Does.Contain("@container (max-height: 47.9px) { .city-panel .post-duty-art > .ink-sprite { display: none; } }"));
+        var name = Braced(css, css.IndexOf(".city-panel .post-duty-name {", StringComparison.Ordinal));
+        Assert.That(name, Does.Contain("word-break: keep-all; overflow-wrap: anywhere;"));
+        Assert.That(name, Does.Not.Contain("break-all"));
+        var four = SourceText.Web("wwwroot/css/fourrows.css");
+        Assert.That(Braced(four, four.IndexOf(NpcCard + " .oc-head b {", StringComparison.Ordinal)), Does.Contain("word-break: keep-all; overflow-wrap: anywhere;"));
+    }
+
     /// <summary>
     /// 合同 12 条验收都有对应测试（对照表在 doc/开发记录/B36b 岗位与人物、城市底图轮廓.md「合同验收对照」）：合同新增或改号时这里先红，提醒补测试。
     /// </summary>

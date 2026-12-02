@@ -19,8 +19,10 @@
 /* B35c（Q591）：现在可以出发的相邻路线描金、轻微呼吸；减少动态效果时只留静态描金 */
 .city-roads .road.departable { stroke: #f0cf7e; opacity: 1; animation: map-depart-pulse 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .city-roads .road.departable { animation: none; } }
+/* 试玩修复（M1213）：分钟／未开通标签是纯显示层，不接指针——原 pointer-events:auto 时，指针停在轮廓内、标签出现处，
+   标签抢走指针 → 轮廓移出 → 标签消失 → 又悬停，反复闪；选中时点到标签处也没反应。路段分钟仍在右列路线里 */
 .road-tag { position: absolute; transform: translate(-50%, -50%); font-size: var(--fs-aux); line-height: 1.2; padding: 1px 6px; border-radius: 10px;
-  background: #11181bd9; color: var(--muted); border: 1px solid #4b4535; white-space: nowrap; pointer-events: auto; }
+  background: #11181bd9; color: var(--muted); border: 1px solid #4b4535; white-space: nowrap; pointer-events: none; }
 .road-tag.locked { color: #f0b3a5; border-color: #c46b5a; border-style: dashed; }
 /* ───── B36b（Q809 A、R117）：彩绘底图＋建筑轮廓热区。绘图区按 1065×583（a9b93f0 底图框）等比居中缩放，整框不裁切，楼栋都在框内 ───── */
 .city-plot { container-type: size; }
