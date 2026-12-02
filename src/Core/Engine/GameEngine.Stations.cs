@@ -192,14 +192,16 @@ namespace Survival.Core.Engine
 
         /// <summary>
         /// Q727 工坊汇总（逐字稿 B51 表 workshopSummary／workshopIdle）：有加工批「{设施名} · 加工中{批数}批 · 最近{日期时刻}完成」（取全部在办批最早完成），
-        /// 无批「{设施名} · 空闲」。place 为设施所在区。
+        /// 无批「{设施名} · 空闲」；BM14（02 Q1031 A，暂用 A 句）：没有加工批、只剩余料条目时「{设施名} · 空闲 · 余料{条目数}」（如「陶窑 · 空闲 · 余料1」）。place 为设施所在区。
         /// </summary>
         public string StationSummary(GameState s, string place, string stationId)
         {
             var name = StationName(stationId);
-            var list = StationList(FacOf(s, place), stationId).Where(b => !b.Residual).ToList();   // B51c2b（Q924）：余料条目不计加工中
-            return list.Count == 0 ? $"{name} · 空闲"
-                : $"{name} · 加工中{list.Count}批 · 最近{Clock.DayTime(list.Min(b => StationBatchFinish(s, b)))}完成";
+            var all = StationList(FacOf(s, place), stationId);
+            var list = all.Where(b => !b.Residual).ToList();   // B51c2b（Q924）：余料条目不计加工中
+            if (list.Count > 0) return $"{name} · 加工中{list.Count}批 · 最近{Clock.DayTime(list.Min(b => StationBatchFinish(s, b)))}完成";
+            var residual = all.Count(b => b.Residual);
+            return residual > 0 ? $"{name} · {IdleText} · {ResidualText}{residual}" : $"{name} · {IdleText}";
         }
 
         private string RecipeNameOf(string recipeId) => _recipes.TryGetValue(recipeId, out var rc) ? rc.Name : recipeId;
