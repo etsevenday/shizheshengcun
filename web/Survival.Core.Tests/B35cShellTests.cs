@@ -330,13 +330,16 @@ public class B35cShellTests
         Assert.That(Web("Components/ItemDetail.razor"), Does.Contain("@if (G.Panel != GameSession.FireMenuPanel && G.InFireCrumbs(sel) == null && !G.CityBrowsing && "));
     }
 
-    /// <summary>试玩修复 4：城市层楼栋、道路与路标排在标题下方的绘图区里，左上楼栋选中框不压在标题下。</summary>
+    /// <summary>
+    /// 试玩修复 4：城市层楼栋、道路与路标排在标题下方的绘图区里，左上楼栋选中框不压在标题下。
+    /// B36b（Q809 A、R117）改期望：道路不再是单独一张 svg，而是底图 svg.city-base 里的 &lt;g class="city-roads"&gt;（底图、道路、轮廓同一坐标系），仍在绘图区里。
+    /// </summary>
     [Test]
     public void PlayFix4_CityPlotBelowTitle()
     {
         var city = Web("Components/CityOverview.razor");
         var plot = Slice(city, "<div class=\"city-plot\">", "<aside class=\"city-side\"");
-        Assert.That(plot, Does.Contain("<svg class=\"city-roads\"").And.Contain("class=\"road-tag").And.Contain("class=\"city-bldg"));
+        Assert.That(plot, Does.Contain("<g class=\"city-roads\">").And.Contain("class=\"road-tag").And.Contain("class=\"city-bldg"));
         Assert.That(city.IndexOf("<h2 class=\"city-title\">", StringComparison.Ordinal), Is.LessThan(city.IndexOf("<div class=\"city-plot\">", StringComparison.Ordinal)));
         Assert.That(Web("wwwroot/css/cityoverview.css"), Does.Contain(".city-plot { position: absolute; left: 0; right: 0; top: 34px; bottom: 0; }"));
     }

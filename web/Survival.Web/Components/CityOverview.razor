@@ -1,7 +1,7 @@
 @inherits GameComponent
 
 @* 区域地图的城市层（B35c；S14 2026-11-13 B35 节 Q595，2026-11-16 B35 节 Q793／Q804、B36 节 Q807／Q808／Q810，2026-11-17 B35 次要节 Q913—Q915；逐字稿 §2 P07b）。
-   原三城主城鸟瞰（B24，A10「A10-CITY」§2—§7）并入同一张地图：进入城市层直接显示建筑鸟瞰（沿用程序屋形与未知楼虚线轮廓，正式底图属 B36），
+   原三城主城鸟瞰（B24，A10「A10-CITY」§2—§7）并入同一张地图：进入城市层直接显示建筑鸟瞰（B36b，Q809 A／R117：彩绘底图加 a9b93f0 建筑轮廓热区），
    由 MapOverlay 在城市层渲染；整块面板盖①②③，④随身只读（Q807，GameSession.CityBrowsing）。标题用地图层名（Q804）。
    右列按 Q808：所选建筑（原状态词）／当前位置／下一路段“{起}→{止} · 基础{N}分钟”，后接完整路线、人物、服务、任务；未选写“选择图上的建筑查看路线。”。
    出发与普通地图同源（MapDepart，Q793 B：远处灰、“选中下一段”改选相邻首站）；撤“返回当前地点”“进入当前地点”、多段 confirm 句（Q804／Q914）。
@@ -16,12 +16,8 @@
     return;
 }
 @{
-    // 艺术排布沿 A10-CITY 三张示意图（只是摆位，道路仍只画地图数据里的真实边）；示意图没有的节点退回 v3 网格坐标
-    (int X, int Y) Pos(CityBuildingView b) => Layout.TryGetValue(b.NodeId, out var p) ? p : (b.GridX - v.MinX, b.GridY - v.MinY);
-    var cols = v.Buildings.Max(b => Pos(b).X) + 1;
-    var rows = v.Buildings.Max(b => Pos(b).Y) + 1;
-    double Cx(CityBuildingView b) => (Pos(b).X + 0.5) * 100.0 / cols;
-    double Cy(CityBuildingView b) => (Pos(b).Y + 0.5) * 100.0 / rows;
+    // B36b（Q809 A、R117）：彩绘底图 scene-01／02／03 上叠 a9b93f0 建筑轮廓热区（Services/CityShapes，坐标系 1065×583）；
+    // 道路仍只画内核给的真实已知边，端点改为两栋轮廓的形心（楼心连线）
     var byId = v.Buildings.ToDictionary(b => b.NodeId);
     var pick = G.MapPicked != null && byId.ContainsKey(G.MapPicked) ? G.MapPicked : null;
     var shown = pick ?? G.CityHover;
@@ -29,10 +25,20 @@
     var pinned = pick != null && focusB != null && focusB.NodeId == pick;
     var pathEdges = new HashSet<string>();
     if (focusB?.Path != null) foreach (var st in focusB.Path) pathEdges.Add(Key(st.From, st.To));
+    // Q809「分钟仅悬停／选中显示」（B36b 按 A 处理的次要细节 4）：只给所看那栋楼城内最短路线经过的边标分钟；
+    // 到不了（没有路线）时标通往它的已知未开通边，其余标签都不显示
+    var tagEdges = new HashSet<string>(pathEdges);
+    if (focusB != null && !focusB.IsHere && focusB.Path == null)
+        foreach (var r in v.Roads.Where(r => !r.Open && (r.A == focusB.NodeId || r.B == focusB.NodeId))) tagEdges.Add(Key(r.A, r.B));
     var outside = e.CityOutsideNote(s, v.CityId);
     var style = v.CityId switch { "c02_church" => "church", "r02_academy" => "academy", _ => "hub" };
     var route = pinned ? e.MapRouteOf(s, pick) : null;
     if (pick != _reqFor) { _reqFor = pick; _req = NewReq(); }
+    // 次要细节 2：面积大的先画、小的后画，重叠处归面积小的那栋
+    var order = CityShapes.PaintOrder(v.Buildings.Select(b => b.NodeId)).ToList();
+    var members = e.CityMembers(v.CityId);
+    // 次要细节 7：右列最上方放本城势力徽记（a9b93f0 稿右栏顶部 faction 图），装饰图、不加字
+    var factionId = e.Config.City.Npcs.FirstOrDefault(n => members.Contains(n.LocationId))?.FactionId;
 }
 
 <div class="city-layer city-@style" aria-label="@e.MapLayerName("city:" + v.CityId)" @oncontextmenu="CancelPick" @oncontextmenu:preventDefault="true">
@@ -42,53 +48,76 @@
     }
     <div class="city-body">
         <div class="city-main">
-        <div class="city-map" style="--cols:@cols;--rows:@rows">
+        <div class="city-map">
             <h2 class="city-title">@e.MapLayerName("city:" + v.CityId)</h2>
-            @* B35c 试玩修复（1280 档左上楼栋选中框压在标题下）：楼栋、道路与路标排在标题下方的绘图区里 *@
+            @* B35c 试玩修复（1280 档左上楼栋选中框压在标题下）：楼栋、道路与路标排在标题下方的绘图区里；
+               B36b：绘图区里按 1065×583 比例居中放底图框（整框缩放、不裁切，17 栋都在框内） *@
             <div class="city-plot">
-            <svg class="city-roads" viewBox="@($"0 0 {cols * 100} {rows * 100}")" preserveAspectRatio="none" aria-hidden="true">
-                @foreach (var r in v.Roads)
+            <div class="city-stage" data-pt="city-stage">
+            <svg class="city-base" viewBox="0 0 @CityShapes.W @CityShapes.H" aria-hidden="true">
+                <image class="city-scene" href="@ArtAssets.Scene(v.CityId)" x="0" y="0" width="@CityShapes.W" height="@CityShapes.H" preserveAspectRatio="xMidYMid slice" />
+                <g class="city-roads">
+                    @foreach (var r in v.Roads)
+                    {
+                        var (ax, ay) = C(r.A);
+                        var (bx, by) = C(r.B);
+                        var on = pathEdges.Contains(Key(r.A, r.B));
+                        @* B35c（Q591）：当前真实可出发的相邻路线描金并轻微呼吸（减少动态效果时静态） *@
+                        <line x1="@F(ax)" y1="@F(ay)" x2="@F(bx)" y2="@F(by)" data-edge="@Key(r.A, r.B)"
+                              class="@(on ? "road on" : r.Open ? "road" : "road locked") @(r.Departable ? "departable" : "")" vector-effect="non-scaling-stroke" />
+                    }
+                </g>
+                @foreach (var id in order)
                 {
-                    var a = byId[r.A];
-                    var b = byId[r.B];
-                    var on = pathEdges.Contains(Key(r.A, r.B));
-                    @* B35c（Q591）：当前真实可出发的相邻路线描金并轻微呼吸（减少动态效果时静态） *@
-                    <line x1="@F(Cx(a) * cols)" y1="@F(Cy(a) * rows)" x2="@F(Cx(b) * cols)" y2="@F(Cy(b) * rows)"
-                          class="@(on ? "road on" : r.Open ? "road" : "road locked") @(r.Departable ? "departable" : "")" vector-effect="non-scaling-stroke" />
+                    var b = byId[id];
+                    var state = State(v, b);
+                    var d = CityShapes.Paths[id];
+                    <path class="bldg-shadow" d="@d" vector-effect="non-scaling-stroke" />
+                    <path class="bldg-outline @state @(pick == id ? "picked" : "") @(G.CityHover == id ? "hov" : "")" d="@d" data-node="@id" vector-effect="non-scaling-stroke"
+                          @onclick="() => Pick(id)" @onmouseenter="() => G.HoverCity(id)" @onmouseleave="() => G.HoverCity(null)" />
+                    @* 选中：图例「双线框」——粗金线上再压一道暗线，成双线（次要细节 3） *@
+                    @if (pick == id) { <path class="bldg-inner" d="@d" vector-effect="non-scaling-stroke" /> }
                 }
             </svg>
-            @foreach (var r in v.Roads)
+            @foreach (var r in v.Roads.Where(r => tagEdges.Contains(Key(r.A, r.B))))
             {
-                var a = byId[r.A];
-                var b = byId[r.B];
-                <span class="road-tag @(r.Open ? "" : "locked")" style="left:@F((Cx(a) + Cx(b)) / 2)%;top:@F((Cy(a) + Cy(b)) / 2)%"
+                var (ax, ay) = C(r.A);
+                var (bx, by) = C(r.B);
+                <span class="road-tag @(r.Open ? "" : "locked")" data-edge="@Key(r.A, r.B)" style="left:@CityShapes.PctX((ax + bx) / 2)%;top:@CityShapes.PctY((ay + by) / 2)%"
                       title="@(r.Open ? $"{e.LocName(r.A)}—{e.LocName(r.B)}：基础{r.Minutes}分钟" : $"未开通：{r.Reason}")">@(r.Open ? $"{r.Minutes}分钟" : "未开通")</span>
             }
-            @for (var i = 0; i < v.Buildings.Count; i++)
+            @foreach (var id in order)
             {
-                var b = v.Buildings[i];
-                var idx = i;
-                var id = b.NodeId;
+                var b = byId[id];
+                var idx = v.Buildings.IndexOf(b);
                 var sel = pick == id;
-                var state = b.IsHere ? "here" : !b.Discovered ? "unknown" : !v.Remote && b.Path == null ? "locked" : "open";
+                var state = State(v, b);
                 var label = b.Discovered ? b.Name : "尚未发现";
                 var aria = $"{label}{(b.IsHere ? "：当前位置" : v.Remote ? "" : $"：{b.Blocked ?? $"可前往，基础{b.PathMinutes}分钟"}")}{(b.QuestNote.Length > 0 ? "；" + b.QuestNote : "")}";
-                <button type="button" @key="id" @ref="_refs[idx]" class="city-bldg @state @(sel ? "picked" : "") @(id == G.MapSourceSpot ? "source-spot" : "")" data-node="@id"
-                        style="left:@F(Cx(b))%;top:@F(Cy(b))%" aria-pressed="@sel" aria-label="@aria"
+                var (cx, cy) = C(id);
+                @* 名牌锚在楼心：默认只露四类标记，悬停／聚焦／选中才出名牌（a9b93f0 稿「默认淡描边；悬停描边增强·名牌出现」；次要细节 10） *@
+                <button type="button" @key="id" @ref="_refs[idx]" class="city-bldg @state @(sel ? "picked" : "") @(G.CityHover == id ? "hov" : "") @(id == G.MapSourceSpot ? "source-spot" : "")" data-node="@id" data-pt="city-bldg"
+                        style="left:@CityShapes.PctX(cx)%;top:@CityShapes.PctY(cy)%" aria-pressed="@sel" aria-label="@aria"
                         @onclick="() => Pick(id)" @onmouseenter="() => G.HoverCity(id)" @onmouseleave="() => G.HoverCity(null)"
                         @onfocus="() => G.HoverCity(id)" @onkeydown="ev => Arrow(ev, idx)">
-                    <svg class="bldg-art" viewBox="0 0 120 80" aria-hidden="true">@((MarkupString)House(style, b))</svg>
+                    @if (b.IsHere || state == "locked" || b.CanAccept > 0 || b.CanTurnIn > 0)
+                    {
+                        <span class="bldg-tags">
+                            @if (b.IsHere) { <span class="bldg-tag here-tag">◎ 当前</span> }
+                            else if (state == "locked") { <span class="bldg-tag lock-tag">锁 未开通</span> }
+                            @if (b.CanAccept > 0) { <span class="bldg-mark accept" title="有可接的委托或邀约">!</span> }
+                            @if (b.CanTurnIn > 0) { <span class="bldg-mark turnin" title="有可交的委托">✓</span> }
+                        </span>
+                    }
                     <span class="bldg-name">@label</span>
-                    @if (b.IsHere) { <span class="bldg-tag here-tag">◎ 当前</span> }
-                    else if (state == "locked") { <span class="bldg-tag lock-tag">锁 未开通</span> }
-                    @if (b.CanAccept > 0) { <span class="bldg-mark accept" title="有可接的委托或邀约">!</span> }
-                    @if (b.CanTurnIn > 0) { <span class="bldg-mark turnin" title="有可交的委托">✓</span> }
                 </button>
             }
+            </div>
             </div>
         </div>
         @* Q808 A：城市层右列（不加标题）——所选建筑／当前位置／下一路段，后接完整路线与公开人物、服务、任务；出发与原因放在下一路段下方 *@
         <aside class="city-side" aria-live="polite">
+            @if (factionId != null) { <div class="ci-emblem" data-pt="city-emblem">@ArtAssets.Figure("faction:" + factionId, "ci-emblem-art")</div> }
             @if (focusB != null)
             {
                 <div class="ci-k">@CityCopy.PickedTitle</div>
@@ -178,16 +207,12 @@
     /// <summary>所显示的城市（父城节点）：本城或远城（Q810）。</summary>
     [Parameter] public string CityId { get; set; } = "";
 
-    /// <summary>示意图摆位（列, 行）：营区上排工坊/收容所/医务室、下排营门/广场/鉴定所；教会上排施济处/圣堂、下排接待庭/训诫堂/典藏室；科学院上排检测室/隔离观察区/试制工坊、下排外院/接待处/档案室。</summary>
-    private static readonly Dictionary<string, (int X, int Y)> Layout = new()
-    {
-        ["h03_workshop"] = (0, 0), ["h06_shelter"] = (1, 0), ["h04_infirmary"] = (2, 0),
-        ["h01_gate"] = (0, 1), ["h02_square"] = (1, 1), ["h05_appraisal"] = (2, 1),
-        ["c04_alms"] = (0, 0), ["c07_sanctuary"] = (2, 0),
-        ["c02_church"] = (0, 1), ["c05_admonition"] = (1, 1), ["c06_archive"] = (2, 1),
-        ["r05_testing"] = (0, 0), ["r08_observation"] = (1, 0), ["r07_workshop"] = (2, 0),
-        ["r02_academy"] = (0, 1), ["r04_reception"] = (1, 1), ["r06_archive"] = (2, 1),
-    };
+    /// <summary>楼心（轮廓形心，1065×583 坐标）；没有轮廓数据的地点退到底图中心（现有三城 17 栋都有）。</summary>
+    private static (double X, double Y) C(string id) => CityShapes.Has(id) ? CityShapes.Centroid(id) : (CityShapes.W / 2.0, CityShapes.H / 2.0);
+
+    /// <summary>楼栋状态：当前／尚未发现／本城不可达（未开通）／可前往；远城只读不算未开通。</summary>
+    private static string State(CityOverviewView v, CityBuildingView b) =>
+        b.IsHere ? "here" : !b.Discovered ? "unknown" : !v.Remote && b.Path == null ? "locked" : "open";
 
     private readonly ElementReference[] _refs = new ElementReference[16];
     private bool _go;
@@ -230,28 +255,5 @@
         var to = ev.Key switch { "ArrowRight" or "ArrowDown" => (idx + 1) % n, "ArrowLeft" or "ArrowUp" => (idx + n - 1) % n, _ => -1 };
         if (to < 0) return;
         try { await _refs[to].FocusAsync(); } catch (InvalidOperationException) { } catch (JSException) { }
-    }
-
-    /// <summary>示意建筑（程序绘制的屋顶/楼体，不是成品美术）：营区棚屋、教会尖顶、科学院平顶楼；未发现只画虚线轮廓。</summary>
-    private static string House(string style, CityBuildingView b)
-    {
-        if (!b.Discovered)
-            return "<path d='M14 70 V34 L60 12 L106 34 V70 Z' fill='none' stroke='currentColor' stroke-dasharray='6 5' stroke-width='3' opacity='.7'/>";
-        var body = b.IsParent
-            ? "<rect x='10' y='40' width='100' height='32' rx='3' class='hb'/><rect x='28' y='50' width='14' height='22' class='hd'/><rect x='78' y='50' width='14' height='22' class='hd'/>"
-            : "<rect x='20' y='38' width='80' height='34' rx='2' class='hb'/><rect x='52' y='50' width='16' height='22' class='hd'/><rect x='28' y='46' width='12' height='10' class='hw'/><rect x='80' y='46' width='12' height='10' class='hw'/>";
-        var roof = style switch
-        {
-            "church" => b.IsParent
-                ? "<path d='M6 42 L60 16 L114 42 Z' class='hr'/><path d='M52 18 L60 2 L68 18 Z' class='hr2'/>"
-                : "<path d='M14 40 L60 10 L106 40 Z' class='hr'/><rect x='56' y='4' width='8' height='12' class='hr2'/>",
-            "academy" => b.IsParent
-                ? "<rect x='6' y='28' width='108' height='14' class='hr'/><rect x='48' y='8' width='24' height='22' class='hr2'/>"
-                : "<rect x='16' y='26' width='88' height='14' class='hr'/><rect x='70' y='10' width='16' height='18' class='hr2'/>",
-            _ => b.IsParent
-                ? "<path d='M4 42 L24 24 H96 L116 42 Z' class='hr'/><rect x='54' y='8' width='4' height='18' class='hr2'/><path d='M58 8 L74 12 L58 16 Z' class='hr2'/>"
-                : "<path d='M12 40 L30 20 H104 L108 40 Z' class='hr'/><path d='M12 40 L30 20 L30 40 Z' class='hr2'/>",
-        };
-        return roof + body;
     }
 }

@@ -22,35 +22,41 @@
 .road-tag { position: absolute; transform: translate(-50%, -50%); font-size: var(--fs-aux); line-height: 1.2; padding: 1px 6px; border-radius: 10px;
   background: #11181bd9; color: var(--muted); border: 1px solid #4b4535; white-space: nowrap; pointer-events: auto; }
 .road-tag.locked { color: #f0b3a5; border-color: #c46b5a; border-style: dashed; }
-/* 建筑热区：每栋一个按钮（宽高按格子比例，至少 44×44），互不重叠 */
-.city-bldg { position: absolute; transform: translate(-50%, -50%); height: min(calc(100% / var(--rows) * .84), 160px); aspect-ratio: 4 / 3; width: auto;
-  max-width: calc(100% / var(--cols) * .8); min-width: 64px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px;
-  padding: 2px 4px 4px; border: 2px solid transparent; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
-.city-bldg:hover, .city-bldg:focus-visible { border-color: #8f8466; background: #ffffff0d; }
-.city-bldg .bldg-art { flex: 1; min-height: 0; width: 100%; color: #b9ae8f; }
-.city-bldg .bldg-art .hr { fill: #7a6446; stroke: #2b2418; stroke-width: 2; }
-.city-bldg .bldg-art .hr2 { fill: #5c4a33; stroke: #2b2418; stroke-width: 2; }
-.city-bldg .bldg-art .hb { fill: #3b443a; stroke: #2b2418; stroke-width: 2; }
-.city-bldg .bldg-art .hd { fill: #191d18; }
-.city-bldg .bldg-art .hw { fill: #c8c08e; opacity: .8; }
-.city-church .city-bldg .bldg-art .hr { fill: #6e5059; } .city-church .city-bldg .bldg-art .hb { fill: #4a4143; }
-.city-academy .city-bldg .bldg-art .hr { fill: #50636e; } .city-academy .city-bldg .bldg-art .hb { fill: #37444c; }
-.city-bldg .bldg-name { font-size: var(--fs-body); line-height: 1.2; padding: 1px 8px; border-radius: 4px; background: #11181be6; border: 1px solid #4b4535;
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.city-bldg .bldg-tag { position: absolute; left: 4px; top: 2px; font-size: var(--fs-aux); line-height: 1.2; padding: 0 5px; border-radius: 4px; background: #11181be6; white-space: nowrap; }
+/* ───── B36b（Q809 A、R117）：彩绘底图＋建筑轮廓热区。绘图区按 1065×583（a9b93f0 底图框）等比居中缩放，整框不裁切，楼栋都在框内 ───── */
+.city-plot { container-type: size; }
+.city-stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(100cqw, calc(100cqh * 1065 / 583)); aspect-ratio: 1065 / 583; }
+.city-base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.city-base .city-scene { opacity: .8; }
+/* 轮廓（a9b93f0 生成界面.cjs 465 行配色）：默认淡描边；悬停增强；当前金色；未开通红；未发现虚线（图例「虚线 尚未发现」）；选中双线（图例「双线框 已选中」） */
+.city-base .bldg-shadow { fill: none; stroke: #090603; stroke-width: 5; opacity: .45; pointer-events: none; }
+.city-base .bldg-outline { fill: #eac48906; stroke: #e0b276; stroke-opacity: .48; stroke-width: 1.8; pointer-events: all; cursor: pointer; }
+.city-base .bldg-outline.hov { stroke-opacity: .9; stroke-width: 2.6; fill: #eac48914; }
+.city-base .bldg-outline.here { stroke: var(--accent); stroke-opacity: .95; stroke-width: 3; }
+.city-base .bldg-outline.locked { stroke: #c46b5a; stroke-opacity: .85; }
+.city-base .bldg-outline.unknown { stroke: #d6d0bd; stroke-opacity: .75; stroke-dasharray: 7 5; fill: #0000001f; }
+.city-base .bldg-outline.picked { stroke: #ffe0a2; stroke-opacity: .95; stroke-width: 6; fill: #d79b4b24; stroke-dasharray: none; }
+.city-base .bldg-inner { fill: none; stroke: #1b1712; stroke-width: 2; pointer-events: none; }
+/* 名牌锚在楼心：默认只露四类标记；悬停、键盘聚焦、选中才出名牌。按钮本身至少 28×28，可聚焦、可点 */
+.city-bldg { position: absolute; transform: translate(-50%, -50%); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 28px; min-height: 28px; padding: 2px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; }
+.city-bldg:focus-visible { border-color: #8f8466; background: #ffffff14; }
+.city-bldg .bldg-tags { display: flex; gap: 3px; align-items: center; }
+.city-bldg .bldg-name { display: none; font-size: var(--fs-body); line-height: 1.2; padding: 1px 8px; border-radius: 4px; background: #11181be6; border: 1px solid #4b4535;
+  white-space: nowrap; }
+.city-bldg:is(.hov, .picked, :hover, :focus-visible) .bldg-name { display: block; }
+.city-bldg .bldg-tag { font-size: var(--fs-aux); line-height: 1.2; padding: 0 5px; border-radius: 4px; background: #11181be6; white-space: nowrap; }
 .city-bldg .here-tag { color: var(--accent); border: 1px solid var(--accent); }
-.city-bldg .lock-tag { color: #f0b3a5; border: 1px dashed #c46b5a; }
-.city-bldg .bldg-mark { position: absolute; right: 2px; top: 0; width: 22px; height: 22px; line-height: 20px; text-align: center; font-weight: 700; font-size: var(--fs-body);
+.city-bldg .lock-tag { color: #f0b3a5; border: 1px solid #c46b5a; }
+.city-bldg .bldg-mark { width: 22px; height: 22px; line-height: 20px; text-align: center; font-weight: 700; font-size: var(--fs-body);
   border-radius: 50%; background: var(--accent); color: #1b1712; border: 1px solid #1b1712; }
-.city-bldg .bldg-mark.turnin { right: 26px; border-radius: 4px; background: var(--good); }
-/* 当前：金色环 + “◎ 当前”；选中：双线框；未开通：虚线红框 + “锁”；未发现：虚线轮廓（形状与文字区分，不只换颜色） */
-.city-bldg.here { border-color: var(--accent); box-shadow: 0 0 0 2px #e1b66555, 0 0 14px #e1b66544; }
+.city-bldg .bldg-mark.turnin { border-radius: 4px; background: var(--good); }
 .city-bldg.here .bldg-name { color: var(--accent); border-color: var(--accent); }
-.city-bldg.picked { border: 4px double var(--accent); background: #e1b66514; }
-.city-bldg.locked { border-style: dashed; border-color: #c46b5a88; }
-.city-bldg.locked .bldg-art { opacity: .7; }
-.city-bldg.unknown .bldg-art { color: #8d8a7c; }
+.city-bldg.picked .bldg-name { border: 3px double var(--accent); }
 .city-bldg.unknown .bldg-name { color: var(--muted); border-style: dashed; }
+/* 右列最上方的本城势力徽记（装饰图） */
+.city-side .ci-emblem { flex: 0 0 auto; height: 72px; display: flex; justify-content: center; margin-bottom: 4px; }
+.city-side .ci-emblem .ink-sprite { height: 100%; width: auto; max-width: 100%; }
 /* B24 试玩修复（M493）：说明/确认改放右侧边栏，不盖路线经过的楼与相邻热区；动作与原因在最上方 */
 .city-main { flex: 1; min-height: 0; display: flex; gap: 8px; }
 .city-main .city-map { flex: 1; min-width: 0; }
@@ -96,6 +102,7 @@
 @media (max-height: 800px) {
   .city-body { padding: 4px 10px 6px; }
   .city-bldg .bldg-name { font-size: var(--fs-aux); }
+  .city-side .ci-emblem { height: 56px; }
   .city-info { font-size: var(--fs-aux); min-width: 200px; }
   .city-legend { font-size: var(--fs-aux); gap: 2px 10px; }
 }
