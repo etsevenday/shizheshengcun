@@ -16,7 +16,8 @@
     var blocked = v.Kind == "public" && v.Blocked != null;
     if (shelterLike)
     {
-        var effect = v.Kind == "bed" ? "营地睡眠体力每小时额外+5" : "营地可遮蔽睡眠，休息额外恢复精神";
+        // B71 试玩修复 1：床垫加成数字取配置真实值（S13 2026-10-27【实现同步】v0.6 尺度床垫睡眠体力额外 +1/h；原写死「+5」），句子其余不变
+        var effect = v.Kind == "bed" ? $"营地睡眠体力每小时额外{Ui.SignedT(e.Config.FacilityEffects.BedExtraSleepEnergyPerHour)}" : "营地可遮蔽睡眠，休息额外恢复精神";
         var need = v.Kind == "bed" && !fac.ShelterBuilt ? "需先建成遮蔽棚" : "点击查看建造条件";
         sub = built ? effect : need;
         tip = built ? effect : $"{v.Name}未建造：{need}";

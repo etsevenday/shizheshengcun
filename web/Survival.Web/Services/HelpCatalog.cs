@@ -60,6 +60,10 @@ public static class HelpCatalog
     private static string Pct(double v) => Fmt.Pct(v);
     private static string Kg(long g) => Fmt.Kg(g);
     private static string Dur(int m) => Clock.Duration(m);
+
+    /// <summary>B71 试玩修复 3（S13 D39；暂用文案，待确认 Q1135）：「可选{有床表各档}；没有可用床位时可选{无床表各档}」。</summary>
+    public static string TierText(IEnumerable<int> bed, IEnumerable<int> noBed) =>
+        $"可选{string.Join("、", bed.Select(Dur))}；没有可用床位时可选{string.Join("、", noBed.Select(Dur))}";
     private static string HHmm(int minuteOfDay) => $"{minuteOfDay / 60:00}:{minuteOfDay % 60:00}";
 
     private static string Rates(RateBlock r) =>
@@ -246,8 +250,9 @@ public static class HelpCatalog
                         var hr = c.HourlyRates;
                         var list = new List<string>
                         {
-                            $"休息（每小时{Rates(hr["rest"])}）只恢复体力，不恢复清醒。可选{string.Join("、", c.Actions.RestMinutes.Select(Dur))}。",
-                            $"睡眠是唯一恢复清醒的方式：遮蔽处每小时{Rates(hr["sleep_sheltered"])}；露天每小时{Rates(hr["sleep_exposed"])}。可选{string.Join("、", c.Actions.SleepMinutes.Select(Dur))}，任何时间都能睡。",
+                            // B71 试玩修复 3（S13 D39 两张档位表；暂用文案，待确认 Q1135）：「可选…」改为有床表；没有可用床位时无床表，其余文字不动
+                            $"休息（每小时{Rates(hr["rest"])}）只恢复体力，不恢复清醒。{TierText(c.Actions.RestMinutes, c.Actions.RestMinutesNoBed)}。",
+                            $"睡眠是唯一恢复清醒的方式：遮蔽处每小时{Rates(hr["sleep_sheltered"])}；露天每小时{Rates(hr["sleep_exposed"])}。{TierText(c.Actions.SleepMinutes, c.Actions.SleepMinutesNoBed)}，任何时间都能睡。",
                             "恢复只有休息和睡眠两种，任何时间都能用。想等火堆加工完成，在火堆用“等待加工”（按等待消耗、什么也不恢复）。",
                             $"室内地点和营地建成遮蔽棚后算“遮蔽”。营地床垫让睡眠的体力每小时额外{ST(c.FacilityEffects.BedExtraSleepEnergyPerHour)}；精神低于提醒线时，休息与睡眠的体力恢复×{T(c.FacilityEffects.LowMoraleEnergyRecoveryFactor)}。",
                             "休息和睡眠满了也不会自动结束；途中越过提醒线会暂停。",
