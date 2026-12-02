@@ -1,0 +1,41 @@
+{
+  "desc": "B71 只有棚与铺床垫前后：营地只有遮蔽棚时「休息与睡眠」用无床表（S13 D39「棚…可提供原有的遮蔽效果，但本身不算床」、S14 D39-02）；从原「设施建造」菜单铺床垫（Q1043「建设配方从原设施建造菜单查看」），施工中出灰卡、施工中不算床；建成后同一入口给有床表、床垫卡进「床垫」检查层，设施建造里铺床垫写已建成。施工中灰卡点开进工地这一条在真实界面点不到（施工只在进度浮窗遮罩期间存在），由 bUnit BuildingBedCard_StillOpensSite 覆盖。来源：doc/开发记录/B71 床位检查与休息睡眠档位.md（B71.1 范围 1、2、4）",
+  "batch": "B71",
+  "fixture": "camp-shelter",
+  "watch": ["pt=rest-start"],
+  "steps": [
+    { "use": "continue" },
+    { "note": "只有遮蔽棚：遮蔽但无床" },
+    { "expect": "#fac-shelter", "text": "已建成" },
+    { "expect": "#fac-bed", "absent": true, "label": "起点核对：还没有床垫卡" },
+    { "key": "r" },
+    { "eval": "['rest','sleep'].map(k => [...document.querySelectorAll('[data-pt=rest-panel] [data-pt=rest-pick][data-kind=' + k + ']')].map(b => b.getAttribute('data-min')).join(',')).join('|')", "equals": "15,30,60|60,120,240", "label": "S13 D39：只有棚 → 无床表" },
+    { "expect": "pt=rest-cond-text", "textIs": "遮蔽", "label": "棚的遮蔽效果保留，没有床垫条件" },
+    { "key": "Escape" },
+
+    { "note": "从原设施建造菜单铺床垫；施工期间（浮窗下）记录床垫卡与档位" },
+    { "key": "Escape", "until": "text==保存并返回标题", "max": 6 },
+    { "click": "text==慢", "label": "动画速度慢：留出施工期间的观察时间" },
+    { "key": "Escape", "while": "text==保存并返回标题", "max": 3 },
+    { "key": "c" },
+    { "click": "[data-tab=build]", "label": "设施建造" },
+    { "click": "[data-recipe=bed]", "label": "铺床垫（60分钟）" },
+    { "eval": "(window.__pt71 = {}, window.__ob71 && window.__ob71.disconnect(), window.__ob71 = new MutationObserver(() => { if (!document.querySelector('[data-prog-lock]')) return; const b = document.querySelector('#fac-bed'); const s = window.__pt71; if (b) { s.card = b.innerText.replace(/\\s+/g, ' ').trim(); } s.bedPanel = s.bedPanel || !!document.querySelector('[data-pt=bed-panel]'); }), window.__ob71.observe(document.body, { subtree: true, childList: true, characterData: true }), true)", "label": "记录施工期间的床垫卡" },
+    { "click": "pt=craft-start", "checks": false },
+    { "waitGone": "[data-prog-lock]", "timeout": 90000 },
+    { "eval": "(window.__ob71.disconnect(), JSON.stringify(window.__pt71))", "noAssert": true, "label": "（记录）施工期间床垫卡文字" },
+    { "eval": "!!window.__pt71.card && !/已建成/.test(window.__pt71.card) && !window.__pt71.bedPanel", "label": "施工中出床垫卡且不是已建成、没进检查层" },
+    { "expect": "[data-recipe=bed]", "text": "已建成", "label": "Q1043：建造条目在原菜单里，建成后写已建成" },
+    { "key": "Escape", "while": "[data-recipe]", "max": 3 },
+    { "use": "dlg" },
+
+    { "note": "建成后：同一入口有床表；床垫卡进检查层" },
+    { "expect": "#fac-bed", "text": "已建成" },
+    { "key": "r" },
+    { "eval": "['rest','sleep'].map(k => [...document.querySelectorAll('[data-pt=rest-panel] [data-pt=rest-pick][data-kind=' + k + ']')].map(b => b.getAttribute('data-min')).join(',')).join('|')", "equals": "30,60,120|120,240,480", "label": "S13 D39：床垫建成 → 有床表" },
+    { "key": "Escape" },
+    { "click": "#fac-bed" },
+    { "expect": "pt=bed-panel >> pt=rest-title", "textIs": "床垫" },
+    { "expect": "pt=bed-panel >> [data-pt=rest-pick].on", "absent": true }
+  ]
+}

@@ -1,0 +1,18 @@
+{ "desc": "造 fixture：临时营地直接建成安全屋（外部区不建棚、不铺床），进屋后放安全屋材料、铺屋内床垫；存档时人在屋内（屋内有可用床位，屋外露天无床）。B71 Q1044 环境变化用", "sizes": ["1280x720"], "fixture": "new-game",
+  "steps": [
+    { "use": "continue" },
+    { "key": "Escape", "until": "text==保存并返回标题", "max": 6 },
+    { "click": "text==直接建成本地安全屋", "label": "开发入口：直接建成本地安全屋" },
+    { "key": "Escape", "while": "text==保存并返回标题", "max": 3 },
+    { "click": "text==进入", "label": "进安全屋" }, { "use": "dlg" },
+    { "key": "Escape", "until": "text==保存并返回标题", "max": 6 },
+    { "click": "text==安全屋＋床垫＋火堆材料（放当前地面）", "label": "开发入口：材料放屋内地面" },
+    { "key": "Escape", "while": "text==保存并返回标题", "max": 3 },
+    { "key": "c" }, { "click": "text==全部配方" },
+    { "click": "[data-recipe=safehouse_bed]", "label": "铺屋内床垫" }, { "click": "pt=craft-start" },
+    { "waitGone": "[data-prog-lock]", "timeout": 90000 },
+    { "key": "Escape", "while": "[data-recipe]", "max": 3 }, { "use": "dlg" },
+    { "expectText": "有床", "label": "安全屋卡写有床" },
+    { "use": "save-to-title" },
+    { "saveFixture": "house-bed", "note": "新局＋临时营地已建安全屋，屋内已铺床垫，人在屋内；营地外部区无棚无床（露天）" }
+  ] }
