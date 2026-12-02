@@ -6,7 +6,11 @@
    下方列可退役的生成角色（随机/保底），点“退役…”先展开确认说明（永久离开、技能不返还、物品去向），再点“确认退役”才提交。
    浏览、展开都 0 分钟；只有“登记（10分钟）”开工，“确认退役”0 分钟提交。
    B22g（Q180/Q183）：候选卡加性别与文字外观；登记前在“登记后去向”里二选一——编入同行（同行满员时禁用写原因）或安排候补（下拉：营区广场、合格安全屋，
-   不合格的屋禁用写原因），没选不能登记；完成重验失败时显示“待安置确认”，只能改选去向或取消。 *@
+   不合格的屋禁用写原因），没选不能登记；完成重验失败时显示“待安置确认”，只能改选去向或取消。
+   B36b（S14 Q828 A、Q901 B、Q958 A、Q959 A、Q893 A；逐字稿 P07f）：区名「可登记名额」「下次更新」「候选资料」加在原行前（值仍原已用/K、原整行）；
+   去向不再在顶部统一选——每张可登记候选卡内「选择登记去向」展开本卡「登记去向」（编入同行／安排候补＋候补地点）和原登记按钮，
+   各卡各记各的去向、同一时间只展开一张（次要细节 6 A），没选时按钮禁用写「先选去向」；展开、选去向不登记、不耗时。
+   候选卡上方是职业模板图（recruitTemplate:{模板}）加短标「职业示意」，读屏「{职业模板名}（职业示意）」，本局真实资料在图下；不加解释句。 *@
 @{
     var s = G.S;
     var e = G.E;
@@ -20,9 +24,9 @@
     <p class="small">@v.OpenText</p>
     @if (v.Opened)
     {
-        <p class="small"><b>@v.CycleText</b></p>
+        <p class="small rc-cycle" data-pt="rc-cycle"><b class="rc-label">下次更新</b> <b>@v.CycleText</b></p>
     }
-    <p class="small rc-quota">@v.QuotaText</p>
+    <p class="small rc-quota" data-pt="rc-quota"><b class="rc-label">可登记名额</b> @v.QuotaText</p>
     <p class="small muted">@v.CostText。招募不收金币、罕见材料或钥匙；完成后按所选去向0分钟到位（编入同行，或在营区广场/安全屋屋内作候补；屋内候补要你实地进那间屋才能编入同行）。同行补员（RB01）与借用矛报失在右栏“队伍”。</p>
     @* M439：待安置时由下方块标题写“待安置确认：某某”，这里不再重复 *@
     @if (v.PendingText != null && v.Awaiting == null) { <p class="warn-text small">@v.PendingText</p> }
@@ -31,7 +35,7 @@
     {
         @* B22g（Q183 confirm）：完成重验失败后停在待安置确认：不建人、不重收10分钟、名额仍锁；只能改选合法去向或取消 *@
         var awWhy = aw.Blocked ?? busy;
-        var awDest = DestFor(v);
+        var awDest = DestOf(v, _awDest);
         // M439：待安置块里没有“安排候补”单选，满员原因指向本块的“改为候补安置”
         var awParty = v.PartyOptionBlocked?.Replace("请选“安排候补”", "请在下方选目的地后点“改为候补安置”");
         var awDestLabel = v.ReserveDestinations.FirstOrDefault(d => d.Key == awDest)?.Label ?? "";
@@ -45,7 +49,7 @@
             </div>
             @* M439：目的地下拉单独占一行、宽度 100%，悬停写完整选中项 *@
             <div class="rc-dest-row">
-                <select class="rc-dest wide" value="@awDest" title="@awDestLabel" @onchange="e => _dest = e.Value?.ToString()">
+                <select class="rc-dest wide" value="@awDest" title="@awDestLabel" @onchange="e => _awDest = e.Value?.ToString()">
                     @foreach (var d in v.ReserveDestinations)
                     {
                         <option value="@d.Key" disabled="@(d.Blocked != null)" title="@(d.Blocked ?? d.Label)">@d.Label@(d.Blocked != null ? $"（不可选：{d.Blocked}）" : "")</option>
@@ -61,37 +65,20 @@
         </div>
     }
 
-    @if (v.Opened && v.Awaiting == null)
-    {
-        @* B22g（Q183 selection）：登记确认前明确二选一；同行满员时“编入同行”禁用写真实原因，不挤出他人 *@
-        var dest = DestFor(v);
-        <div class="rc-choice" role="radiogroup" aria-label="登记后去向">
-            <b class="small">登记后去向：</b>
-            <label class="small" title="@(v.PartyOptionBlocked ?? "登记完成即编入同行")">
-                <input type="radio" name="rc-mode" checked="@(_mode == "party")" disabled="@(v.PartyOptionBlocked != null)" @onchange='() => _mode = "party"' /> 编入同行
-            </label>
-            <label class="small" title="营区广场，或已完工、到访过、从收容所有已知可通路线的自有安全屋">
-                <input type="radio" name="rc-mode" checked="@(_mode == "reserve")" @onchange='() => _mode = "reserve"' /> 安排候补
-            </label>
-            <select class="rc-dest" value="@dest" title="@(v.ReserveDestinations.FirstOrDefault(d => d.Key == dest)?.Label)" disabled="@(_mode != "reserve")" @onchange="e => _dest = e.Value?.ToString()">
-                @foreach (var d in v.ReserveDestinations)
-                {
-                    <option value="@d.Key" disabled="@(d.Blocked != null)" title="@(d.Blocked ?? d.Label)">@d.Label@(d.Blocked != null ? $"（不可选：{d.Blocked}）" : "")</option>
-                }
-            </select>
-            @if (v.PartyOptionBlocked != null) { <span class="muted small">编入同行：@v.PartyOptionBlocked</span> }
-        </div>
-    }
-
     @if (v.Opened)
     {
+        <h4 class="rc-sub" data-pt="rc-cand-heading">候选资料</h4>
         <div class="rc-cards">
             @foreach (var c in v.Candidates)
             {
                 var cid = c.CandidateId;
-                var choiceKey = ChoiceKey(v);
-                var why = c.Status == "available" ? (c.Blocked ?? busy ?? ChoiceBlocked(v)) : c.StatusText;
+                var choiceKey = ChoiceKey(v, cid);
+                var why = c.Status == "available" ? (c.Blocked ?? busy ?? ChoiceBlocked(v, cid)) : c.StatusText;
+                var mode = ModeOf(cid);
+                var tplArt = "recruitTemplate:" + c.TemplateId;
                 <div class="rc-card @(c.Status)" data-candidate="@cid">
+                    @* Q959 A：过渡阶段职业模板图只加短标「职业示意」，读屏「{职业模板名}（职业示意）」；正式本人图未到（Q835／Q893，B37），不加解释句 *@
+                    <div class="rc-art" data-pt="rc-art">@ArtAssets.Figure(tplArt, "rc-art-fig", $"{c.TemplateName}（职业示意）")<span class="rc-art-tag" data-pt="rc-art-tag">职业示意</span></div>
                     <div class="rc-head"><b>@c.Name</b> <span class="muted small">@c.StatusText · @c.TemplateName（@c.TemplateUse）</span></div>
                     @* M381：属性按“ · ”分段，每段不拆行（1280 宽下数值与单位不再断开） *@
                     <div class="small rc-segs rc-identity">@Segs(c.IdentityText)</div>
@@ -101,12 +88,37 @@
                     <details class="small muted"><summary>完整资料</summary>@c.DetailText</details>
                     @if (c.Status == "available")
                     {
+                        var open = _open == cid;
                         <div class="btn-row">
-                            @{ var regName = $"{(_mode == "party" ? "登记·编入同行" : _mode == "reserve" ? "登记·候补" : "登记")}（{e.Config.Party.Recruitment.RegistrationMinutes}分钟）"; }
-                            <GateButton Class="primary" Name="@regName" Blocked="@why" Title="@($"0材料，{e.Config.Party.Recruitment.RegistrationMinutes}分钟等待（你与同行按等待消耗）；开始即锁这名候选、1个名额与所选去向，中途停下已耗时间不退、候选不变")"
-                                        OnClick="() => G.StartRecruit(cid, choiceKey!)">@regName</GateButton>
-                            @if (why != null) { <span class="muted small">@why</span> }
+                            <button type="button" class="secondary" data-pt="rc-pick-dest" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(cid)">选择登记去向</button>
                         </div>
+                        @if (open)
+                        {
+                            var dest = DestFor(v, cid);
+                            @* B22g（Q183 selection）：二选一；同行满员时“编入同行”禁用写真实原因，不挤出他人。B36b（Q828、Q958）：本卡内、标签「登记去向」 *@
+                            <div class="rc-choice" role="radiogroup" aria-label="登记去向">
+                                <b class="small rc-label">登记去向</b>
+                                <label class="small" title="@(v.PartyOptionBlocked ?? "登记完成即编入同行")">
+                                    <input type="radio" name="@($"rc-mode-{cid}")" data-pt="rc-dest-party" checked="@(mode == "party")" disabled="@(v.PartyOptionBlocked != null)" @onchange='() => _mode[cid] = "party"' /> 编入同行
+                                </label>
+                                <label class="small" title="营区广场，或已完工、到访过、从收容所有已知可通路线的自有安全屋">
+                                    <input type="radio" name="@($"rc-mode-{cid}")" data-pt="rc-dest-reserve" checked="@(mode == "reserve")" @onchange='() => _mode[cid] = "reserve"' /> 安排候补
+                                </label>
+                                <select class="rc-dest" data-pt="rc-dest-place" value="@dest" title="@(v.ReserveDestinations.FirstOrDefault(d => d.Key == dest)?.Label)" disabled="@(mode != "reserve")" @onchange="ev => _dest[cid] = ev.Value?.ToString() ?? dest">
+                                    @foreach (var d in v.ReserveDestinations)
+                                    {
+                                        <option value="@d.Key" disabled="@(d.Blocked != null)" title="@(d.Blocked ?? d.Label)">@d.Label@(d.Blocked != null ? $"（不可选：{d.Blocked}）" : "")</option>
+                                    }
+                                </select>
+                                @if (v.PartyOptionBlocked != null) { <span class="muted small">编入同行：@v.PartyOptionBlocked</span> }
+                            </div>
+                            <div class="btn-row">
+                                @{ var regName = $"{(mode == "party" ? "登记·编入同行" : mode == "reserve" ? "登记·候补" : "登记")}（{e.Config.Party.Recruitment.RegistrationMinutes}分钟）"; }
+                                <GateButton Class="primary" Name="@regName" Blocked="@why" data-pt="rc-register" Title="@($"0材料，{e.Config.Party.Recruitment.RegistrationMinutes}分钟等待（你与同行按等待消耗）；开始即锁这名候选、1个名额与所选去向，中途停下已耗时间不退、候选不变")"
+                                            OnClick="() => G.StartRecruit(cid, choiceKey!)">@regName</GateButton>
+                                @if (why != null) { <span class="muted small">@why</span> }
+                            </div>
+                        }
                     }
                 </div>
             }
@@ -148,26 +160,37 @@
     [Parameter] public string NpcLine { get; set; } = "";
 
     private string? _confirm;
-    /// <summary>B22g：登记后去向（null 未选 / party / reserve）与候补目的地键。</summary>
-    private string? _mode;
-    private string? _dest;
+    /// <summary>B22g：登记后去向（未选 / party / reserve）与候补目的地键；B36b（Q828）：按候选各记各的，换另一候选不沿用上一人的去向。</summary>
+    private readonly Dictionary<string, string> _mode = new();
+    private readonly Dictionary<string, string> _dest = new();
+    /// <summary>B36b（次要细节 6 A）：当前展开「登记去向」的那张候选卡；同一时间只展开一张。</summary>
+    private string? _open;
+    /// <summary>待安置确认块的候补目的地（与候选卡的去向分开）。</summary>
+    private string? _awDest;
 
-    /// <summary>当前下拉选中的目的地：选过且仍可选用它，否则第一个可选的（营区广场总可选）。</summary>
-    private string DestFor(RecruitView v)
+    private string? ModeOf(string cid) => _mode.TryGetValue(cid, out var m) ? m : null;
+
+    /// <summary>点「选择登记去向」：展开本卡（收起别的卡），再点收起；只改界面，不登记、不耗时。</summary>
+    private void Toggle(string cid) => _open = _open == cid ? null : cid;
+
+    /// <summary>下拉选中的目的地：选过且仍可选用它，否则第一个可选的（营区广场总可选）。</summary>
+    private static string DestOf(RecruitView v, string? picked)
     {
         var ok = v.ReserveDestinations.Where(d => d.Blocked == null).Select(d => d.Key).ToList();
-        return _dest != null && ok.Contains(_dest) ? _dest : ok.FirstOrDefault() ?? "square";
+        return picked != null && ok.Contains(picked) ? picked : ok.FirstOrDefault() ?? "square";
     }
 
-    /// <summary>登记要用的去向键；没选为 null。</summary>
-    private string? ChoiceKey(RecruitView v) => _mode == "party" ? "party" : _mode == "reserve" ? DestFor(v) : null;
+    private string DestFor(RecruitView v, string cid) => DestOf(v, _dest.TryGetValue(cid, out var d) ? d : null);
 
-    /// <summary>去向没选或不合法时的原因（按钮禁用写出来）。</summary>
-    private string? ChoiceBlocked(RecruitView v) => _mode switch
+    /// <summary>这张卡登记要用的去向键；没选为 null。</summary>
+    private string? ChoiceKey(RecruitView v, string cid) => ModeOf(cid) switch { "party" => "party", "reserve" => DestFor(v, cid), _ => null };
+
+    /// <summary>去向没选或不合法时的原因（按钮禁用写出来）。Q901 B：没选写「先选去向」。</summary>
+    private string? ChoiceBlocked(RecruitView v, string cid) => ModeOf(cid) switch
     {
         "party" => v.PartyOptionBlocked,
-        "reserve" => v.ReserveDestinations.FirstOrDefault(d => d.Key == DestFor(v))?.Blocked,
-        _ => "先在上方选择登记后去向：编入同行，或安排候补",
+        "reserve" => v.ReserveDestinations.FirstOrDefault(d => d.Key == DestFor(v, cid))?.Blocked,
+        _ => "先选去向",
     };
 
     private static RenderFragment Segs(string text) => __builder =>

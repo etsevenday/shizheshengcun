@@ -1895,6 +1895,11 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
 /* M439：待安置块的目的地下拉单独一行、占满宽度 */
 .recruit-panel .rc-dest-row { margin: 4px 0; }
 .recruit-panel .rc-dest.wide { width: 100%; box-sizing: border-box; }
+/* B36b（Q958 A、Q959 A；逐字稿 P07f）：区名标签；候选卡上方职业模板图（全身裁窗、按原比例）加短标「职业示意」，本局资料在图下 */
+.recruit-panel .rc-label { color: var(--accent); font-weight: 500; margin-right: 6px; }
+.recruit-panel .rc-art { position: relative; align-self: flex-start; width: 64px; height: 80px; }
+.recruit-panel .rc-art > .ink-sprite { display: block; width: 100%; height: 100%; }
+.recruit-panel .rc-art-tag { position: absolute; left: 0; bottom: 0; font-size: var(--fs-aux); line-height: 1.2; padding: 0 4px; border-radius: 3px; background: #11181be6; color: #cfd5c6; white-space: nowrap; }
 
 /* B21 地牢远征：进入预告、终止确认窗、安全点卡 */
 .exp-pv { max-height: 42vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-aux); margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
