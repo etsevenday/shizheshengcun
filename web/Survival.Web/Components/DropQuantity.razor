@@ -54,7 +54,8 @@
         DropVerb.Decant => "从锅里倒出",
         DropVerb.PutInFire => "放进火堆加工位",
         DropVerb.PutFood => "放进锅的食材区",
-        DropVerb.TakeOut => "从设施取出",
+        // BM14（02 Q1096 A，暂用 A 句）：设施物品卡 Shift 拖出的数量框标题与点卡本体数量窗一致「取出 · {物名}」（原「从设施取出」）
+        DropVerb.TakeOut => "取出",
         DropVerb.LoadDrying => "投料",   // B59a：沿晾制架原按钮「投料…」（暂用，见开发记录 B59a.6）
         _ => d.Instant?.Kind == InstantKind.Pickup ? "拾取" : "放下",
     };

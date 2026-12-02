@@ -68,9 +68,10 @@
                             @if (v.Contents.Count > 0)
                             {
                                 @* B51c2b（Q925 B）：位内物品是真实物品卡，状态行沿原「原料」括注（保质暂停／保质到…）；
-                                   B59a（§Q1035）：每份独立一张卡，同种同批也不叠（只是显示逐份，不拆出新实例） *@
+                                   B59a（§Q1035）：每份独立一张卡，同种同批也不叠（只是显示逐份，不拆出新实例）；
+                                   BM14（02 Q1096 A，暂用 A 句）：已晾好位的成品卡上方小标题写「成品」，其余位仍「原料」 *@
                                 var slotItems = e.DryingContents(s, s.Ground, k);
-                                <div class="tiny dry-line"><span class="muted">原料</span></div>
+                                <div class="tiny dry-line" data-dry-items-head="@k"><span class="muted">@(v.Status == DryingSlot.Done ? "成品" : "原料")</span></div>
                                 <div class="fi-row" data-dry-items="@k">
                                     @for (var j = 0; j < slotItems.Count; j++)
                                     {
