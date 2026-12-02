@@ -68,6 +68,50 @@ public class B71RestTierTests : TestBase
         Assert.That(ConfigLoader.Validate(d), Has.Some.Contains("行动时长 7"), "无床表同样要按段长整除");
     }
 
+    private static string ConfigJson() => File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "config.v0.6.json"));
+
+    /// <summary>改发布配置 actions 里的一张表后真正加载（FromJson 带校验）；返回加载报错清单，能加载为空。</summary>
+    private static IReadOnlyList<string> LoadErrors(string key, Newtonsoft.Json.Linq.JArray value)
+    {
+        var j = Newtonsoft.Json.Linq.JObject.Parse(ConfigJson());
+        j["actions"]![key] = value;
+        try { ConfigLoader.FromJson(j.ToString()); return Array.Empty<string>(); }
+        catch (ConfigException ex) { return ex.Errors; }
+    }
+
+    /// <summary>
+    /// 变异补测（M1192，stryker-batch 42fc074f 存活 ConfigLoader:187 三处 Concat→Except）：五张时长表（等待、有床休息／睡眠、无床休息／睡眠）
+    /// 各自单独含一个非法档（7 分钟，不是段长 5 的整数倍）都要报错；配对：五张表都合法（发布配置原值）能加载。
+    /// </summary>
+    [TestCase("waitMinutes")]
+    [TestCase("restMinutes")]
+    [TestCase("sleepMinutes")]
+    [TestCase("restMinutesNoBed")]
+    [TestCase("sleepMinutesNoBed")]
+    public void ConfigLoad_IllegalTierInOnlyOneTable_Fails(string key)
+    {
+        var j = Newtonsoft.Json.Linq.JObject.Parse(ConfigJson());
+        var original = (Newtonsoft.Json.Linq.JArray)j["actions"]![key]!;
+        Assert.That(LoadErrors(key, original), Is.Empty, "配对：原表能加载");
+        var bad = new Newtonsoft.Json.Linq.JArray(original.Select(x => (int)x).Append(7));
+        Assert.That(LoadErrors(key, bad), Is.EqualTo(new[] { "行动时长 7 须为5的正倍数" }), $"只有 {key} 含非法档");
+    }
+
+    /// <summary>
+    /// 变异补测（M1192，stryker-batch 42fc074f 存活 ConfigLoader:191 两处 || 逻辑变异）：四张休息／睡眠表（S13 D39 有床、无床各两张）任一张单独为空都要报错；
+    /// 配对：四张都不空（发布配置原值）能加载。
+    /// </summary>
+    [TestCase("restMinutes")]
+    [TestCase("sleepMinutes")]
+    [TestCase("restMinutesNoBed")]
+    [TestCase("sleepMinutesNoBed")]
+    public void ConfigLoad_OnlyOneTierTableEmpty_Fails(string key)
+    {
+        var j = Newtonsoft.Json.Linq.JObject.Parse(ConfigJson());
+        Assert.That(LoadErrors(key, (Newtonsoft.Json.Linq.JArray)j["actions"]![key]!), Is.Empty, "配对：原表能加载");
+        Assert.That(LoadErrors(key, new Newtonsoft.Json.Linq.JArray()), Is.EqualTo(new[] { "休息与睡眠须有有床、无床两张档位表" }), $"只有 {key} 为空");
+    }
+
     /// <summary>D39-01：营地已建成的床垫（同区、有遮蔽棚）→ 有床表；开工校验同表，8 小时可开始。</summary>
     [Test]
     public void D39_01_BuiltBedSameZone_BedTables()
