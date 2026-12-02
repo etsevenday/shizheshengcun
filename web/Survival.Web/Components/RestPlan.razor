@@ -4,7 +4,8 @@
    同屏两行「休息」「睡眠」，每行只给原档位的小时数（内核仍传原分钟；休息0.5／1／2小时、睡眠2／4／8小时只是单位换算），行名后保留原方式短说明；
    两行下方「休息条件」（真实露天／遮蔽／野营布与床垫条件），实际有精神低、濒死等风险才出「风险」；不用中部「可用方式／预计恢复」，数值预测都在右栏。
    真正新开不预选：开始键禁用、旁边短原因「先选时长」；悬停／键盘聚焦某档只让右栏显示该组合的完整预估（不选中、不开始），点一下才选中，开始仍要另点开始键。
-   档位列表作参数传入，留给 B71（有床／无床档位）复用；本批照现有 cfg.Actions.RestMinutes／SleepMinutes，不改数值。 *@
+   B71（S13 D39、02 Q1043／Q1044）：两行档位按当前区有没有可实际使用的床位取有床／无床两张表（内核 RestTierMinutes，开工校验同一处）；
+   顶栏「休息与睡眠」与床垫检查层共用本组件，各用自己的草稿（Draft）。无床短档同样按小时写（如「0.25小时」）。 *@
 @{
     var s = G.S;
     var e = G.E;
@@ -17,15 +18,15 @@
     // B22e 试玩修复 M455：铺开野营遮雨布只让睡眠算遮蔽（休息仍露天）
     var sleepSheltered = e.SleepSheltered(s, here);
     var tarpOnly = sleepSheltered && !sheltered;
-    var kind = G.RestKind;
-    var minutes = G.RestMinutes;
+    var kind = Plan.Kind;
+    var minutes = Plan.Minutes;
     var picked = kind != null && minutes is int;
     var req = picked ? RestRequest(kind!, minutes!.Value) : null;
 }
 
 <div class="sub-body rest-scroll" data-pt="rest-plan">
-    @Row("rest", "休息", "只恢复体力，不恢复清醒度；任何时间都可以休息", RestOptions ?? cfg.Actions.RestMinutes)
-    @Row("sleep", "睡眠", "恢复清醒度与体力；任何时间都可以睡", SleepOptions ?? cfg.Actions.SleepMinutes)
+    @Row("rest", "休息", "只恢复体力，不恢复清醒度；任何时间都可以休息", e.RestTierMinutes(s, ActionType.Rest))
+    @Row("sleep", "睡眠", "恢复清醒度与体力；任何时间都可以睡", e.RestTierMinutes(s, ActionType.Sleep))
     @* Q896 A：两行下方「休息条件」（原「当前条件」），条件事实照真实条件；恢复规则等教学短文仍在悬浮说明（Q21） *@
     <div class="rest-cond" data-pt="rest-cond">
         <h3 class="choice-title">@CondTitle</h3>
@@ -71,10 +72,9 @@
 </div>
 
 @code {
-    /// <summary>休息档位（分钟，内核原值）；不给就用 cfg.Actions.RestMinutes。留给 B71 传有床／无床档位。</summary>
-    [Parameter] public IReadOnlyList<int>? RestOptions { get; set; }
-    /// <summary>睡眠档位（分钟，内核原值）；不给就用 cfg.Actions.SleepMinutes。</summary>
-    [Parameter] public IReadOnlyList<int>? SleepOptions { get; set; }
+    /// <summary>B71：这一页的草稿（顶栏休息页 G.RestPage，床垫检查层 G.BedPage）；不给用休息页的。</summary>
+    [Parameter] public GameSession.RestDraft? Draft { get; set; }
+    private GameSession.RestDraft Plan => Draft ?? G.RestPage;
 
     /// <summary>中部小标题（02 Q896 A；逐字稿 §2 P08c「休息条件」「风险」）。</summary>
     public const string CondTitle = "休息条件";
@@ -106,7 +106,7 @@
                 @foreach (var m in options)
                 {
                     var mm = m;
-                    var on = G.RestKind == k && G.RestMinutes == m;
+                    var on = Plan.Kind == k && Plan.Minutes == m;
                     <button type="button" class="choice @(on ? "on" : "")" aria-pressed="@on" data-pt="rest-pick" data-kind="@k" data-min="@m"
                             @onclick="() => Pick(k, mm)" @onmouseenter="() => Hover(k, mm)" @onmouseleave="Unhover" @onfocus="() => Hover(k, mm)" @onblur="Unhover">
                         <b>@Hours(m)</b>
@@ -118,8 +118,8 @@
 
     private void Pick(string k, int m)
     {
-        G.RestKind = k;
-        G.RestMinutes = m;
+        Plan.Kind = k;
+        Plan.Minutes = m;
         // B13d（Q128）：选睡眠计划是 PRO12 的操作前上下文（打开恢复面板时已给过的不重复）
         if (k == "sleep") G.Guide("rest");
         G.Notify();
@@ -128,14 +128,14 @@
     /// <summary>Q815／Q887：悬停或聚焦只让右栏看这一档的预估，不选中、不开始。</summary>
     private void Hover(string k, int m)
     {
-        G.RestHover = (k, m);
+        Plan.Hover = (k, m);
         G.Notify();
     }
 
     private void Unhover()
     {
-        if (G.RestHover == null) return;
-        G.RestHover = null;
+        if (Plan.Hover == null) return;
+        Plan.Hover = null;
         G.Notify();
     }
 
@@ -147,7 +147,7 @@
     /// </summary>
     private async Task Start()
     {
-        if (_starting || G.RestKind is not string k || G.RestMinutes is not int m) return;
+        if (_starting || Plan.Kind is not string k || Plan.Minutes is not int m) return;
         _starting = true;
         try
         {

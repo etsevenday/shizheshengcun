@@ -93,6 +93,9 @@ public sealed partial class GameSession
                 return E.SafehousePanelBlocked(S) != null ? "" : null;
             case "formation":
                 return FormationDraft == null || E.FormationEditBlocked(S) != null ? "" : null;
+            case BedPanel:
+                // B71（Q1044）：床垫检查层所绑定的床垫已不在（离开该区或不再是已建成）——不恢复，静默退到再下一层
+                return BedBound() ? null : "";
             default:
                 return null;
         }
@@ -139,6 +142,7 @@ public sealed partial class GameSession
             case "growth": ClosePracticeDraft(); break;
             case "gear": GivePending = null; break;
             case "help": HelpTopic = null; HelpEntry = null; break;
+            case BedPanel: BedPage.Clear(); BedAt = null; break;
         }
     }
 

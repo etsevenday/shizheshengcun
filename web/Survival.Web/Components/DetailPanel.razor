@@ -98,6 +98,11 @@
     {
         <RestOverlay Part="detail" />
     }
+    else if (G.Panel == GameSession.BedPanel && G.BedPage.Shown != null)
+    {
+        @* B71（02 Q1043 C）：床垫检查层右栏同一真实行动预估（悬停／聚焦优先，否则已选；都没有回常规内容） *@
+        <RestOverlay Part="detail" Bed="true" />
+    }
     else
     {
         <SelectionDetail Sel="sel" />

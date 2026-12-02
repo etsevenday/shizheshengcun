@@ -773,12 +773,77 @@ public sealed partial class GameSession
     /// B36a（02 Q887 B）：休息页已明确选中的方式（"rest"／"sleep"）与原分钟档；真正新开为空（不预选），开始键禁用。
     /// 从本页进子页再返回、开工后留在进度浮窗下再回到本页都是同一窗口，保留所选（Q887、Q1103；D1＝02 Q1123 A）。
     /// </summary>
-    public string? RestKind { get; set; }
-    public int? RestMinutes { get; set; }
+    public string? RestKind { get => RestPage.Kind; set => RestPage.Kind = value; }
+    public int? RestMinutes { get => RestPage.Minutes; set => RestPage.Minutes = value; }
     /// <summary>B36a（Q815、Q887 B）：鼠标悬停或键盘聚焦中的那一档（只让右栏看预估，不选中、不开始）。</summary>
-    public (string Kind, int Minutes)? RestHover { get; set; }
+    public (string Kind, int Minutes)? RestHover { get => RestPage.Hover; set => RestPage.Hover = value; }
     /// <summary>右栏要预估的那一档：悬停／聚焦优先，否则已选；都没有为 null（右栏回常规内容，D3＝02 Q1125 A）。</summary>
-    public (string Kind, int Minutes)? RestShown => RestHover ?? (RestKind is string k && RestMinutes is int m ? (k, m) : null);
+    public (string Kind, int Minutes)? RestShown => RestPage.Shown;
+
+    /// <summary>
+    /// B71：一页休息计划的草稿（已选方式＋分钟档、悬停／聚焦中的那一档）。顶栏「休息与睡眠」与床垫检查层各一份，
+    /// 互相盖在返回链里时各自保留（BM4a）；真正新开时清空（Q887 B）。只在会话里，不进存档。
+    /// </summary>
+    public sealed class RestDraft
+    {
+        public string? Kind { get; set; }
+        public int? Minutes { get; set; }
+        public (string Kind, int Minutes)? Hover { get; set; }
+        public (string Kind, int Minutes)? Shown => Hover ?? (Kind is string k && Minutes is int m ? (k, m) : null);
+        public void Clear() { Kind = null; Minutes = null; Hover = null; }
+    }
+
+    /// <summary>顶栏「休息与睡眠」页的草稿。</summary>
+    public RestDraft RestPage { get; } = new();
+    /// <summary>B71（02 Q1043）：床垫检查层的草稿。</summary>
+    public RestDraft BedPage { get; } = new();
+
+    /// <summary>B71（02 Q1043 选 C）：床垫检查层的面板键（标题「床垫」，同休息页两行档位、休息条件／风险与右栏预估）。</summary>
+    public const string BedPanel = "bed";
+    /// <summary>床垫检查层绑定的那张床垫所在（地点＋区）；人离开该区或该处床垫不再是已建成即失去绑定对象。</summary>
+    public (string Location, string Ground)? BedAt { get; private set; }
+
+    /// <summary>
+    /// B71（02 Q1043 选 C、S13 Q1043／Q1044 节）：点已建成的床垫卡打开绑定这张床垫的「床垫」检查层——替换打开（同设施卡进工作区），
+    /// 每次真正新开不预选（Q887 B）。不另设建造入口；施工中的灰卡仍走原工地入口（FacilityCard）。
+    /// </summary>
+    public void OpenBed()
+    {
+        if (State == null || !(E.FacOf(S, S.Ground)?.BedBuilt ?? false)) return;
+        BedAt = (S.CurrentLocation, S.Ground);
+        OpenPanel(BedPanel);
+    }
+
+    /// <summary>床垫检查层绑定的床垫仍在：人还在该区、该区床垫仍是已建成。</summary>
+    private bool BedBound() =>
+        State != null && BedAt is { } at && at.Location == S.CurrentLocation && at.Ground == S.Ground && (E.FacOf(S, at.Ground)?.BedBuilt ?? false);
+
+    /// <summary>
+    /// B71（02 Q1044、S14 Q1044-01）：每次刷新前，按当前实际环境重验两页已选的「方式＋时长」与悬停档——仍是合法档位就保留（预估随刷新重算），
+    /// 失效（例如无床时的睡眠8小时）回未选；不自动替换成别的档、不开工。床垫检查层失去绑定的床垫时按原返回规则关这一层、恢复下面合法的一层
+    /// （恢复的若是休息页，它的计划同样按这条规则重验）。
+    /// </summary>
+    private void ReconcileRestPlans()
+    {
+        if (State == null) return;
+        if (Panel == BedPanel && !BedBound())
+        {
+            BedPage.Clear();
+            BedAt = null;
+            var next = _chain.Count > 0 ? PopRestorable() : null;
+            Panel = next;
+            if (next != null) RestorePanel(next);
+            if (_chain.Count == 0) _chainAt = null;
+            if (next == null && Selected.Kind == SelectionKind.None) DetailTab = DetailTab.Character;
+        }
+        foreach (var d in new[] { RestPage, BedPage })
+        {
+            if (d.Kind is string k && d.Minutes is int m && !E.RestTierValid(S, RestType(k), m)) { d.Kind = null; d.Minutes = null; }
+            if (d.Hover is var (hk, hm) && !E.RestTierValid(S, RestType(hk), hm)) d.Hover = null;
+        }
+    }
+
+    private static ActionType RestType(string kind) => kind == "sleep" ? ActionType.Sleep : ActionType.Rest;
 
     /// <summary>
     /// 打开或关闭二级面板（地图、加工、休息、日志）。二级面板只覆盖中部上方，
@@ -850,7 +915,7 @@ public sealed partial class GameSession
         FeedPending = null;
         HelpFromFeed = false;
         // 只有地图/制作/休息会在右栏显示面板自己的预估，切到“对象信息”；顶栏浏览层（日志、目标、提示、对话记录、说明）不改右栏页签
-        if (next != null) { IgniteMenuOpen = false; if (next is "map" or "craft" or "rest" or FireMenuPanel) DetailTab = DetailTab.Object; }
+        if (next != null) { IgniteMenuOpen = false; if (next is "map" or "craft" or "rest" or BedPanel or FireMenuPanel) DetailTab = DetailTab.Object; }
         if (next == "help" && !restore) { HelpTopic = null; HelpEntry = null; _helpReturnStatus = null; }
         if (next == "dialogs" && !restore) DialogLogPick = null;
         // B36a（Q814 A、Q822 A）：行动日志新开回最新一天、生存提示新开回「当前状况」（盖在下层或恢复时保留所选目录）
@@ -879,6 +944,10 @@ public sealed partial class GameSession
         // B36a（02 Q887 B，取代原按困倦／昼夜预选睡8小时或休1小时）：真正新开休息页不预选方式时长；盖在下层或恢复时保留所选
         if (next == "rest" && !restore) { RestKind = null; RestMinutes = null; }
         if (next != "rest") RestHover = null;
+        // B71（02 Q1043、Q887 B）：床垫检查层同样真正新开不预选；盖在下层或恢复时保留；离开整条链时丢掉绑定
+        if (next == BedPanel && !restore) BedPage.Clear();
+        if (next != BedPanel) BedPage.Hover = null;
+        if (!InChainAfter(BedPanel)) { BedPage.Clear(); BedAt = null; }
         if (next == "map" && !restore)
         {
             MapPicked = null;
@@ -1089,7 +1158,7 @@ public sealed partial class GameSession
     }
 
     public static bool IsTopPanel(string? panel) =>
-        panel is "map" or "craft" or "rest" or "log" or "goals" or "tips" or "dialogs" or "help" or "formation" or "gear" or "growth" or "journey" or "city" or "safehouse" or "drying" or FireMenuPanel;
+        panel is "map" or "craft" or "rest" or "log" or "goals" or "tips" or "dialogs" or "help" or "formation" or "gear" or "growth" or "journey" or "city" or "safehouse" or "drying" or FireMenuPanel or BedPanel;
 
     // ───────────── 新手序章（B13，S15 §3—§8、A10-TUTOR） ─────────────
 
@@ -1435,6 +1504,7 @@ public sealed partial class GameSession
         ReconcileMapForMove();   // B60a（Q1103）：地图留在进度浮窗下、人物已移动——按当前位置刷新
         ReconcileFireMenu();
         ReconcileCraftAndSafehouse();   // B35a1（Q594、Q931）：工作区设施失效、离开安全屋所在地即关页
+        ReconcileRestPlans();   // B71（Q1044）：环境变化后重验已选休息计划；床垫检查层失去绑定床垫即按原返回规则退回
         if (State != null) ReconcileCraftLocate();   // B67（S05 D22）：定位的资源卡已不在当前场景就回来源侧页
         ReconcileFeed();
         ReconcileGear();

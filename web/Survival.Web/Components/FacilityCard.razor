@@ -49,10 +49,14 @@
 @code {
     [Parameter, EditorRequired] public FacilityCardView View { get; set; } = null!;
 
-    /// <summary>遮蔽棚、床垫打开手工制作「设施建造」里的对应条目；工坊与公共设施进入该座真实设施的工作区。</summary>
+    /// <summary>
+    /// 遮蔽棚、施工中的床垫打开手工制作「设施建造」里的对应条目（原工地入口）；工坊与公共设施进入该座真实设施的工作区。
+    /// B71（02 Q1043 选 C）：已建成的床垫卡改开绑定这张床垫的「床垫」检查层（休息／睡眠两行档位），不再跳建造条目，也不另设建造入口。
+    /// </summary>
     private void Open()
     {
         if (View.Workspace is { } w) { G.OpenWorkspace(w); return; }
+        if (View.Kind == "bed" && View.Stage == FacilityStage.Built) { G.OpenBed(); return; }
         G.OpenHandCraft(View.StationId);
     }
 }
