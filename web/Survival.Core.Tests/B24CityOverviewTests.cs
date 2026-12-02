@@ -326,7 +326,8 @@ public class B24CityOverviewTests : TestBase
     {
         var s = Registered("h05_appraisal");
         var tao = E.NpcsHere(s).Single(n => n.NpcId == "npc_tao_cen");
-        Assert.That((tao.FactionName, tao.Presence, tao.KindLabel), Is.EqualTo(("幸存者营区", "在场", "岗位")));
+        // B36b 改期望（S14 Q826 A「身份标记“在岗”或“代班”，替换旧在场词」）
+        Assert.That((tao.FactionName, tao.Presence, tao.KindLabel), Is.EqualTo(("幸存者营区", "在岗", "岗位")));
         Assert.That(tao.QuestMarks, Is.EqualTo("可接1"), "HU01 可接；HU02 要先完成 HU01");
         s.Progress.Flags.Add(GameEngine.QuestFact("HU01", "completed"));
         s.Progress.Flags.Add(GameEngine.QuestFact("HU02", "completed"));

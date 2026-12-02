@@ -152,6 +152,30 @@ namespace Survival.Core.Engine
 
         // ───────────────────────── 岗位 NPC 卡（A11 §1、§6） ─────────────────────────
 
+        /// <summary>
+        /// B36b（Q826 A、Q957 A）：岗位当前的当班身份——地点岗位卡与岗位事项盘左栏「当班人员」同一来源。
+        /// 卡名「{当班人名} · {岗位名}」（代班也用原真实岗位名）、第二行势力名、身份标记「在岗」或「代班」；
+        /// 代班时离岗句「{原人名}已不在岗」只用原已知离岗事实（s.City.Absent），不编原因。非岗位人物 ID 返回 null。
+        /// </summary>
+        public CityPostIdentityView? CityPostIdentity(GameState s, string npcId)
+        {
+            var n = Config.City.Npcs.FirstOrDefault(x => x.NpcId == npcId);
+            if (n == null) return null;
+            var absent = s.City.Absent.Contains(n.NpcId);
+            var speaker = absent ? n.DutySpeaker : n.Name;
+            return new CityPostIdentityView
+            {
+                NpcId = n.NpcId,
+                Speaker = speaker,
+                PostName = n.Role,
+                CardTitle = $"{speaker} · {n.Role}",
+                FactionName = FactionName(n.FactionId),
+                Mark = absent ? "代班" : "在岗",
+                AbsentNote = absent ? $"{n.Name}已不在岗" : "",
+                Substitute = absent,
+            };
+        }
+
         /// <summary>当前地点的城市岗位人物卡：只在实际到过且正站在该地点时生成（看地图、预览不生成）。</summary>
         private IEnumerable<NpcCardView> CityNpcsHere(GameState s)
         {
@@ -159,15 +183,19 @@ namespace Survival.Core.Engine
             foreach (var n in Config.City.Npcs.Where(n => n.LocationId == s.CurrentLocation))
             {
                 var absent = s.City.Absent.Contains(n.NpcId);
+                var id = CityPostIdentity(s, n.NpcId)!;
                 // Q146 选 B：只统计已实装的事项；可办数按当前资格（分母不含未实装）；没有已实装事项不显示事项数占位
                 var services = CityServicesOf(s, n.NpcId);
                 var (canDo, total) = NpcItemCounts(s, n.NpcId, services);
                 yield return new NpcCardView
                 {
                     NpcId = n.NpcId,
-                    Name = absent ? n.DutySpeaker : n.Name,
-                    Role = absent ? $"代{n.Role}（{n.Name}已不在岗）" : n.Role,
-                    FactionName = FactionName(n.FactionId),
+                    Name = id.Speaker,
+                    // B36b（Q826 A）：岗位名用真实原岗位名，不拼“代{岗位}”、不带长离岗括注（离岗句进 AbsentNote，悬停说明）
+                    Role = id.PostName,
+                    CardTitle = id.CardTitle,
+                    AbsentNote = id.AbsentNote,
+                    FactionName = id.FactionName,
                     Kind = "post",
                     KindLabel = absent ? "代班" : "岗位",
                     Substitute = absent,
@@ -181,7 +209,7 @@ namespace Survival.Core.Engine
                     RecruitText = "岗位人物，不可招募",
                     HasNews = !s.City.Greeted.Contains(n.NpcId) && !absent,
                     TalkBlocked = TalkBlocked(s),
-                    Presence = absent ? "代班" : "在场",
+                    Presence = id.Mark,
                     QuestMarks = NpcQuestMarks(s, n.NpcId),
                     // Q312（B39）：这次交谈确实会接取时，「交谈」旁的预告（与 TalkCityNpc 同一选择）
                     TalkPreview = TalkOfferTitle(s, n.NpcId) is string qt ? TalkOfferPreviewText(qt) : null,

@@ -230,7 +230,8 @@ public class B22gTests : TestBase
         var minute = s.GameMinute;
         var none = E.StartRecruit(s, c.CandidateId, null);
         Assert.That(none.Ok, Is.False);
-        Assert.That(none.Reason, Does.Contain("先选择登记后去向"));
+        // B36b 改期望（S14 Q901 B「原禁用原因……替换为“先选去向”」；B36b 次要细节 5 A：内核拒绝句同改）
+        Assert.That(none.Reason, Is.EqualTo("先选去向"));
         var v = E.RecruitPreview(s);
         Assert.That(v.PartyOptionBlocked, Is.Null, "同行 1/2 有空位");
         Assert.That(v.ReserveDestinations.Select(d => d.Key), Is.EqualTo(new[] { "square" }), "没有安全屋时只有营区广场");

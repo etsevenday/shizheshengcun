@@ -62,12 +62,39 @@ namespace Survival.Core.Engine
         public bool HintDismissed { get; set; }
     }
 
+    /// <summary>B36b（Q826 A、Q957 A）：城市岗位当前的当班身份（<see cref="GameEngine.CityPostIdentity"/>）。</summary>
+    public sealed class CityPostIdentityView
+    {
+        public string NpcId { get; set; } = "";
+        /// <summary>当班人名：在岗为原人名，代班为岗位接续员称呼（DutySpeaker）。</summary>
+        public string Speaker { get; set; } = "";
+        /// <summary>真实原岗位名（代班不拼“代”）。</summary>
+        public string PostName { get; set; } = "";
+        /// <summary>「{当班人名} · {岗位名}」。</summary>
+        public string CardTitle { get; set; } = "";
+        public string FactionName { get; set; } = "";
+        /// <summary>「在岗」或「代班」。</summary>
+        public string Mark { get; set; } = "";
+        /// <summary>代班时「{原人名}已不在岗」，在岗为空。</summary>
+        public string AbsentNote { get; set; } = "";
+        public bool Substitute { get; set; }
+    }
+
     /// <summary>设施栏的人物卡（首个 NPC 卡框架，B13 程望；B14 城市岗位 NPC 在此扩展）。</summary>
     public sealed class NpcCardView
     {
         public string NpcId { get; set; } = "";
+        /// <summary>人物显示名（岗位为当前当班人名：在岗原人、代班接续员）；对白、读屏、紧凑名单沿用。</summary>
         public string Name { get; set; } = "";
+        /// <summary>岗位卡为真实原岗位名（B36b Q826：代班也不拼“代”）；来客／同行为原身份说明。</summary>
         public string Role { get; set; } = "";
+        private string _cardTitle = "";
+        /// <summary>
+        /// 卡面标题（B36b Q826 A、Q960 A）：岗位卡「{当班人名} · {岗位名}」；来客、固定同行者等非岗位卡仍是原姓名（不套岗位格式）。
+        /// </summary>
+        public string CardTitle { get => _cardTitle.Length > 0 ? _cardTitle : Name; set => _cardTitle = value; }
+        /// <summary>B36b（Q826 A）：代班时「{原人名}已不在岗」（只进悬停说明，卡面不重复）；在岗及非岗位卡为空。</summary>
+        public string AbsentNote { get; set; } = "";
         /// <summary>卡面状态短句（“有话要说”“已告知营区路线”）。</summary>
         public string Status { get; set; } = "";
         /// <summary>“交谈”不可用的原因；可用为 null。交谈 0 分钟。</summary>
@@ -98,7 +125,10 @@ namespace Survival.Core.Engine
         public string ActionLabel { get; set; } = "交谈";
         /// <summary>悬停说明里的人物背景（同行邀约卡：固定队友正式背景句）。</summary>
         public string Background { get; set; } = "";
-        /// <summary>B24（A10-CITY §6）：在场状态短标“在场”/“代班”（岗位无作息数据，在岗一律“在场”，离岗由代班接手）；来客为空。</summary>
+        /// <summary>
+        /// B24（A10-CITY §6）：岗位身份标记；B36b（Q826 A）「在场」改「在岗」：在岗原人为「在岗」、代班接续员为「代班」（岗位无作息数据，离岗由代班接手）；
+        /// 固定同行者卡沿原「在场」（Q960 不套岗位标记）；来客为空。
+        /// </summary>
         public string Presence { get; set; } = "";
         /// <summary>B24（A10-CITY §6）：可接/可交任务短标（“可接1 · 可交1”）；没有为空。只定位，不自动接任务。</summary>
         public string QuestMarks { get; set; } = "";

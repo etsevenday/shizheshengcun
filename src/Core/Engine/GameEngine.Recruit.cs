@@ -57,6 +57,8 @@ namespace Survival.Core.Engine
     {
         public string CandidateId { get; set; } = "";
         public string Name { get; set; } = "";
+        /// <summary>B36b（Q959、Q893）：职业模板 ID，名册候选卡职业示意图 recruitTemplate:{TemplateId}。</summary>
+        public string TemplateId { get; set; } = "";
         public string TemplateName { get; set; } = "";
         public string TemplateUse { get; set; } = "";
         /// <summary>B22g（Q180）：“性别：女 · 外观：中等肤色，黑色齐肩发，雀斑”（旧候选“未说明/未记录”）。</summary>
@@ -385,7 +387,7 @@ namespace Survival.Core.Engine
         /// <summary>一种去向现在能不能选（开工与完成重验、待安置改选共用）。null 为可以。</summary>
         public string? RecruitPlacementBlocked(GameState s, RecruitPlacement? placement)
         {
-            if (placement == null) return "先选择登记后去向：编入同行，或安排候补（营区广场或安全屋）";
+            if (placement == null) return "先选去向";   // B36b（Q901 B，次要细节 5 A）：与名册卡内同一短句
             if (placement.IsParty) return RecruitPartyOptionBlocked(s);
             if (placement.Mode != RecruitPlacement.ReserveMode) return "未知的去向";
             return placement.Safehouse == null ? null : RecruitSafehouseBlocked(s, placement.Safehouse);
@@ -664,6 +666,7 @@ namespace Survival.Core.Engine
             {
                 CandidateId = c.CandidateId,
                 Name = c.Name,
+                TemplateId = c.TemplateId,
                 TemplateName = tpl?.Name ?? c.TemplateId,
                 TemplateUse = tpl?.Use ?? "",
                 IdentityText = IdentityText(c),
