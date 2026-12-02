@@ -10,6 +10,10 @@
     var v = G.E.FeedPanel(G.S, d);
     var why = G.Running ? "行动进行中" : v.ConfirmWhy;
     <AnchorPop AnchorId="@ctx.AnchorId" Title="@v.Title" CloseAria="@FeedPanelCopy.CloseAria" Place="left,right,above,below" CssClass="@("feed-pop" + G.MenuHideCss)" OnClose="G.CancelFeed">
+        <HeadExtra>
+            @* B68（S14 Q1045「食饮盘 → 饮食与饮水 body / food」）：标题行方形「?」；底部原「查看食饮说明」是本盘专属操作说明（给同行者吃喝），按 D8 留在原处 *@
+            <HelpBadge Target="feed" OnOpen="G.OpenFeedBadgeHelp" />
+        </HeadExtra>
         <ChildContent>
             <section class="fp-sec" aria-label="@FeedPanelCopy.SectionTarget">
                 <b>@FeedPanelCopy.SectionTarget</b>

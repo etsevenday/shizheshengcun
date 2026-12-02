@@ -120,6 +120,14 @@ else
                     <p class="rail-note muted">另有本实例战利品×@(drN)（单独一张“战利品”卡，可封存；这里合计×@(total)）。</p>
                 }
             </Sub>
+            <Corner>
+                @* B68（S14 Q1045「容器详情 → 物品在哪里 items / where」）：正式点选的容器（不在火堆里的锅、分量水壶等储水容器）详情表头边角的方形「?」；
+                   火堆里那口锅归加工菜单锅页（items / pot），这里不再重复；锅里的水、悬停只读查看不出 *@
+                @if (!ReadOnly && !potLiquid && (potInfo && !inst.InFacility || canteen))
+                {
+                    <HelpBadge Target="container" />
+                }
+            </Corner>
         </RailHead>
 
         <div class="lines rail-main">

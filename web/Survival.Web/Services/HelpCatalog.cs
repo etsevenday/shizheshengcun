@@ -820,6 +820,52 @@ public static class HelpCatalog
 
     public static HelpEntry? Entry(string? topic, string? entry) => Topic(topic)?.Entries.FirstOrDefault(x => x.Id == entry);
 
+    /// <summary>
+    /// B68（S14 D8、Q1045）：功能页方形「?」要打开的主题／条目此刻对玩家可读——主题在系统说明目录里，且定位条目时该条目在这个主题下、
+    /// 只定位主题列表时主题下有条目可列。不可读时该页不出角标（D8「无对应内容、内容未对本玩家开放……无入口」）。
+    /// 现有系统说明目录对所有玩家整份开放（开发记录 B68.3 假设 5），所以「可读」就是目录里确有这一项。
+    /// </summary>
+    public static bool Readable(string? topic, string? entry)
+    {
+        var t = Topic(topic);
+        if (t == null) return false;
+        return entry == null ? t.Entries.Count > 0 : t.Entries.Any(x => x.Id == entry);
+    }
+
+    /// <summary>
+    /// B68（逐字稿 2026-11-19 D4—D10 表「功能页帮助角标／读屏与悬停」：「?」／「查看{帮助主题}说明」）：{帮助主题}填角标实际打开的那一项——
+    /// 定位条目时为条目名（如「查看分层地图说明」），只定位主题列表时为主题名（如「查看制作、营地与烹饪说明」）。找不到为 null。
+    /// </summary>
+    public static string? BadgeName(string? topic, string? entry)
+    {
+        var t = Topic(topic);
+        if (t == null) return null;
+        var title = entry == null ? t.Title : t.Entries.FirstOrDefault(x => x.Id == entry)?.Title;
+        return title == null ? null : $"查看{title}说明";
+    }
+
+    /// <summary>B68（同上逐字稿）：方形角标的字。</summary>
+    public const string BadgeGlyph = "?";
+
+    /// <summary>
+    /// B68（S14 Q1045 表）：各功能页角标打开的既有目录 ID。属性页、状态说明另沿 <see cref="ForAttr"/>／<see cref="ForStatus"/>。
+    /// 键是界面上的 data-help-target。
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, (string Topic, string? Entry)> PageTargets = new Dictionary<string, (string, string?)>
+    {
+        ["map"] = ("map", "maplayers"),        // 区域地图 → 分层地图
+        ["craft"] = ("camp", "craft"),         // 手工制作页 → 手工制作
+        ["build"] = ("camp", "build"),         // 工地页 → 营地设施
+        ["fire"] = ("camp", "fire"),           // 火堆主层 → 火堆、点火与燃料
+        ["pot"] = ("items", "pot"),            // 锅页 → 锅、水与食材
+        ["cook"] = ("camp", "cook"),           // 晾晒架、陶窑等自动加工工位 → 自动加工
+        ["charcoal"] = ("camp", "charcoal"),   // 炭窑 → 煅烧木炭
+        ["container"] = ("items", "where"),    // 容器详情 → 物品在哪里
+        ["feed"] = ("body", "food"),           // 食饮盘 → 饮食与饮水
+        ["rest"] = ("time", "rest"),           // 休息与睡眠页 → 休息与睡眠
+        // 「设施区等同页涵盖本主题多个条目 → camp 主题列表」一行：现有界面里哪一页算「设施区等同页」未定，本批未挂（开发记录 B68.6）
+    };
+
     /// <summary>属性/状态详情页“相关说明”要定位的条目（同源规则，S14 §13.2/§13.3）。</summary>
     public static (string Topic, string Entry)? ForAttr(string page) => page switch
     {

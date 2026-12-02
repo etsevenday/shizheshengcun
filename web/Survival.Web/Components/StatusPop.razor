@@ -37,16 +37,17 @@
             <div class="st-pop-head">
                 <span class="st-ico @(chip!.Danger ? "danger" : chip.Harmful ? "bad" : "good")" aria-hidden="true">@Icons.Markup(chip.Icon)</span>
                 <b>@chip.Name</b>
-                @if (pinned) { <button type="button" class="st-close" aria-label="@($"关闭{chip.Name}说明")" @onclick="Close">×</button> }
+                @if (pinned)
+                {
+                    @* B68（S14 Q1045）：原「相关说明 ›」文字链改为同目的地（ForStatus）的方形「?」，放在浮层标题边角；只在固定的说明里、战斗中不显示（同原链） *@
+                    var (ht, he) = HelpCatalog.ForStatus(chip.Id);
+                    <HelpBadge Target="status" Topic="@ht" Entry="@he" OnOpen="OpenHelp" />
+                    <button type="button" class="st-close" aria-label="@($"关闭{chip.Name}说明")" @onclick="Close">×</button>
+                }
             </div>
             <p>@chip.Effect</p>
             <p class="muted">@StatusView.RemainingText(chip)</p>
             @if (!pinned) { <p class="tiny muted">点击图标固定说明</p> }
-            else if (!G.InBattleUi)
-            {
-                var (ht, he) = HelpCatalog.ForStatus(chip.Id);
-                <button type="button" class="linkish st-help" title="在系统说明里阅读通用规则（只读，不耗时）" @onclick="() => OpenHelp(ht, he)">相关说明 ›</button>
-            }
         }
     </div>
 }
@@ -54,7 +55,7 @@
 @code {
     private void Close() => G.PinStatus(null);
 
-    private void OpenHelp(string topic, string entry) => G.OpenHelpFromStatus(topic, entry);
+    private void OpenHelp(string topic, string? entry) => G.OpenHelpFromStatus(topic, entry!);
 
     protected override void OnAfterRender(bool firstRender)
     {

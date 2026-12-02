@@ -520,3 +520,15 @@ button .kc, .wasteland button kbd.kc { color: inherit; border-color: currentColo
   opacity: 0; visibility: hidden; pointer-events: none;
 }
 .prog-focus.on { opacity: 1; visibility: visible; pointer-events: auto; animation: dlg-in calc(180ms * var(--motion-k, 1)) ease-out; }
+
+/* B68（S14 D8、Q1045）：功能页方形「?」——标题或主操作区边角的小正方形，读屏与悬停「查看{帮助主题}说明」。置灰＝背后有遮罩、不接受输入 */
+.help-badge {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 22px; height: 22px; padding: 0; margin-left: 8px; vertical-align: middle;
+  border: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--muted);
+  font-size: var(--fs-aux); font-weight: 700; line-height: 1; cursor: pointer;
+}
+.help-badge:hover:not(:disabled), .help-badge:focus-visible { color: var(--text); border-color: var(--muted); }
+.help-badge:disabled { opacity: .45; cursor: default; }
+.rail-head > .help-badge { align-self: flex-start; margin-left: auto; }
+.apop-head > .help-badge, .st-pop-head > .help-badge { margin-left: 0; }

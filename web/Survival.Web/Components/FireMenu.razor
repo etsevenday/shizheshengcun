@@ -24,6 +24,12 @@
             <div class="sub-head">
                 <div class="fm-title">
                     <h2 id="@GameSession.FireMenuTitleId" tabindex="-1">@name @if (fac != null && !m.Dead) {<small class="muted">@CardStates.FireStateText(fac)</small>}</h2>
+                    @* B68（S14 Q1045「火堆主层 → 火堆、点火与燃料」「锅页 → 锅、水与食材」；锅页专指本菜单里这口实际锅的子层）：
+                       进了加工位里那口锅（含锅里的水、食材层）指锅的条目，其余各层指火堆；设施已失效时不出 *@
+                    @if (fac != null && !m.Dead)
+                    {
+                        <HelpBadge Target="@(PotLayer(here) ? "pot" : "fire")" UnderDisk="true" />
+                    }
                     <span class="sub">@e.FacMenuPlaceLine(s)</span>
                 </div>
                 <div class="fm-head-btns">
@@ -205,6 +211,15 @@
     /// <summary>BM8 试玩修复（S14 Q660 情境表）：焦点在数量框里（正在编辑数量）时空格归输入、只有 Enter 提交，键帽标「Enter」；否则唯一确认标「空格」（Enter 兼容）。</summary>
     private bool _qtyEditing;
     private void Close() => G.OpenPanel(null);
+
+    /// <summary>B68：当前停在加工位里那口实际锅的子层（与正文同一判定：所选加工位里是锅且已进入）。</summary>
+    private bool PotLayer(string here)
+    {
+        var m = G.FireMenu;
+        if (m == null || m.Slot is not int k || !m.Open) return false;
+        var slots = G.E.FireSlots(G.S, here);
+        return k < slots.Count && slots[k] is { } occ && G.E.IsPot(occ);
+    }
 
     private void ToggleCharcoal()
     {

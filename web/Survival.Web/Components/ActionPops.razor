@@ -190,6 +190,11 @@
             <AnchorPop AnchorId="@pop.AnchorId" Title="煅烧木炭" CssClass="@("charcoal" + G.MenuHideCss)" Place="above,below,right,left"
                        Sub="@($"{e.ItemName(info.InputId)}×{info.InputCount}→{e.ItemName(info.OutputId)}×{info.OutputCount} · 不耗时投料 · 不给经验")" OnClose="G.ClosePop">
                 <Art>@Icons.Markup("facility:charcoal")</Art>
+                <HeadExtra>
+                    @* B68（S14 Q1045「炭窑 → 煅烧木炭 camp / charcoal」）：本作没有单独的炭窑设施，煅烧木炭就在这张投料盘里做，角标挂在盘的标题行；
+                       点了盘先让位，退出说明回原层后盘原样再显示（G.OpenPopBadgeHelp），不投料 *@
+                    <HelpBadge Target="charcoal" OnOpen="G.OpenPopBadgeHelp" />
+                </HeadExtra>
                 <ChildContent>
                     @* B32b（逐字稿 §1.5 Q365、P02f）：「投入木材」「剩余燃料」「工位」「耗时」逐行，按木炭操作预演取实际来源、数量、工位与燃料 *@
                     <div class="lines charcoal-lines">

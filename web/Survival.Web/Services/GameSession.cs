@@ -446,6 +446,49 @@ public sealed partial class GameSession
     private string? _helpReturnStatus;
     private (double Left, double Top) _helpReturnAnchor;
 
+    /// <summary>
+    /// B68（S14 D8「后台遮罩时角标不接受用户输入」、Q1045）：功能页方形「?」此刻不接受输入——没有局面、战斗、对白锁、中央行动进度遮罩（含暂停）；
+    /// 角标在四轨的面板里（underDisk）时，居中局部盘显示着（其遮罩盖住四轨）也不接受。
+    /// </summary>
+    public bool HelpBadgeBlocked(bool underDisk) =>
+        State == null || InBattleUi || DialogueLocked || ProgressBgInert || (underDisk && DiskMaskShown);
+
+    /// <summary>
+    /// B68（S14 D8、Q1045）：功能页方形「?」——只读打开系统说明并直接定位到所指主题／条目（同属性详情原「相关说明」路径：盖在原窗口上，
+    /// 原窗口、当前对象与未提交草稿留在下层；Esc／返回按 Q890 先退主题、再回原入口）。不推进时间、不提交任何操作。
+    /// 不接受输入时或条目此刻不可读时什么也不做。
+    /// </summary>
+    public void OpenHelpBadge(string topic, string? entry, bool underDisk = false)
+    {
+        if (HelpBadgeBlocked(underDisk) || !HelpCatalog.Readable(topic, entry)) return;
+        OpenHelp(topic, entry);
+    }
+
+    /// <summary>B68（Q1045「食饮盘 → 饮食与饮水」）：从食饮盘角标进说明，草稿留着，退出说明回原盘（同「查看食饮说明」的来路规则 Q955 B）。</summary>
+    public void OpenFeedBadgeHelp(string topic, string? entry)
+    {
+        if (FeedPending == null || HelpBadgeBlocked(false) || !HelpCatalog.Readable(topic, entry)) return;
+        OpenHelp(topic, entry);
+        HelpFromFeed = true;
+        Notify();
+    }
+
+    /// <summary>B68：从煅烧木炭投料盘角标进说明时记下的这张盘；关闭／退回说明后原样再显示（盘仍合法由 ActionPops 重验）。</summary>
+    private PopContext? _helpReturnPop;
+
+    /// <summary>
+    /// B68（Q1045「炭窑 → 煅烧木炭」，开发记录 B68.3 假设 4）：从煅烧木炭投料盘的角标打开说明——盘先让位（不显示、不留遮罩），
+    /// 关闭／退回说明时回到原火堆加工菜单（或主界面）并原样再显示这张盘。投料仍要玩家回盘里点「确认投料」。
+    /// </summary>
+    public void OpenPopBadgeHelp(string topic, string? entry)
+    {
+        if (Pop is not { } pop || HelpBadgeBlocked(false) || !HelpCatalog.Readable(topic, entry)) return;
+        Pop = null;
+        OpenHelp(topic, entry);
+        if (Panel == "help") _helpReturnPop = pop;
+        else Pop = pop;
+    }
+
     /// <summary>从固定的状态浮层打开说明：记下浮层，关闭/返回说明时原样恢复它。</summary>
     public void OpenHelpFromStatus(string topic, string entry)
     {
@@ -477,6 +520,7 @@ public sealed partial class GameSession
             else _chain.Remove("help");
         }
         _helpReturnStatus = null;
+        _helpReturnPop = null;
         HelpTopic = topic;
         HelpEntry = entry;
         HoverPreview = null;
@@ -535,6 +579,12 @@ public sealed partial class GameSession
             StatusPinned = _helpReturnStatus;
             StatusAnchor = _helpReturnAnchor;
             _helpReturnStatus = null;
+        }
+        // B68：来源是煅烧木炭投料盘——回到原层后原样再显示它（只在回到加工菜单或主界面时；盘本身是否仍合法由 ActionPops 重验）
+        if (_helpReturnPop != null)
+        {
+            if (Panel == null || Panel == FireMenuPanel) Pop = _helpReturnPop;
+            _helpReturnPop = null;
         }
         Notify();
     }
@@ -916,7 +966,7 @@ public sealed partial class GameSession
         HelpFromFeed = false;
         // 只有地图/制作/休息会在右栏显示面板自己的预估，切到“对象信息”；顶栏浏览层（日志、目标、提示、对话记录、说明）不改右栏页签
         if (next != null) { IgniteMenuOpen = false; if (next is "map" or "craft" or "rest" or BedPanel or FireMenuPanel) DetailTab = DetailTab.Object; }
-        if (next == "help" && !restore) { HelpTopic = null; HelpEntry = null; _helpReturnStatus = null; }
+        if (next == "help" && !restore) { HelpTopic = null; HelpEntry = null; _helpReturnStatus = null; _helpReturnPop = null; }
         if (next == "dialogs" && !restore) DialogLogPick = null;
         // B36a（Q814 A、Q822 A）：行动日志新开回最新一天、生存提示新开回「当前状况」（盖在下层或恢复时保留所选目录）
         if (next == "log" && !restore) LogDay = null;

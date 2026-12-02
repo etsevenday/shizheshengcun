@@ -76,6 +76,8 @@
                 <button type="button" class="secondary @(G.MapLegend ? "on" : "")" aria-expanded="@G.MapLegend" @onclick="ToggleLegend">图例</button>
                 }
                 @* B35b（Q592 A，逐字稿 B35 表“来源链地图返回”）：来源链地图的关闭键业务名“返回材料来源”，与关闭／ESC 同效：先回材料来源侧页（保留所选来源），不一键两退 *@
+                @* B68（S14 Q1045「区域地图 → 分层地图 map / maplayers」）：方形「?」在工具条关闭键前 *@
+                <HelpBadge Target="map" UnderDisk="true" />
                 <button type="button" class="secondary" data-pt="map-close" @onclick="Close">@(G.SourceItem != null ? BackToSources : G.PanelCloseLabel)<EscCap On="@(G.EscOwner == EscOwner.Panel)" /></button>
             </div>
         </div>

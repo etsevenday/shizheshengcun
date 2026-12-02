@@ -13,6 +13,7 @@
     <div class="apop-head">
         @if (Art != null) { <span class="apop-art" aria-hidden="true">@Art</span> }
         <span class="apop-title"><b>@Title</b>@if (!string.IsNullOrEmpty(Sub)) {<small>@Sub</small>}</span>
+        @HeadExtra
         @if (!HideX) { <button type="button" class="apop-x" aria-label="@(CloseAria ?? $"关闭{Title}，不执行")" title="关闭（ESC），不执行" @onclick="Close">×</button> }
     </div>
     @if (ChildContent != null) { <div class="apop-body">@ChildContent</div> }
@@ -36,6 +37,8 @@
     /// <summary>限制浮窗不越出的容器（CSS 选择器，如 ".center"）；为空时只限制在视口内（试玩修复 M77-B4）。</summary>
     [Parameter] public string? Bound { get; set; }
     [Parameter] public RenderFragment? Art { get; set; }
+    /// <summary>B68（S14 D8）：标题行边角的附加控件（功能页方形「?」），排在 × 之前。</summary>
+    [Parameter] public RenderFragment? HeadExtra { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
     /// <summary>×、锚点消失或滚出可视区时调用（调用方收起浮窗）。</summary>

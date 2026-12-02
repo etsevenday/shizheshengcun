@@ -79,10 +79,12 @@ public class B71BedUiTests : WebTestBase
         Assert.That(start.HasAttribute("disabled"), Is.True);
         Assert.That(cut.Find("[data-pt=rest-why]").TextContent, Is.EqualTo("先选时长"));
         Assert.That(cut.Find("[data-pt=rest-cond-text]").TextContent, Does.Contain("床垫"), "休息条件是这张床垫的真实条件");
-        // 不另设建造入口：检查层里的按钮只有 6 个时长格、开始键与关闭
+        // 不另设建造入口：检查层里的按钮只有 6 个时长格、开始键与关闭，
+        // B68 改（S14 Q1045「休息与睡眠页 → 休息与睡眠」方形「?」，原期望 8 个按钮）：再加标题旁一个帮助角标，共 9 个
         var buttons = cut.FindAll("button");
-        Assert.That(buttons, Has.Count.EqualTo(8));
+        Assert.That(buttons, Has.Count.EqualTo(9));
         Assert.That(buttons.Count(b => b.GetAttribute("data-pt") == "rest-pick"), Is.EqualTo(6));
+        Assert.That(buttons.Count(b => b.GetAttribute("data-pt") == "help-badge" && b.GetAttribute("data-help-target") == "rest"), Is.EqualTo(1), "B68：多出的一个是帮助角标，不是建造入口");
         Assert.That(rail.FindAll("[data-pt=pv-minutes]"), Is.Empty, "没选没悬停时右栏回常规内容（Q1125 A）");
 
         Pick(cut, "sleep", 480).TriggerEvent("onmouseenter", new MouseEventArgs());

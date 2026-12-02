@@ -7,6 +7,7 @@
         @if (!string.IsNullOrEmpty(Source)) { <div class="rail-src">@Source</div> }
         @Sub
     </div>
+    @Corner
 </div>
 
 @code {
@@ -18,4 +19,6 @@
     [Parameter] public string? Source { get; set; }
     /// <summary>来源行下的原有短行（如另一张卡的数量）。</summary>
     [Parameter] public RenderFragment? Sub { get; set; }
+    /// <summary>B68（S14 D8）：表头边角的附加控件（功能页方形「?」）。</summary>
+    [Parameter] public RenderFragment? Corner { get; set; }
 }

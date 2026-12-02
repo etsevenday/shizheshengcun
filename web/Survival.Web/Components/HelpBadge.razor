@@ -1,0 +1,39 @@
+@inherits GameComponent
+
+@* B68（S14 D8、Q1045；逐字稿 2026-11-19 D4—D10 表「功能页帮助角标／读屏与悬停：?／查看{帮助主题}说明」）：
+   功能页标题或主操作区边角的小正方形「?」。所指主题／条目此刻对玩家不可读（HelpCatalog.Readable）、战斗中或对白锁时不显示；
+   中央行动进度遮罩（含暂停）、或角标在四轨面板里而居中局部盘的遮罩正盖着时置灰、不接受输入（G.HelpBadgeBlocked）。
+   点了只读打开系统说明并直接定位（默认 G.OpenHelpBadge；状态浮层、食饮盘、投料盘各有自己的来路，由调用方给 OnOpen）。
+   data-pt="help-badge"，data-help-target 区分所在页（给试玩场景用）。 *@
+@if (Shown)
+{
+    var name = HelpCatalog.BadgeName(TopicId, EntryId);
+    var blocked = G.HelpBadgeBlocked(UnderDisk);
+    <button type="button" class="help-badge" data-pt="help-badge" data-help-target="@Target" data-help-topic="@TopicId" data-help-entry="@(EntryId ?? "")"
+            aria-label="@name" title="@name" disabled="@blocked" @onclick="Open" @onclick:stopPropagation="true">@HelpCatalog.BadgeGlyph</button>
+}
+
+@code {
+    /// <summary>所在页（data-help-target）：map、craft、build、fire、pot、cook、charcoal、container、feed、rest、attr、status。</summary>
+    [Parameter, EditorRequired] public string Target { get; set; } = "";
+    /// <summary>所指主题；不给时按 Target 查 Q1045 表（HelpCatalog.PageTargets）。属性页、状态说明由调用方按 ForAttr／ForStatus 给。</summary>
+    [Parameter] public string? Topic { get; set; }
+    /// <summary>所指条目；Topic 不给时随 Target 查表（表里 null 为只定位主题列表）。</summary>
+    [Parameter] public string? Entry { get; set; }
+    /// <summary>角标在四轨上的一级面板里（居中局部盘显示时被其遮罩盖住）。</summary>
+    [Parameter] public bool UnderDisk { get; set; }
+    /// <summary>有自己来路的打开方式（状态浮层、食饮盘、投料盘），参数为所指主题与条目；不给时走 G.OpenHelpBadge。</summary>
+    [Parameter] public Action<string, string?>? OnOpen { get; set; }
+
+    private string TopicId => Topic ?? (HelpCatalog.PageTargets.TryGetValue(Target, out var t) ? t.Topic : "");
+    private string? EntryId => Topic != null ? Entry : HelpCatalog.PageTargets.TryGetValue(Target, out var t) ? t.Entry : null;
+
+    private bool Shown => G.State != null && !G.InBattleUi && !G.DialogueLocked && HelpCatalog.Readable(TopicId, EntryId);
+
+    private void Open()
+    {
+        if (G.HelpBadgeBlocked(UnderDisk)) return;
+        if (OnOpen != null) OnOpen(TopicId, EntryId);
+        else G.OpenHelpBadge(TopicId, EntryId, UnderDisk);
+    }
+}
