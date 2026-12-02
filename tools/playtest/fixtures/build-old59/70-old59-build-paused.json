@@ -1,0 +1,24 @@
+{
+  "desc": "造 fixture（要用 59 版包跑，存出 59 版旧档）：B57b 之前的包（基线提交 d00a6ab4，存档 59）发布到别的目录、起服务后 `node tools/playtest/run.mjs tools/playtest/fixtures/build-old59/70-old59-build-paused.json --base http://localhost:<端口> --write-fixtures`。从 new-game 起：临时营地地面放两批调试物资，主角健康→0.3，手工制作里直接「开始建造」遮蔽棚（59 版没有工地，开工即预留材料），推进一段后因健康偏低自动暂停，暂停中保存。用 59 版包跑的原因：存档带版本与校验和不能手改，当前包只能存 60。",
+  "sizes": ["1280x720"],
+  "fixture": "new-game",
+  "steps": [
+    { "use": "continue" },
+    { "key": "Escape", "until": "text==保存并返回标题", "max": 6 },
+    { "click": "text==调试：在当前地面放一批物资" },
+    { "key": "Escape", "until": "text==保存并返回标题", "max": 6 },
+    { "click": "text==调试：在当前地面放一批物资" },
+    { "key": "Escape", "until": "text==保存并返回标题", "max": 6 },
+    { "click": "text==主角健康→0.3" },
+    { "key": "Escape", "while": "text==保存并返回标题", "max": 3 },
+    { "key": "c" },
+    { "click": "[data-tab=build]" },
+    { "click": "[data-recipe=shelter]", "label": "建遮蔽棚（120分钟）" },
+    { "click": "pt=craft-start", "label": "59 版：配方页直接开始建造" },
+    { "wait": "text=暂停原因", "timeout": 30000 },
+    { "eval": "(document.querySelector('[data-prog-lock] .cp-bar') || {}).getAttribute ? document.querySelector('[data-prog-lock] .cp-bar').getAttribute('aria-valuenow') : 'none'", "noAssert": true, "label": "（记录）暂停时建造进度" },
+    { "use": "save-to-title" },
+    { "eval": "JSON.parse(localStorage.getItem('survival.save.v2.auto5')).Schema", "equals": "59", "label": "存档是 59 版" },
+    { "saveFixture": "old59-build-paused", "note": "59 版旧档（基线 d00a6ab4 包存）：临时营地遮蔽棚建造进行中、因健康偏低自动暂停（59 版没有工地，木材4、纤维4 由该行动预留）；主角健康0.3；地面另有两批调试物资余料" }
+  ]
+}

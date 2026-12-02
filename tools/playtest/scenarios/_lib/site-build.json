@@ -1,0 +1,8 @@
+{ "desc": "B57b 持续工地：制作页已选中一条现场建造配方时——「放置工地」→ 关制作页 → 点（当前区唯一的）灰工地卡进工地页 → 每项材料「投入材料」按最多投齐 → 「开始建造」→ 等施工结束。只给造 fixture 和不测工地本身的场景用（投料用脚本点按钮）；当前区已有别的工地时不要用",
+  "steps": [ { "click": "pt=site-place", "label": "放置工地" },
+    { "key": "Escape", "while": "[data-recipe]", "max": 3 },
+    { "click": "pt=site-card", "label": "点灰工地卡进工地页" },
+    { "eval": "(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 8; i++) { const b = document.querySelector('[data-pt=site-invest]:not([disabled])'); if (!b) break; b.click(); await w(200); const m = document.querySelector('[data-pt=site-qty-max]'); if (!m) break; m.click(); await w(150); document.querySelector('[data-pt=site-qty-ok]').click(); await w(250); } return [...document.querySelectorAll('[data-pt=site-mat]')].every(e => e.classList.contains('full')); })()", "label": "每项材料按最多投齐" },
+    { "click": "pt=site-start", "checks": false, "label": "开始建造" },
+    { "waitGone": "[data-prog-lock]", "timeout": 90000 },
+    { "expect": "pt=site-panel", "absent": true, "label": "完工后工地页关闭" } ] }

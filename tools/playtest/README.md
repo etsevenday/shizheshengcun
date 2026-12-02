@@ -74,7 +74,7 @@ node tools/playtest/run.mjs
 - 现成的 `data-*`／`id`（CSS）：如 `#fac-kiln`、`#mn-field`、`[data-recipe=build_kiln]`、`[data-station-take]`、`[data-remains^=dev_b53b_recovery]`、`[aria-label=展开成员]`。
 - `text=子串`／`text==全文`：按可见文字找（空白折成一个空格），取包含它的最小元素，落在按钮里就取按钮。**文案会被文案策划改，只在没有别的办法时用**（开发入口按钮的文字不归文案策划，可以用）。
 
-已加的 `data-pt`：`shelf-ground`／`shelf-carried`（地面／随身卡片区）、`card-{物品id}`（物品卡，锅是 `card-pot`）、`discard`／`discard-water`／`discard-sub`／`discard-qty`／`discard-all`／`discard-cancel`／`discard-minus`／`discard-plus`／`discard-next`／`discard-back`／`discard-confirm`（丢弃子区）、`row-discard`／`row-discard-water`（人物页清单行末丢弃）、`map-depart`／`map-next`／`map-abort`（地图路线区）、`city-depart`／`city-next`（城市层）、`craft-start`（开始制作／建造）、`station-load`（设施投料）、`start-new`／`start-new-confirm`（标题页）。需要新的就在 Razor 上加 `data-pt="…"`；注意有些网页接线测试按整段源码字符串断言，属性插进被断言的那段会让测试变红，换个位置（放在被断言的片段之外）或改用现成标记。
+已加的 `data-pt`：`shelf-ground`／`shelf-carried`（地面／随身卡片区）、`card-{物品id}`（物品卡，锅是 `card-pot`）、`discard`／`discard-water`／`discard-sub`／`discard-qty`／`discard-all`／`discard-cancel`／`discard-minus`／`discard-plus`／`discard-next`／`discard-back`／`discard-confirm`（丢弃子区）、`row-discard`／`row-discard-water`（人物页清单行末丢弃）、`map-depart`／`map-next`／`map-abort`（地图路线区）、`city-depart`／`city-next`（城市层）、`craft-start`（开始制作；B57b 起现场建造没有这个键）、`site-place`／`site-card`／`site-panel`／`site-invest`／`site-qty-*`／`site-start`／`site-demolish`／`site-pick-row` 等（B57b 持续工地，全表见 doc/开发记录/B57b 持续工地.md 开发假设 13）、`station-load`（设施投料）、`start-new`／`start-new-confirm`（标题页）。需要新的就在 Razor 上加 `data-pt="…"`；注意有些网页接线测试按整段源码字符串断言，属性插进被断言的那段会让测试变红，换个位置（放在被断言的片段之外）或改用现成标记。
 
 ### 步骤
 
@@ -113,6 +113,7 @@ node tools/playtest/run.mjs
 | `continue` | 标题页继续游戏 → 读取存档 → 读完对白（读 fixture 后用） |
 | `dlg` | 有对白就读完 |
 | `save-to-title` | Esc 到游戏菜单 →「保存并返回标题」。自动存档每 5 分钟才写一次，读档往返、造 fixture 前都要先这样存 |
+| `site-build` | B57b 持续工地：制作页已选中现场建造配方时「放置工地」→ 点灰工地卡 → 每项材料按最多投齐 → 「开始建造」→ 等完工。只给造 fixture 与不测工地本身的场景用；当前区已有别的工地时不要用 |
 
 ## 存档 fixture
 
@@ -128,6 +129,7 @@ node tools/playtest/run.mjs
 | `camp-bed` | 新局＋临时营地遮蔽棚与已建成床垫（同区可用床位），地面剩调试物资余料（`build/70-camp-bed.json`） |
 | `house-bed` | 新局＋临时营地安全屋屋内已铺床垫、人在屋内；营地外部区无棚无床（露天）（`build/80-house-bed.json`） |
 | `old58-cook-drying` | **58 版旧档**（用 B59a 包 ff8ee888 造，造法见 `fixtures/build-old58/`，不在 `build/` 顺序重造里）：晾制架工位2余料生肉、火堆锅里生肉受热中 |
+| `old59-build-paused` | **59 版旧档**（用 B57b 前的基线包 d00a6ab4 造，造法见 `fixtures/build-old59/`，不在 `build/` 顺序重造里）：临时营地遮蔽棚建造推进 5 分钟后因健康偏低暂停（59 版没有工地，材料由行动预留），主角健康 0.3 |
 
 重造（按文件名顺序串行跑，后面的以前面的为起点）：
 

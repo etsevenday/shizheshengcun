@@ -40,6 +40,7 @@
 
     { "note": "14 盘内交谈（Q818 A）：会接委托时有预告；0 分钟；对白出现时盘不关；读完回到盘并刷新；不重复接取" },
     { "expect": "#post-talk-pv", "textIs": "这次交谈会接取「最后一张疏散图」。", "label": "Q312 会接取时有预告（与卡面同句）" },
+    { "expect": ".sl-now", "text": ":", "label": "等上一步截图遮罩的时钟区恢复显示（M1226：遮罩恢复晚于下一步时记下的是空串，交谈后比较必假）" },
     { "eval": "(document.documentElement.dataset.ptClock = document.querySelector('.sl-now').innerText, true)", "label": "记下时间" },
     { "click": "pt=post-talk", "dialogue": true, "label": "盘内「交谈」" },
     { "expect": "[data-dlg-next]", "dialogue": true, "label": "对白出现" },
