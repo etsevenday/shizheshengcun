@@ -21,7 +21,7 @@
     {"note": "再存再读：冻结余量不再变（只在 58→59 跳转执行一次）"},
     {"key": "Escape", "while": ".fm-slot", "max": 4},
     {"use": "save-to-title"},
-    {"eval": "JSON.parse(localStorage.getItem('survival.save.v2.auto5')).Schema", "equals": "60", "label": "存档版本：B57b Q935 B 存档 59→60（SaveMigrator.From59To60），原期望 59"},
+    {"eval": "JSON.parse(localStorage.getItem('survival.save.v2.auto5')).Schema", "equals": "61", "label": "存档版本：B35a2a Q799 存档 60→61（SaveMigrator.From60To61），原期望 60（再前 B57b 59→60）"},
     {"use": "continue"},
     {"click": "#fire-card .k2-art"},
     {"click": ".fm-slot.pot .pc-head"},

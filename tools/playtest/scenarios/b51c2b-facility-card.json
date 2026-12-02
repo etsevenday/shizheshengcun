@@ -8,6 +8,11 @@
     {"key": "Escape", "until": "text==保存并返回标题", "max": 6},
     {"click": "text=陶窑1批＋净水台2批原料", "label": "开发入口：陶窑1批＋净水台2批原料"},
     {"click": "#fac-kiln"},
+    {"note": "B35a2a（Q799、Q941 A）：陶窑燃料先「添加燃料」进本座库存（开发入口木炭1在地面）"},
+    {"click": "pt=station-fuel-add", "label": "添加燃料", "checks": false},
+    {"expect": "pt=fuel-qty-title", "textIs": "添加燃料 · 木炭", "checks": false},
+    {"click": ".modal >> .primary", "label": "确认1"},
+    {"expect": "pt=station-fuel-line", "textIs": "燃料：木炭×1"},
     {"click": "pt=station-load", "label": "投料（1批 · 1小时）"},
     {"expect": "[data-station-batch]", "count": 1},
 
@@ -40,7 +45,8 @@
 
     {"note": "N3：批内卡拖到当前地面（③可见落点）"},
     {"drag": "pt=shelf-carried >> pt=card-clay", "to": "pt=shelf-ground", "label": "随身黏土拖回地面（复位）"},
-    {"click": "pt=station-load", "label": "再投料（1批 · 1小时）"},
+    {"expect": "pt=station-fuel-line", "textIs": "燃料：木炭×1", "label": "Q906 B：黏土取走后燃料留在陶窑、预留解除"},
+    {"click": "pt=station-load", "label": "再投料（1批 · 1小时）：用陶窑库存里的那份木炭"},
     {"expect": "[data-station-batch]", "count": 1},
     {"drag": "[data-station-batch] >> pt=fac-item", "to": "pt=shelf-ground", "label": "批内黏土卡拖到当前地面"},
     {"expect": "pt=shelf-ground >> pt=card-clay"},
