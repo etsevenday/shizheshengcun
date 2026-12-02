@@ -293,7 +293,7 @@ public class B32bFacilityTests : TestBase
         Assert.That(c, Does.Contain("Busy=\"@e.FireHeating(s, here)\""));
         Assert.That(c, Does.Contain("CardStates.FireFuelSub(e, fac)"));
         // B45b（Q581）：卡面快捷入口移到与加工菜单主层共用的 FireQuickActions（卡面仍挂载，点火盘锚 fc-ignite）
-        Assert.That(c, Does.Contain("<FireQuickActions />"));
+        Assert.That(c, Does.Contain("<FireQuickActions FireKey=\"@here\" />"));   // B57a 改期望（S09 文首 2026-11-18 Q981 同区多座火堆／柴炉各按具体实例办理：菜单与卡按这一座的火堆键 fk／FireKey）：原 <FireQuickActions />
         var q = Web("Components/FireQuickActions.razor");
         Assert.That(Web("Services/GameSession.cs"), Does.Contain("IgniteAnchorCard = \"fc-ignite\""));
         Assert.That(q, Does.Contain("投入木材"));
@@ -332,7 +332,7 @@ public class B32bFacilityTests : TestBase
         Assert.That(d, Does.Contain("CardStates.FireSlotName(k)"));
         Assert.That(d, Does.Contain("e.FireSlotHeating(s, here, k)"));
         var menu = Web("Components/FireMenu.razor");
-        Assert.That(menu, Does.Contain("data-drop=\"@($\"fslot:{si}:{here}\")\""));
+        Assert.That(menu, Does.Contain("data-drop=\"@($\"fslot:{si}:{fk}\")\""));   // B57a 改期望（S09 文首 2026-11-18 Q981 同区多座火堆／柴炉各按具体实例办理：菜单与卡按这一座的火堆键 fk／FireKey）：原 {here}
         Assert.That(menu, Does.Contain("id=\"fc-charcoal\""));
         Assert.That(d, Does.Contain("CardStates.CharcoalRuleTitle"));
         Assert.That(Web("Components/SelectionDetail.razor"), Does.Contain("G.InFireCrumbs(sel) is { } crumbs"));   // B42：选中分支移到 SelectionDetail

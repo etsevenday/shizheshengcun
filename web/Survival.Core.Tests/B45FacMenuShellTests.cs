@@ -125,8 +125,9 @@ public class B45FacMenuShellTests : TestBase
     public void Q557_A02_OccupiedSlotIsExplicitDropTarget()
     {
         var menu = Web("Components", "FireMenu.razor");
-        Assert.That(menu, Does.Contain("data-drop=\"@($\"fslot:{si}:{here}\")\" data-drop-level=\"card\""), "占用位卡面级落点");
-        Assert.That(menu, Does.Contain("data-drop=\"@($\"fslot:{si}:{here}\")\" data-drop-level=\"hot\""), "空位热区落点");
+        // B57a 改期望（S09 文首 2026-11-18 Q981 同区多座火堆／柴炉各按具体实例办理：菜单与卡按这一座的火堆键 fk／FireKey）：原 {here}
+        Assert.That(menu, Does.Contain("data-drop=\"@($\"fslot:{si}:{fk}\")\" data-drop-level=\"card\""), "占用位卡面级落点");
+        Assert.That(menu, Does.Contain("data-drop=\"@($\"fslot:{si}:{fk}\")\" data-drop-level=\"hot\""), "空位热区落点");
 
         var s = New();
         s.Items.RemoveAll(i => i.ItemId is "raw_root" or "pot");

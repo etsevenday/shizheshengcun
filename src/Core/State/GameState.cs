@@ -99,6 +99,8 @@ namespace Survival.Core.State
         public int NextActionId { get; set; } = 1;
         /// <summary>设施进程编号与放入设施/锅的先后序号（水煮分水按放入顺序，设施与烹饪案 5.2）。</summary>
         public int NextProcessSeq { get; set; } = 1;
+        /// <summary>B57 工地与追加火堆实例的流水号（存档 60；旧档从 1 开始）。</summary>
+        public int NextSiteId { get; set; } = 1;
         public long SegmentCount { get; set; }
 
         /// <summary>
@@ -550,6 +552,19 @@ namespace Survival.Core.State
         /// </summary>
         public List<DryingSlot> DryingSlots { get; set; } = new List<DryingSlot>();
 
+        /// <summary>
+        /// B57a（S09 文首 2026-11-18 Q981，存档 60）：同一外部区除“首座”（本对象自身的火堆字段：营地原火堆、首座野外固定火堆或首个柴炉）外的其余火堆／柴炉实例，
+        /// 每座一个 FacilityState，只用火堆字段（FacilityId＝&lt;地点&gt;:fire#n、FireBuilt 或 StoveInstanceId、FireLit、FuelMinutes、WentOut、ProcessingSlots、Processes、Completed）。
+        /// 各座独立点火、燃料、锅、加工位与进程；座内物品 owner 为 facility:&lt;该座 FacilityId&gt;。旧档缺省为空。屋内区不用（屋内火堆仍每区一座）。
+        /// </summary>
+        public List<FacilityState> ExtraFires { get; set; } = new List<FacilityState>();
+
+        /// <summary>
+        /// B57b（S09 文首 2026-11-17 Q935 B、2026-11-18 Q980—Q990、2026-11-19 Q1012—Q1015，存档 60）：本区玩家主动放置的未完工工地，按放置先后。
+        /// 工地内已投材料 owner 为 site:&lt;工地ID&gt;。拆除或完工即移除。旧档缺省为空。
+        /// </summary>
+        public List<ConstructionSite> Sites { get; set; } = new List<ConstructionSite>();
+
         public FacilityState Clone()
         {
             var c = (FacilityState)MemberwiseClone();
@@ -559,8 +574,28 @@ namespace Survival.Core.State
             c.Completed = new List<string>(Completed);
             c.StationBatches = StationBatches.Select(b => b.Clone()).ToList();
             c.DryingSlots = DryingSlots.Select(b => b.Clone()).ToList();
+            c.ExtraFires = ExtraFires.Select(f => f.Clone()).ToList();
+            c.Sites = Sites.Select(x => x.Clone()).ToList();
             return c;
         }
+    }
+
+    /// <summary>
+    /// B57b 持续工地（S09 文首 2026-11-17 Q935 B）：一处玩家现场建造的未完工工程。稳定工程身份、配方、所在区、实际已投材料（物品 owner site:&lt;Id&gt;）与已完成基础工作量，
+    /// 持久保存；不靠“主行动存在”推断施工。完工（终验通过）才核销材料、生成设施、发经验并移除；拆除返还已投材料到本区地面并移除。
+    /// </summary>
+    public sealed class ConstructionSite
+    {
+        /// <summary>工地 ID（全局唯一流水号，GameState.NextSiteId）。</summary>
+        public int Id { get; set; }
+        /// <summary>建造配方 ID（14 条现场建造配方之一）。</summary>
+        public string RecipeId { get; set; } = "";
+        /// <summary>已完成的基础工作量（分钟，配方基础工作量口径；不含装备与环境倍率，S09 Q935“进度按原建造基础工作量保存”）。</summary>
+        public double DoneWork { get; set; }
+        /// <summary>放置时刻（世界分钟）。</summary>
+        public int PlacedMinute { get; set; }
+
+        public ConstructionSite Clone() => (ConstructionSite)MemberwiseClone();
     }
 
     public enum ProcessStatus { Waiting, Heating, Done }
@@ -1112,6 +1147,27 @@ namespace Survival.Core.State
             var rest = owner.Substring(StationPrefix.Length);
             var k = rest.LastIndexOf('#');
             if (k <= 0 || !int.TryParse(rest.Substring(k + 1), out batchId)) return false;
+            place = rest.Substring(0, k);
+            return true;
+        }
+
+        /// <summary>
+        /// B57b 持续工地已投材料的 owner 前缀（S09 Q935 B，存档 60）："site:&lt;place&gt;#&lt;工地ID&gt;"（place 为外部区地点 ID 或屋内地面 owner）。
+        /// 工地材料归本工程，不作其他生产、食饮或丢弃的自由物资；拆除才返还到 place 地面。
+        /// </summary>
+        public const string SitePrefix = "site:";
+        public static string SiteOwner(string place, int siteId) => SitePrefix + place + "#" + siteId;
+        public bool InSite => Owner.StartsWith(SitePrefix);
+
+        /// <summary>拆工地 owner；不是或格式不对返回 false。</summary>
+        public static bool TrySite(string owner, out string place, out int siteId)
+        {
+            place = "";
+            siteId = -1;
+            if (!owner.StartsWith(SitePrefix)) return false;
+            var rest = owner.Substring(SitePrefix.Length);
+            var k = rest.LastIndexOf('#');
+            if (k <= 0 || !int.TryParse(rest.Substring(k + 1), out siteId)) return false;
             place = rest.Substring(0, k);
             return true;
         }

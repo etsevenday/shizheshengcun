@@ -105,7 +105,11 @@
             <div class="desk-group facilities">
                 <div class="dg-title">设施</div>
                 <div class="dg-cards">
-                    @if (e.HasFireAt(s, place)) { <FireCard /> }
+                    @* B57a（S09 Q981）：同区多座火堆／柴炉各一张卡，首座在前、其余按建成／部署先后 *@
+                    @foreach (var fr in e.FiresIn(s, place))
+                    {
+                        <FireCard @key="@("fire-" + fr.Id)" FireKey="@fr.Key" />
+                    }
                     @foreach (var fc in facCards.Where(c => c.Kind is "shelter" or "bed"))
                     {
                         <FacilityCard @key="@("fac-" + fc.StationId)" View="fc" />

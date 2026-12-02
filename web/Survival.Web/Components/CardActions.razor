@@ -371,7 +371,7 @@
                 @* B17（A07 X1.6）：野营遮雨布/折叠柴炉部署或收起；单击直接开始。B22e（Q173）：野营布在普通野外外部区都能铺，柴炉仍只限临时露营许可点 *@
                 var stoveSel = e.IsStove(tsInst);
                 var deployed = e.IsDeployed(s, tsInst);
-                var cfac = e.FacOf(s, s.Ground);
+                var cfac = e.StoveFire(s, tsInst)?.Fac;   // B57a（Q981）：这件柴炉自己那一座（同区可有多座）
                 var abandon = deployed && stoveSel && cfac != null && !cfac.FireLit && cfac.FuelMinutes > 0;
                 var creq = deployed ? GameEngine.Pack(tsInst, abandon) : GameEngine.Deploy(tsInst);
                 var cwhy = G.Running ? "行动进行中" : e.CanStart(s, creq);

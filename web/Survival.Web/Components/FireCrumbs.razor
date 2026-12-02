@@ -33,7 +33,9 @@
             G.ReadOnlyCrumb(new Selection { Kind = SelectionKind.Tool, Id = pot.ItemId, Owner = pot.Owner, InstanceId = pot.InstanceId });
             return;
         }
-        if (G.State != null && G.E.HasFireAt(G.S, G.S.Ground))
-            G.ReadOnlyCrumb(new Selection { Kind = SelectionKind.Facility, Id = GameEngine.FireIdOf(G.S.Ground) });
+        // B57a（Q981）：回到路径根上的那一座火堆（同区多座时不改投另一座）
+        var fid = Path?.FirstOrDefault(x => x.Kind == "fire")?.FireId ?? (G.State != null ? GameEngine.FireIdOf(G.S.Ground) : "");
+        if (G.State != null && G.E.FireAt(G.S, fid) is { } f && f.Place == G.S.Ground)
+            G.ReadOnlyCrumb(new Selection { Kind = SelectionKind.Facility, Id = f.Id });
     }
 }

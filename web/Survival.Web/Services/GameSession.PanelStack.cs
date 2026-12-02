@@ -81,7 +81,7 @@ public sealed partial class GameSession
         {
             case FireMenuPanel:
                 // Q586：原地点／设施已无法操作不恢复执行页，回当前合法画面
-                if (FireMenu is not { } m || m.Location != S.CurrentLocation || m.Ground != S.Ground || !E.HasFireAt(S, m.Ground))
+                if (FireMenu is not { } m || m.Location != S.CurrentLocation || m.Ground != S.Ground || !E.HasFireAt(S, m.FireKey))
                     return GameEngine.FacReturnGoneText;
                 return null;
             case "craft":

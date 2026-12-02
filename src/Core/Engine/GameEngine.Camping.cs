@@ -26,7 +26,8 @@ namespace Survival.Core.Engine
 
         /// <summary>这件布/炉正部署在某地外部区（不能拾取、搬动或当材料）。</summary>
         public bool IsDeployed(GameState s, ItemInstance i) =>
-            s.Locations.TryGetValue(i.Owner, out var ls) && (ls.Facility.TarpInstanceId == i.InstanceId || ls.Facility.StoveInstanceId == i.InstanceId);
+            s.Locations.TryGetValue(i.Owner, out var ls) && (ls.Facility.TarpInstanceId == i.InstanceId || ls.Facility.StoveInstanceId == i.InstanceId
+                                                             || ls.Facility.ExtraFires.Any(f => f.StoveInstanceId == i.InstanceId));   // B57a（Q981）：同区多个柴炉
 
         /// <summary>某区铺着野营遮雨布（只在外部区）。</summary>
         public bool TarpDeployedAt(GameState s, string place) =>
@@ -106,21 +107,21 @@ namespace Survival.Core.Engine
             {
                 if (!(item.IsCarried || item.Owner == place)) return $"只能部署随身或当前地面的{name}";
                 if (item.ReservedBy != null || IsLocked(s, item)) return "该物品已被预留";
-                if (stove)
-                {
-                    if (fac.StoveInstanceId.HasValue) return "这里已经部署了一个折叠柴炉";
-                    if (HasFireAt(s, place)) return "当前区已有固定火堆，不能再部署第二处火堆";   // Q173：区域火源唯一（含野外固定火堆）
-                }
+                // B57a（S09 文首 2026-11-18 Q981，取代 Q173／Q213 区域火源唯一）：同区已有固定火堆或别的柴炉都不挡部署；
+                // 同一件柴炉已部署着（IsDeployed）不能再部署（“一个柴炉只能部署其实际持有的那一件”）
+                if (stove) { if (IsDeployed(s, item)) return "该物品已被预留"; }
                 else if (fac.TarpInstanceId.HasValue) return "这里已经铺开了一块野营遮雨布";
             }
             else
             {
-                if ((stove ? fac.StoveInstanceId : fac.TarpInstanceId) != id) return $"这块{name}没有部署在当前区";
+                // B57a（Q981）：收起时只检查被选柴炉自己的内容与状态
+                var sf = stove ? StoveFire(s, item) : null;
+                if (stove ? sf == null || sf.Place != place : fac.TarpInstanceId != id) return $"这块{name}没有部署在当前区";
                 if (stove)
                 {
-                    if (FireContents(s, place).Count > 0) return "先把锅和加工位里的东西取出来再收起";
-                    if (fac.FireLit) return "先熄火再收起";
-                    if (fac.FuelMinutes > 0 && !abandon) return $"柴炉里还剩燃料{fac.FuelMinutes}分钟：要放弃这些燃料（不退木材）才能收起";
+                    if (FireContents(s, sf!.Id).Count > 0) return "先把锅和加工位里的东西取出来再收起";
+                    if (sf.Fac.FireLit) return "先熄火再收起";
+                    if (sf.Fac.FuelMinutes > 0 && !abandon) return $"柴炉里还剩燃料{sf.Fac.FuelMinutes}分钟：要放弃这些燃料（不退木材）才能收起";
                 }
             }
             plan.Planned = stove ? (deploy ? Camping.StoveDeployMinutes : Camping.StovePackMinutes) : (deploy ? Camping.TarpDeployMinutes : Camping.TarpPackMinutes);
@@ -143,12 +144,7 @@ namespace Survival.Core.Engine
                 if (item.Owner != place) MoveItems(s, item, 1, place);
                 if (stove)
                 {
-                    fac.StoveInstanceId = item.InstanceId;
-                    fac.FacilityId = FireIdOf(place);
-                    fac.FireLit = false;
-                    fac.WentOut = false;
-                    fac.FuelMinutes = 0;
-                    SyncFacilities(s);
+                    AddFire(s, place, item.InstanceId);   // B57a（Q981）：首座空着占首座，否则同区再添一座
                     Emit(s, GameEventKind.ActionCompleted, $"折叠柴炉部署好：当作{LocName(place)}的一处火堆（2个加工位、最多1口锅、燃料上限{Camping.StoveMaxFuelMinutes}分钟），初始熄灭、没有燃料和锅。");
                 }
                 else
@@ -161,14 +157,9 @@ namespace Survival.Core.Engine
             {
                 if (stove)
                 {
-                    var lost = fac.FuelMinutes;
-                    fac.StoveInstanceId = null;
-                    fac.FuelMinutes = 0;
-                    fac.FireLit = false;
-                    fac.WentOut = false;
-                    fac.FacilityId = "";
-                    fac.ProcessingSlots.Clear();
-                    fac.Processes.Clear();
+                    var sf = StoveFire(s, item);
+                    var lost = sf?.Fac.FuelMinutes ?? 0;
+                    if (sf != null) RemoveStoveFire(s, sf);   // B57a（Q981）：只收这一件
                     Emit(s, GameEventKind.ActionCompleted, "折叠柴炉已收起，放在当前地面" + (lost > 0 ? $"（放弃剩余燃料{lost}分钟，不退木材）。" : "。"));
                 }
                 else
@@ -203,8 +194,7 @@ namespace Survival.Core.Engine
             if (!CampingAllowedAt(loc)) { list.Add(CampingWildOnly("建野外火堆")); return list; }
             var ls = s.Locations[loc];
             if (!ls.Visited) list.Add($"要先实际到访{LocName(loc)}");
-            if (ls.Facility.StoveInstanceId.HasValue) list.Add("这里部署着折叠柴炉：先熄火、取空并收起，才能建固定火堆（每区只能有一处火源）");
-            else if (HasFireAt(s, loc)) list.Add($"{LocName(loc)}已有火堆（每区只能有一处火源）");
+            // B57a（S09 文首 2026-11-18 Q981，取代 Q173／Q213 本范围的火源唯一）：已有固定火堆或部署中的柴炉不挡建造，删旧“每区只能有一处火源”两句
             return list;
         }
 

@@ -736,9 +736,16 @@ public sealed partial class GameSession
 
     public void ToggleIgniteMenu() => ToggleIgniteMenu(IgniteAnchorCard);
 
+    /// <summary>B57a（Q981）：点火盘点的那一座火堆的键（首座为区 place，其余为火堆设施 ID）。</summary>
+    public string IgniteFireKey { get; private set; } = "";
+
     /// <summary>「点燃」：打开／收起点火盘，盘锚在发起的那个按钮（卡面或加工菜单主层）。</summary>
-    public void ToggleIgniteMenu(string anchor)
+    public void ToggleIgniteMenu(string anchor) => ToggleIgniteMenu(anchor, null);
+
+    /// <summary>B57a（Q981）：同上，并记下盘点的是哪一座火堆（fireKey 为空时为当前区第一座）。</summary>
+    public void ToggleIgniteMenu(string anchor, string? fireKey)
     {
+        IgniteFireKey = fireKey ?? (State != null ? S.Ground : "");
         if (IgniteMenuOpen && IgniteAnchor != anchor) { IgniteAnchor = anchor; Notify(); return; }
         IgniteAnchor = anchor;
         IgniteMenuOpen = !IgniteMenuOpen;
@@ -1805,7 +1812,7 @@ public sealed partial class GameSession
                     Guide("item", sel.Id, sel.Owner);
                     break;
                 case SelectionKind.Facility:
-                    if (sel.Id == GameEngine.FireIdOf(S.Ground)) Guide("fire");
+                    if (E.FireAt(S, sel.Id) is { } selFire && selFire.Place == S.Ground) Guide("fire");
                     break;
                 case SelectionKind.Resource:
                     Guide("resource", sel.Id);
@@ -2338,9 +2345,11 @@ public sealed partial class GameSession
     /// <summary>火堆“煅烧木炭”投料说明（Q111）：按钮提示与卡旁确认浮窗共用；每次界面版本只算一次。</summary>
     public CharcoalLoadInfo CharcoalPreview()
     {
-        if (_charcoalCache.ver == Version && _charcoalCache.loc == S.Ground && _charcoalCache.info != null) return _charcoalCache.info;
-        var info = E.CharcoalLoadPreview(S);
-        _charcoalCache = (Version, S.Ground, info);
+        // B57a（Q981）：按此刻操作的那一座火堆（投料盘／加工菜单／右栏选中）
+        var fk = FireKeyNow;
+        if (_charcoalCache.ver == Version && _charcoalCache.loc == fk && _charcoalCache.info != null) return _charcoalCache.info;
+        var info = E.CharcoalLoadPreview(S, fk);
+        _charcoalCache = (Version, fk, info);
         return info;
     }
 
@@ -2366,31 +2375,36 @@ public sealed partial class GameSession
         var shown = CharcoalShown();
         // B45b（Q582／Q583）：从加工菜单进入的确认是菜单自己的放入（不算“被别处占用”）；成功后焦点回到新内容所在加工位
         var menu = Panel == FireMenuPanel && FireMenu != null;
-        var before = menu ? E.FireSlots(S, S.Ground).Select(x => x?.InstanceId).ToList() : null;
+        var fk = FireKeyNow;
+        var before = menu ? E.FireSlots(S, fk).Select(x => x?.InstanceId).ToList() : null;
         _fireMenuOwnPut = menu;
         ActionResult res;
-        try { res = Instant(InstantRequest.LoadCharcoal(shown.Plan)); }
+        try { res = Instant(InstantRequest.LoadCharcoal(shown.Plan).AtFire(GameEngine.NullIfPlace(fk))); }
         finally { _fireMenuOwnPut = false; }
         if (res.Ok && before != null && Panel == FireMenuPanel)
         {
-            var after = E.FireSlots(S, S.Ground);
+            var after = E.FireSlots(S, fk);
             var k = Enumerable.Range(0, Math.Min(before.Count, after.Count)).FirstOrDefault(i => after[i] != null && after[i]!.InstanceId != before[i], -1);
             FocusIdPending = k >= 0 ? FireMenuSlotId(k) : FireMenuTitleId;
         }
         if (!res.Ok && Pop is { Kind: "charcoal" } p)
         {
-            _charcoalShown = (p, E.CharcoalLoadPreview(S));
+            _charcoalShown = (p, E.CharcoalLoadPreview(S, FireKeyNow));
             Notify();
         }
         return res;
     }
 
     /// <summary>当前地点火堆“等待加工”（原等待烹饪，Q111 起含煅烧）的只读解析（S11 §9）：悬停预览与按钮禁用原因共用；每次界面版本只算一次。</summary>
-    public CookWaitPlan CookWaitPreview()
+    public CookWaitPlan CookWaitPreview() => CookWaitPreview(null);
+
+    /// <summary>B57a（Q981）：某一座火堆的等待加工解析（fireKey 为空时为此刻操作的那一座，见 <see cref="FireKeyNow"/>）。</summary>
+    public CookWaitPlan CookWaitPreview(string? fireKey)
     {
-        if (_cookCache.ver == Version && _cookCache.loc == S.Ground && _cookCache.plan != null) return _cookCache.plan;
-        var plan = E.PreviewCookWait(S);
-        _cookCache = (Version, S.Ground, plan);
+        var fk = fireKey ?? FireKeyNow;
+        if (_cookCache.ver == Version && _cookCache.loc == fk && _cookCache.plan != null) return _cookCache.plan;
+        var plan = E.PreviewCookWait(S, fk);
+        _cookCache = (Version, fk, plan);
         return plan;
     }
 

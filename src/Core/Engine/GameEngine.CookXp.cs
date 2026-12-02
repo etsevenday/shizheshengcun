@@ -168,8 +168,9 @@ namespace Survival.Core.Engine
         private int ProcessFinishEstimate(GameState s, FacilityProcess p)
         {
             var holder = FindItem(s, p.PotInstanceId ?? p.TargetInstanceId);
-            var loc = holder == null ? null : IsPot(holder) ? PotFireLocation(holder)
-                : ItemInstance.TryFacilityId(holder.Owner, out var fid) ? FacilityLocation(fid) : null;
+            // B57a（Q981）：按锅／食材所在的那一座火堆判断燃烧
+            var loc = holder == null ? null : IsPot(holder) ? PotFireKey(holder)
+                : ItemInstance.TryFacilityId(holder.Owner, out var fid) ? fid : null;
             if (loc == null || !FireHot(s, loc)) return s.GameMinute;
             return s.GameMinute + Math.Max(0, p.RequiredHeatMinutes - p.HeatDoneMinutes);
         }

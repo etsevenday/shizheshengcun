@@ -36,8 +36,8 @@ public static class Ui
     /// </summary>
     public static int? FireSlotNo(GameEngine e, GameState s, ItemInstance i)
     {
-        if (!ItemInstance.TryFacilityId(i.Owner, out var fid) || e.FacilityLocation(fid) is not string loc) return null;
-        var k = e.FireSlots(s, loc).FindIndex(x => x != null && x.InstanceId == i.InstanceId);
+        if (!ItemInstance.TryFacilityId(i.Owner, out var fid) || e.FacilityLocation(fid) is null) return null;
+        var k = e.FireSlots(s, fid).FindIndex(x => x != null && x.InstanceId == i.InstanceId);   // B57a（Q981）：按物品所在那一座火堆的设施 ID
         return k < 0 ? null : k + 1;
     }
 

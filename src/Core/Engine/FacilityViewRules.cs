@@ -12,6 +12,8 @@ namespace Survival.Core.Engine
         public string Label { get; set; } = "";
         /// <summary>pot、content 层的实例号（锅里的水为锅号）。</summary>
         public int? InstanceId { get; set; }
+        /// <summary>B57a（Q981）：fire 层是哪一座火堆（火堆设施 ID；同区多座时右栏路径点回这一座）。</summary>
+        public string? FireId { get; set; }
     }
 
     /// <summary>
@@ -60,9 +62,9 @@ namespace Survival.Core.Engine
         public static string CharcoalTimeText(CharcoalLoadInfo info) => $"投料0分钟 · 需{info.HeatMinutes}有效受热分钟";
 
         /// <summary>Q365：煅烧盘「工位」行——这一批实际投进的加工位（第一个空位）；没有空位为 null（省略该行）。</summary>
-        public static string? CharcoalSlotText(GameEngine e, GameState s)
+        public static string? CharcoalSlotText(GameEngine e, GameState s, string? fireKey = null)
         {
-            var k = e.FireSlots(s, s.Ground).FindIndex(x => x == null);
+            var k = e.FireSlots(s, fireKey ?? s.Ground).FindIndex(x => x == null);   // B57a：所选那一座
             return k < 0 ? null : FireSlotName(k);
         }
 
@@ -149,7 +151,7 @@ namespace Survival.Core.Engine
             if (it == null) return false;
             var ids = new HashSet<int> { it.InstanceId };
             if (IsPot(it)) foreach (var c in PotContents(s, it.InstanceId)) ids.Add(c.InstanceId);
-            var fac = FacOf(s, place)!;
+            var fac = FireFac(s, place)!;   // B57a：place 为火堆键
             return fac.Processes.Any(p => p.Status != ProcessStatus.Done
                 && (ids.Contains(p.TargetInstanceId) || p.PotInstanceId == it.InstanceId || (p.InputInstanceIds?.Any(ids.Contains) ?? false))
                 && HeatEligible(s, place, p));
@@ -186,21 +188,24 @@ namespace Survival.Core.Engine
         /// <summary>某物品（含锅里的水与食材）在当前区火堆的加工位序号（0 起）；不在当前区火堆里为 -1。</summary>
         public int FireSlotOf(GameState s, ItemInstance item)
         {
-            if (!HasFireAt(s, s.Ground)) return -1;
+            // B57a（Q981）：按物品真实所在的那一座（同区多座各有自己的加工位）
             var top = item.InContainer ? ContainerOf(s, item) : item;
-            if (top == null) return -1;
-            return FireSlots(s, s.Ground).FindIndex(x => x != null && x.InstanceId == top.InstanceId);
+            if (top == null || FireKeyOf(s, top) is not string fk || FireAt(s, fk) is not FireRef fire || fire.Place != s.Ground) return -1;
+            return FireSlots(s, fire.Id).FindIndex(x => x != null && x.InstanceId == top.InstanceId);
         }
 
         /// <summary>
         /// Q339：右栏层级路径「{火堆名} › 加工位{序号} › {锅名} › {内容}」。target 为 null 时只有火堆一级；
         /// liquidId 给锅里的水（选中 PotLiquid 时 target 是锅）。target 不在当前区火堆里为 null。
         /// </summary>
-        public List<FireCrumb>? FireCrumbs(GameState s, ItemInstance? target, string? liquidId = null)
+        public List<FireCrumb>? FireCrumbs(GameState s, ItemInstance? target, string? liquidId = null, string? fireKey = null)
         {
-            if (!HasFireAt(s, s.Ground)) return null;
-            var fac = FacOf(s, s.Ground)!;
-            var list = new List<FireCrumb> { new FireCrumb { Kind = "fire", Label = CardStates.FireName(fac) } };
+            // B57a（Q981）：所选那一座（没给时取目标所在那一座，再没有为当前区第一座）
+            var key = fireKey ?? (target == null ? null : FireKeyOf(s, target.InContainer ? ContainerOf(s, target) ?? target : target)) ?? s.Ground;
+            var fire = FireAt(s, key);
+            if (fire == null || fire.Place != s.Ground) return null;
+            var fac = fire.Fac;
+            var list = new List<FireCrumb> { new FireCrumb { Kind = "fire", Label = CardStates.FireName(fac), FireId = fire.Id } };
             if (target == null) return list;
             var k = FireSlotOf(s, target);
             if (k < 0) return null;

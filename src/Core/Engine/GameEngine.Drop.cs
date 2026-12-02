@@ -331,7 +331,8 @@ namespace Survival.Core.Engine
 
         private DropIntent DropOnFuel(GameState s, ItemInstance head, string loc)
         {
-            if (loc != s.Ground || !HasFireAt(s, loc)) return DropIntent.No("只能给当前营地的火堆投料");
+            // B57a（Q981）：loc 为火堆键（首座为区 place，其余为火堆设施 ID），只投这一座
+            if (FireAt(s, loc) is not FireRef fr || fr.Place != s.Ground) return DropIntent.No("只能给当前营地的火堆投料");
             // 燃料区与加工位都是火堆的一部分：打火器落在上面同样是点火
             if (IsLighter(head)) return DropOnFire(s, new DropSource { Kind = DropSourceKind.Card }, head, loc);
             if (IsLiquid(head)) return DropIntent.No($"{ItemName(head.ItemId)}不能直接倒进火堆（不会产生净水，也不会灭火），请拖进锅里");
@@ -340,21 +341,21 @@ namespace Survival.Core.Engine
                 return DropIntent.No($"{ItemName(head.ItemId)}请拖到火堆的空加工位或锅的食材区；燃料区只收木材");
             if (head.ItemId != "wood" || head.InContainer || head.InFacility) return DropIntent.No(Unsupported);
             if (head.ReservedBy != null) return DropIntent.No("该物品已被预留");
-            var fac = FacOf(s, loc)!;
+            var fac = fr.Fac;
             var room = MaxWoodForFire(fac);
             if (room < 1) return DropIntent.No(FuelRoomText(fac));
             var max = Math.Min(room, CardBatchCount(s, head));
             return Instant(DropVerb.AddFuel, $"投放1木材，燃料+{Config.Fire.BurnMinutesPerWood}分钟",
-                InstantRequest.AddFuel(1, head.InstanceId), max);
+                InstantRequest.AddFuel(1, head.InstanceId).AtFire(NullIfPlace(loc)), max);
         }
 
         /// <summary>
         /// 打火器落到火堆：松手重新校验，通过即开始绑定该实例的点火（v0.7 第 4.1 节），不再打开二次“开始”的预览。
         /// 校验与按钮入口是同一个 ActionRequest.Ignite(实例)，失败直接给出原因。
         /// </summary>
-        private DropIntent IgniteFor(GameState s, ItemInstance lighter)
+        private DropIntent IgniteFor(GameState s, ItemInstance lighter, string? fireKey = null)
         {
-            var r = ActionRequest.Ignite(lighter.InstanceId);
+            var r = ActionRequest.Ignite(lighter.InstanceId, NullIfPlace(fireKey));
             var why = CanStart(s, r);
             return why != null
                 ? DropIntent.No(why)
@@ -367,18 +368,18 @@ namespace Survival.Core.Engine
         /// </summary>
         private DropIntent DropOnFire(GameState s, DropSource src, ItemInstance head, string loc, int? slot = null)
         {
-            if (loc != s.Ground || !HasFireAt(s, loc)) return DropIntent.No("异地不能操作火堆");
-            if (src.Kind == DropSourceKind.Card && IsLighter(head) && !head.InFacility) return IgniteFor(s, head);
+            if (FireAt(s, loc) is not FireRef fr || fr.Place != s.Ground) return DropIntent.No("异地不能操作火堆");   // B57a（Q981）：只这一座
+            if (src.Kind == DropSourceKind.Card && IsLighter(head) && !head.InFacility) return IgniteFor(s, head, loc);
             if (head.ItemId == "wood" && src.Kind == DropSourceKind.Card && !head.InFacility)
                 // Q111：木材落在火堆／柴炉卡任何位置都是添加燃料，不默默改成煅烧。B32f（逐字稿 §1.5 Q393，取代 Q377、Q392 的煅烧附句）：
                 // 不论两个加工位空闲、加工中或待取，落点预览、成功日志与容量拒绝都只说燃料；煅烧从中央加工菜单空加工位的「煅烧木炭」进入（B45 Q546）
                 return DropOnFuel(s, head, loc);
             // B45（Q557）：明确加工位（中央加工菜单的工位落点）只看这一位、最多 1 份，真实落在该位；整卡落点仍原规则
             // B59a（§Q1028）：满位、明确位被占、已有锅、不接受该物（液体、木材、不可加工物、腐败物）静默；忙碌、异地、预留等原拒绝句保持
-            var max = MaxPutInFireCore(s, head, out var why, slot, out var quiet);
+            var max = MaxPutInFireCore(s, head, out var why, slot, out var quiet, loc);
             if (why != null) return DropIntent.NoOrQuiet(why, quiet);
             var name = ItemName(head.ItemId);
-            var req = slot is int k ? InstantRequest.PutInFireSlot(head.InstanceId, k) : InstantRequest.PutInFire(head.InstanceId);
+            var req = (slot is int k ? InstantRequest.PutInFireSlot(head.InstanceId, k) : InstantRequest.PutInFire(head.InstanceId)).AtFire(NullIfPlace(loc));
             if (IsPot(head))
             {
                 var dirty = PotLiquid(s, head.InstanceId) == "dirty_water";

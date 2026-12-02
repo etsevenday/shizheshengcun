@@ -48,8 +48,9 @@ namespace Survival.Core.Engine
             // 点火与自用的结构化字段（v0.7 第 4.1、7 节）：开始那一刻的结果在副本上直接读出，与真实开始同一路径
             if (plan.Type == ActionType.Ignite)
             {
-                p.FuelBefore = FacOf(s, s.Ground)!.FuelMinutes;
-                p.FuelAfterStart = FacOf(c, s.Ground)!.FuelMinutes;
+                // B57a（Q981）：点的那一座（plan.TargetId 为火堆键）
+                p.FuelBefore = FireFac(s, plan.TargetId)!.FuelMinutes;
+                p.FuelAfterStart = FireFac(c, plan.TargetId)!.FuelMinutes;
                 p.AutoWood = plan.IgniteConsumesWood;
                 if (plan.IgniteConsumesWood) p.AutoWoodInstanceId = UsableBatches(s, "wood", true).FirstOrDefault()?.InstanceId;
             }
@@ -78,13 +79,15 @@ namespace Survival.Core.Engine
             // 预览必须把变化的时刻与原因列出来（UI 案 06、地图案 07）。
             var trackFactor = p.IsWork && !plan.IsSub;
             var prevFactor = p.FactorAtStart;
-            var prevLit = (FacOf(s, s.Ground) ?? s.Locations[s.CurrentLocation].Facility).FireLit;
+            // B57a（Q981）：照明按区内任一座燃烧判断
+            bool LitAt(GameState g) => FacOf(g, g.Ground) == null ? g.Locations[g.CurrentLocation].Facility.FireLit : AnyFireLitAt(g, g.Ground);
+            var prevLit = LitAt(s);
             var run = RunForecast(c, id, plan.IsSub, who, cs =>
             {
                 if (!trackFactor) return;
                 var reasons = new List<string>();
                 var f = WorkFactor(cs, r.Type, reasons, r.TargetId, r.Type == ActionType.Gather && plan.Tool != null, r.Type == ActionType.Gather ? plan.Tool?.ItemId : null);
-                var litNow = (FacOf(cs, cs.Ground) ?? cs.Locations[cs.CurrentLocation].Facility).FireLit;
+                var litNow = LitAt(cs);
                 if (System.Math.Abs(f - prevFactor) > Eps)
                 {
                     var cause = prevLit && !litNow && r.Type != ActionType.Travel ? "火堆燃尽，" : "";
@@ -125,8 +128,8 @@ namespace Survival.Core.Engine
             if (run.Done) p.FacilityChanges = FacilityChanges(s, c);
             if (plan.Type == ActionType.Ignite && run.Done)
             {
-                p.FuelAtEnd = FacOf(c, s.Ground)!.FuelMinutes;
-                p.DiesOutAtEnd = !FacOf(c, s.Ground)!.FireLit;
+                p.FuelAtEnd = FireFac(c, plan.TargetId)!.FuelMinutes;
+                p.DiesOutAtEnd = !FireFac(c, plan.TargetId)!.FireLit;
                 if (p.DiesOutAtEnd)
                     p.Warnings.Add($"现有燃料{p.FuelBefore}分钟只够点火过程：点火完成时燃尽熄灭，请先投入木材");
             }
@@ -147,10 +150,11 @@ namespace Survival.Core.Engine
                 if (ev.Kind == GameEventKind.FacilityDone || ev.Kind == GameEventKind.FireOut)
                     list.Add($"{Clock.HHmm(ev.Minute)} {ev.Text.TrimEnd('。')}");
             }
-            foreach (var place in FirePlaces(before).ToList())
+            foreach (var fr in AllFires(before).ToList())
             {
-                var bf = FacOf(before, place);
-                var af = FacOf(after, place);
+                var place = fr.Place;
+                var bf = fr.Fac;
+                var af = FireFac(after, fr.Id);   // B57a（Q981）：逐座对比
                 if (bf == null || af == null) continue;
                 foreach (var p in bf.Processes)
                 {

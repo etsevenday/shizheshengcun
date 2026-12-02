@@ -83,8 +83,11 @@ namespace Survival.Core.Engine
                 {
                     var err = FireMaintenanceBlocked(s);
                     if (err != null) return ActionResult.Fail(err);
-                    if (!HasFireAt(s, here)) return ActionResult.Fail("这里没有火堆");
-                    var fac = FacOf(s, here)!;
+                    // B57a（Q981）：投给所选那一座（r.FireId；没给为当前区第一座），失效按真实原因拒绝、不改投另一座
+                    var fire = FireAt(s, r.FireId ?? here);
+                    if (fire == null) return ActionResult.Fail("这里没有火堆");
+                    if (fire.Place != here) return ActionResult.Fail("异地不能操作火堆");
+                    var fac = fire.Fac;
                     var room = MaxWoodForFire(fac);
                     if (room <= 0)
                         return ActionResult.Fail(FuelRoomText(fac));
@@ -121,8 +124,10 @@ namespace Survival.Core.Engine
                 {
                     var err = FireMaintenanceBlocked(s);
                     if (err != null) return ActionResult.Fail(err);
-                    var fac = FacOf(s, here) ?? new FacilityState();
-                    if (!HasFireAt(s, here) || !fac.FireLit) return ActionResult.Fail("火堆没有在燃烧");
+                    var fire = FireAt(s, r.FireId ?? here);   // B57a（Q981）：熄所选那一座
+                    if (fire != null && fire.Place != here) return ActionResult.Fail("异地不能操作火堆");
+                    var fac = fire?.Fac ?? new FacilityState();
+                    if (fire == null || !fac.FireLit) return ActionResult.Fail("火堆没有在燃烧");
                     fac.FireLit = false;
                     fac.WentOut = true;
                     Emit(s, GameEventKind.Info, $"已熄灭火堆，剩余燃料{fac.FuelMinutes}分钟保留。");
@@ -141,7 +146,7 @@ namespace Survival.Core.Engine
                 case InstantKind.Reorder:
                     return Reorder(s, r);
                 case InstantKind.LoadCharcoal:
-                    return LoadCharcoal(s, r.CharcoalPlan);
+                    return LoadCharcoal(s, r.CharcoalPlan, r.FireId);
                 case InstantKind.FillCanteen:
                     return FillCanteen(s, r);
                 case InstantKind.PourCanteen:

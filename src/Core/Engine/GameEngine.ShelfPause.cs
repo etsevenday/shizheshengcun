@@ -90,6 +90,7 @@ namespace Survival.Core.Engine
             foreach (var ls in s.Locations.Values)
             {
                 AddCookFrozen(ids, ls.Facility.Processes);
+                foreach (var x in ls.Facility.ExtraFires) AddCookFrozen(ids, x.Processes);   // B57a（Q981）：同区其余各座
                 if (ls.Safehouse != null) AddCookFrozen(ids, ls.Safehouse.Interior.Processes);
             }
             return ids;

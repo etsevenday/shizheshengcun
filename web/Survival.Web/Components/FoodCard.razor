@@ -35,7 +35,7 @@
         if (proc != null && !spoiled && !proc.HeatProtected)
         {
             var verb = e.Process(proc.RecipeId).Name;
-            brief = e.FireHot(s, s.Ground)
+            brief = e.FireHot(s, e.FireKeyOf(s, Item) ?? s.Ground)   // B57a（Q981）：这份食材所在的那一座
                 ? $"{verb}中 {proc.HeatDoneMinutes}/{proc.RequiredHeatMinutes}分"
                 : $"{verb}暂停 {proc.HeatDoneMinutes}/{proc.RequiredHeatMinutes}（未燃）";
         }

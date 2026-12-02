@@ -57,11 +57,12 @@ namespace Survival.Core.Engine
         /// 主层加工位卡上的「移入锅（加工位{目标序号}）」入口：只在这一位是真实食材、同一火源另一位确有锅时给出；
         /// 不能移入时带原具体原因（按钮禁用，不造可点的伪成功）。其余（空位、锅、煅烧批、另一位没有锅）为 null。只读。
         /// </summary>
-        public MoveToPotOption? MoveToPotOptionFor(GameState s, int fromSlot)
+        public MoveToPotOption? MoveToPotOptionFor(GameState s, int fromSlot, string? fireKey = null)
         {
-            var here = s.Ground;
-            if (!HasFireAt(s, here)) return null;
-            var slots = FireSlots(s, here);
+            // B57a（Q981）：只在所选那一座里找锅
+            var fire = FireAt(s, fireKey ?? s.Ground);
+            if (fire == null || fire.Place != s.Ground) return null;
+            var slots = FireSlots(s, fire.Id);
             if (fromSlot < 0 || fromSlot >= slots.Count || slots[fromSlot] is not ItemInstance food || IsPot(food)) return null;
             if (_items[food.ItemId].Kind != "food") return null;
             for (var k = 0; k < slots.Count; k++)
@@ -91,8 +92,10 @@ namespace Survival.Core.Engine
             var food = FindItem(s, r.InstanceId);
             var pot = r.TargetInstanceId is int pid ? FindItem(s, pid) : null;
             if (food == null || pot == null || !IsPot(pot) || IsPot(food) || !food.InFacility || !pot.InFacility) return ContentChangedText;
-            if (!HasFireAt(s, here) || food.Owner != pot.Owner || food.Owner != FireOwner(here)) return MoveToPotSameFireText;
-            var slots = FireSlots(s, here);
+            // B57a（Q981）：同一座火源（两件 owner 相同且这一座在当前区）
+            var fire = FireKeyOf(s, food) is string fk ? FireAt(s, fk) : null;
+            if (fire == null || fire.Place != here || food.Owner != pot.Owner || food.Owner != fire.Owner) return MoveToPotSameFireText;
+            var slots = FireSlots(s, fire.Id);
             if (r.Slot is not int from || r.TargetSlot is not int to || from == to || from < 0 || to < 0 || from >= slots.Count || to >= slots.Count
                 || slots[from]?.InstanceId != food.InstanceId || slots[to]?.InstanceId != pot.InstanceId
                 || (r.ExpectItemId != null && food.ItemId != r.ExpectItemId))

@@ -18,6 +18,10 @@ public sealed partial class GameSession
     {
         public string Location { get; init; } = "";
         public string Ground { get; init; } = "";
+        /// <summary>B57a（S09 Q981 同区多座火堆／柴炉各按具体实例办理）：这份菜单绑定的那一座火堆的键（首座为区 place，其余为火堆设施 ID）。</summary>
+        public string FireKey { get; init; } = "";
+        /// <summary>B57a：打开时那一座的火堆设施 ID（首座收起后同区另一座顶上首位也算这处设施失效，不跳相邻实例，Q604）。</summary>
+        public string FireId { get; init; } = "";
         /// <summary>明确点开的加工位（0 起）；null = 设施主层。</summary>
         public int? Slot { get; set; }
         /// <summary>进入该加工位时位里的实例（空位为 null），用来发现位里内容变了。</summary>
@@ -93,15 +97,19 @@ public sealed partial class GameSession
     /// 点火堆／柴炉卡主体（或手工制作「查看火堆 ▸」，Q547）：重验当前区真实火源，打开中央加工菜单两加工位主层，不预选锅或空位、不投料。
     /// 右栏同步该设施只读事实；Guide 沿原「选中火堆」的操作前引导上下文。
     /// </summary>
-    public void OpenFireMenu()
+    public void OpenFireMenu() => OpenFireMenu(null);
+
+    /// <summary>B57a（Q981）：点某一座火堆／柴炉卡打开它自己的加工菜单（fireKey 为空时为当前区第一座，沿旧入口）。</summary>
+    public void OpenFireMenu(string? fireKey)
     {
-        if (State == null || S.Progress.Dead || InBattleUi || DialogueLocked || !E.HasFireAt(S, S.Ground)) return;
+        var key = fireKey ?? S.Ground;
+        if (State == null || S.Progress.Dead || InBattleUi || DialogueLocked || E.FireAt(S, key) is not { } fire || fire.Place != S.Ground) return;
         HoverPreview = null;
         // 先建上下文再开面板（OpenPanel 里的 Notify 会核对菜单，没有上下文的 fire 面板视为失效）；已开着时重开回主层
-        FireMenu = new FireMenuContext { Location = S.CurrentLocation, Ground = S.Ground, Minute = S.GameMinute };
+        FireMenu = new FireMenuContext { Location = S.CurrentLocation, Ground = S.Ground, FireKey = fire.Key, FireId = fire.Id, Minute = S.GameMinute };
         OpenPanel(FireMenuPanel);
         if (Panel != FireMenuPanel) { FireMenu = null; return; }
-        SyncRightSilently(new Selection { Kind = SelectionKind.Facility, Id = GameEngine.FireIdOf(S.Ground) });
+        SyncRightSilently(new Selection { Kind = SelectionKind.Facility, Id = fire.Id });
         Guide("fire");
         PanelFocusPending = true;
         Notify();
@@ -110,16 +118,44 @@ public sealed partial class GameSession
     /// <summary>离开火堆菜单（关闭或换到别的面板）：丢未提交草稿；右栏若停在火堆内容或来源上，回到该火堆（仍在）或清空；关闭时焦点回原火堆卡。</summary>
     private void LeaveFireMenu(bool closing)
     {
+        var key = FireMenu?.FireKey is { Length: > 0 } k ? k : S.Ground;
         FireMenu = null;
         if (State == null) return;
-        var fireSel = new Selection { Kind = SelectionKind.Facility, Id = GameEngine.FireIdOf(S.Ground) };
+        var fire = E.FireAt(S, key) is { } f && f.Place == S.Ground ? f : null;
+        var fireSel = new Selection { Kind = SelectionKind.Facility, Id = fire?.Id ?? GameEngine.FireIdOf(S.Ground) };
         if (Selected.Kind != SelectionKind.None && Selected.Key != fireSel.Key)
         {
-            if (E.HasFireAt(S, S.Ground)) { Selected = fireSel; SelectedBatchKey = null; }
+            if (fire != null) { Selected = fireSel; SelectedBatchKey = null; }
             else ClearSelectionSilently();
         }
-        if (closing) FocusIdPending = E.HasFireAt(S, S.Ground) ? "fire-card" : null;
+        if (closing) FocusIdPending = fire != null ? FireCardDomId(fire.Id) : null;
     }
+
+    /// <summary>B57a（Q981）：火堆卡的 DOM id——首座沿旧 fire-card，追加的一座为 fire-card-{序号}（同区多张火堆卡各自一个）。</summary>
+    public static string FireCardDomId(string fireId)
+    {
+        var k = fireId.LastIndexOf(GameEngine.FireSeqSep);
+        return k < 0 ? "fire-card" : "fire-card-" + fireId[(k + 1)..];
+    }
+
+    /// <summary>B57a（Q981）：卡面「点燃」按钮的 id（首座沿旧 fc-ignite，追加的一座为 fc-ignite-{序号}）。</summary>
+    public static string IgniteCardAnchor(string fireId)
+    {
+        var k = fireId.LastIndexOf(GameEngine.FireSeqSep);
+        return k < 0 ? IgniteAnchorCard : IgniteAnchorCard + "-" + fireId[(k + 1)..];
+    }
+
+    /// <summary>
+    /// B57a（Q981）：此刻界面操作的那一座火堆的键——煅烧投料盘开着用盘的火堆，加工菜单开着用菜单的火堆，右栏选中某座火堆用那一座，否则为当前区第一座。
+    /// </summary>
+    public string FireKeyNow =>
+        Pop is { Kind: "charcoal" } p ? p.Id
+        : FireMenu is { FireKey.Length: > 0 } m ? m.FireKey
+        : SelectedFireKey;
+
+    /// <summary>B57a（Q981）：右栏选中的那一座火堆的键（首座为区 place，其余为火堆设施 ID）；没选中当前区的火堆时为当前区 place。</summary>
+    public string SelectedFireKey =>
+        State != null && Selected.Kind == SelectionKind.Facility && E.FireAt(S, Selected.Id) is { } f && f.Place == S.Ground ? f.Key : S.Ground;
 
     /// <summary>
     /// Q548：右栏同步菜单里明确点击的真实对象——只读，不清就近盘／食饮草稿、不给操作前引导、不记任务、不改中央菜单。
@@ -142,7 +178,7 @@ public sealed partial class GameSession
     /// <summary>右栏只读层级路径（FireCrumbs）点前面的层级：只换右栏显示，不改中央菜单、不开操作盘（Q548）。</summary>
     public void ReadOnlyCrumb(Selection sel) => SyncRight(sel);
 
-    private Selection FireSelection => new() { Kind = SelectionKind.Facility, Id = GameEngine.FireIdOf(S.Ground) };
+    private Selection FireSelection => new() { Kind = SelectionKind.Facility, Id = E.FireIdAt(S, FireMenu?.FireKey is { Length: > 0 } k ? k : S.Ground) };
 
     private static Selection ItemSel(GameEngine e, ItemInstance it) =>
         e.Item(it.ItemId).IsStackable && !it.InFacility && !it.InContainer
@@ -153,7 +189,7 @@ public sealed partial class GameSession
     public void FireMenuPickSlot(int k)
     {
         if (FireMenu is not { Dead: false } m || State == null) return;
-        var slots = E.FireSlots(S, m.Ground);
+        var slots = E.FireSlots(S, m.FireKey);
         if (k < 0 || k >= slots.Count) return;
         if (m.Slot != k) m.Qty = "1";
         m.Slot = k;
@@ -214,7 +250,7 @@ public sealed partial class GameSession
     private string FireMenuReturnFocus(int level, int k)
     {
         if (FireMenu is not { Dead: false } m) return FireMenuTitleId;
-        var slots = E.FireSlots(S, m.Ground);
+        var slots = E.FireSlots(S, m.FireKey);
         if (k < 0 || k >= slots.Count) return FireMenuTitleId;
         if (level >= 2 && slots[k] is ItemInstance it && E.IsPot(it)) return $"#{FireMenuSlotId(k)} .pc-head";
         return FireMenuSlotId(k);
@@ -228,7 +264,7 @@ public sealed partial class GameSession
     {
         if (FireMenu is not { } m) return FireSelection;
         if (m.Inner is { } inner) return inner;
-        if (m.Slot is int k && E.FireSlots(S, m.Ground) is var slots && k < slots.Count && slots[k] is ItemInstance it) return ItemSel(E, it);
+        if (m.Slot is int k && E.FireSlots(S, m.FireKey) is var slots && k < slots.Count && slots[k] is ItemInstance it) return ItemSel(E, it);
         return FireSelection;
     }
 
@@ -298,7 +334,7 @@ public sealed partial class GameSession
         pot = null;
         if (FireMenu is not { Dead: false } m || State == null || m.Inner != null) return false;
         if (m.Slot is not int k) return true;
-        var slots = E.FireSlots(S, m.Ground);
+        var slots = E.FireSlots(S, m.FireKey);
         var occ = k < slots.Count ? slots[k] : null;
         slot = k;
         if (occ == null || m.Taken) return true;
@@ -325,10 +361,11 @@ public sealed partial class GameSession
     /// <summary>BM5b1（Q637-A01）：主层木材的原因——整卡预演给出的更优先原拒绝句保持，走到木材分支（或无原因）时用主层句。</summary>
     private string WoodMainWhy(ItemInstance it)
     {
-        E.MaxPutInFire(S, it, out var why);
+        var fk = FireMenu?.FireKey is { Length: > 0 } k ? k : S.Ground;
+        E.MaxPutInFire(S, it, out var why, null, GameEngine.NullIfPlace(fk));
         if (why != null && !why.StartsWith(GameEngine.WoodIsFuelNote, StringComparison.Ordinal)) return why;
         // BM5b1 试玩修复（Q637「不覆盖……容量等真实原因」）：燃料空余容量不足一份木材时写原容量句（同「投入木材」与拖木到火堆）
-        if (E.FacOf(S, S.Ground) is FacilityState fac && E.MaxWoodForFire(fac) < 1) return E.FuelRoomText(fac);
+        if (E.FireFac(S, fk) is FacilityState fac && E.MaxWoodForFire(fac) < 1) return E.FuelRoomText(fac);
         return GameEngine.WoodSourceWhy;
     }
 
@@ -341,7 +378,7 @@ public sealed partial class GameSession
         // BM5b2（Q642）：可堆叠来源按同组合计份数（与提交时的同组配批同源）
         int? avail = E.Groupable(it) ? E.GroupCount(S, it) : null;
         if (pot != null) return E.IsLiquid(it) ? E.MaxFill(S, it, pot, out why, avail) : E.MaxPutFood(S, it, pot, out why, avail);
-        if (slot is int k) return E.MaxPutInFire(S, it, out why, k);
+        if (slot is int k) return E.MaxPutInFire(S, it, out why, k, GameEngine.NullIfPlace(FireMenu?.FireKey));
         why = null;
         return 0;
     }
@@ -438,7 +475,7 @@ public sealed partial class GameSession
         }
         var passive = S.GameMinute != m.Minute;
         m.Minute = S.GameMinute;
-        if (!E.HasFireAt(S, m.Ground))
+        if (E.FireAt(S, m.FireKey) is not { } liveFire || (m.FireId.Length > 0 && liveFire.Id != m.FireId))
         {
             if (!m.Dead && FireMenuTop) FocusIdSoftPending = FireMenuTitleId;   // Q604：整个设施失效回菜单标题（原关闭仍在），不跳相邻实例
             m.Dead = true;
@@ -451,7 +488,7 @@ public sealed partial class GameSession
         m.Dead = false;
         if (m.Slot is int k)
         {
-            var slots = E.FireSlots(S, m.Ground);
+            var slots = E.FireSlots(S, m.FireKey);
             var occ = k < slots.Count ? slots[k] : null;
             if (occ == null) m.Taken = false;
             if (occ?.InstanceId != m.SlotItem)
@@ -540,10 +577,13 @@ public sealed partial class GameSession
     public bool FireMaintBlocked => State != null && (Running || S.Sub != null || (S.Main != null && (S.Main.Status != ActionStatus.Paused || S.Main.Type == ActionType.Travel)));
 
     /// <summary>「投入木材」快捷（每次1份）的不可用原因（卡面与菜单主层同源，Q556）；可用为 null。</summary>
-    public string? FireWoodWhy(out int wood)
+    public string? FireWoodWhy(out int wood) => FireWoodWhy(out wood, null);
+
+    /// <summary>B57a（Q981）：某一座火堆的「投入木材」原因（fireKey 为空时为当前区第一座）。</summary>
+    public string? FireWoodWhy(out int wood, string? fireKey)
     {
         wood = 0;
-        if (State == null || E.FacOf(S, S.Ground) is not FacilityState fac) return null;
+        if (State == null || E.FireFac(S, fireKey ?? S.Ground) is not FacilityState fac) return null;
         wood = E.AvailableCount(S, "wood", true);
         var room = E.MaxWoodForFire(fac);
         return FireMaintBlocked ? "行动进行中，暂不能维护火堆" : room < 1 ? $"至少需要{E.Config.Fire.BurnMinutesPerWood}分钟空余容量（燃料上限{E.FuelCapOf(fac)}分钟）" : wood < 1 ? "随身和当前地面没有木材" : null;

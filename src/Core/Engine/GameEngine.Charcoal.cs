@@ -88,7 +88,7 @@ namespace Survival.Core.Engine
         /// </summary>
         public int CharcoalHeatAvailable(GameState s, string loc)
         {
-            var f = FacOf(s, loc)!;
+            var f = FireFac(s, loc)!;   // B57a（Q981）：loc 为火堆键
             var fire = Config.Fire;
             var fuel = f.FuelMinutes;
             if (!f.FireLit)
@@ -100,7 +100,7 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>“煅烧木炭”投料前说明与禁用原因（只读）。</summary>
-        public CharcoalLoadInfo CharcoalLoadPreview(GameState s)
+        public CharcoalLoadInfo CharcoalLoadPreview(GameState s, string? fireKey = null)
         {
             var here = s.Ground;
             var cp = CharcoalProcess;
@@ -111,11 +111,15 @@ namespace Survival.Core.Engine
             info.InputCount = cp.InputCount;
             info.OutputCount = cp.OutputCount;
             info.HeatMinutes = cp.HeatMinutes;
-            if (!HasFireAt(s, here)) { info.Reason = "这里没有火堆"; return info; }
-            var fac = FacOf(s, here)!;
+            // B57a（Q981）：fireKey 为所选那一座（没给为当前区第一座）；失效按真实原因拒绝，不改投另一座
+            var fire = FireAt(s, fireKey ?? here);
+            if (fire == null) { info.Reason = "这里没有火堆"; return info; }
+            if (fire.Place != here) { info.Reason = "异地不能操作火堆"; return info; }
+            var fk = fire.Id;
+            var fac = fire.Fac;
             info.FireLit = fac.FireLit;
             info.FuelMinutes = fac.FuelMinutes;
-            info.FreeSlots = FireFreeSlots(s, here);
+            info.FreeSlots = FireFreeSlots(s, fk);
             var sources = CharcoalSources(s, cp);
             info.WoodAvailable = UsableBatches(s, cp.InputId, true).Where(w => !IsLocked(s, w)).Sum(w => w.Count);
             info.Sources = sources.Select(x => $"{(x.inst.IsCarried ? "随身" : "地面")}{ItemName(x.inst.ItemId)}×{x.take}").ToList();
@@ -125,7 +129,7 @@ namespace Survival.Core.Engine
                 Picks = sources.Select(x => new CharcoalPick { InstanceId = x.inst.InstanceId, Take = x.take, Carried = x.inst.IsCarried, Had = x.inst.Count }).ToList(),
             };
 
-            info.HeatAvailable = CharcoalHeatAvailable(s, here);
+            info.HeatAvailable = CharcoalHeatAvailable(s, fk);
             var unit = Config.Fire.BurnMinutesPerWood;
             var shortMin = Math.Max(0, cp.HeatMinutes - info.HeatAvailable);
             info.FuelWoodShort = (shortMin + unit - 1) / unit;
@@ -139,19 +143,19 @@ namespace Survival.Core.Engine
                 : $"，不够一批{cp.HeatMinutes}分钟：还需另投{info.FuelWoodShort}份木材作燃料";
             info.FuelNote = $"{head}{tail}（{cp.InputCount}份原料不算燃料；燃料按火堆整体扣，两批并行不倍扣）";
 
-            info.Reason = CharcoalLoadBlocked(s, cp, info);
+            info.Reason = CharcoalLoadBlocked(s, cp, info, fk);
             info.Ok = info.Reason == null;
             return info;
         }
 
-        private string? CharcoalLoadBlocked(GameState s, ProcessConfig cp, CharcoalLoadInfo info)
+        private string? CharcoalLoadBlocked(GameState s, ProcessConfig cp, CharcoalLoadInfo info, string fk)
         {
             if (s.Progress.Dead) return "角色已死亡";
             if (s.Battle != null) return "战斗中不能整理物品";
             if (DialogueLocked(s)) return DialogueLockedReason;
             var busy = HolderBlocked(s);
             if (busy != null) return busy;
-            if (info.FreeSlots < 1) return FireFullText(s, s.Ground);
+            if (info.FreeSlots < 1) return FireFullText(s, fk);
             if (info.WoodAvailable < cp.InputCount)
                 return $"{ItemName(cp.InputId)}不足：随身与当前地面共{info.WoodAvailable}/{cp.InputCount}份（不取队友或别处的）";
             return null;
@@ -191,14 +195,15 @@ namespace Survival.Core.Engine
         /// Q113：带上玩家确认的明细时先重验（<see cref="CharcoalPlanStale"/>），不符整条拒绝、不静默改取别的堆；
         /// 不带明细的内部/旧调用按当时自动分配取料（同样先整体校验再一次迁移）。
         /// </summary>
-        private ActionResult LoadCharcoal(GameState s, CharcoalPlan? plan)
+        private ActionResult LoadCharcoal(GameState s, CharcoalPlan? plan, string? fireKey = null)
         {
-            var info = CharcoalLoadPreview(s);
+            var info = CharcoalLoadPreview(s, fireKey);
             if (!info.Ok) return ActionResult.Fail(info.Reason ?? "不能投料");
             var cp = CharcoalProcess!;
             if (plan != null && CharcoalPlanStale(s, cp, plan, info) is string stale) return ActionResult.Fail(stale);
             var here = s.Ground;
-            var owner = FireOwner(here);
+            var fire = FireAt(s, fireKey ?? here)!;   // B57a（Q981）：预览已校验为当前区实在的这一座
+            var owner = fire.Owner;
             var sources = CharcoalSources(s, cp);
             if (sources.Sum(x => x.take) != cp.InputCount) return ActionResult.Fail($"{ItemName(cp.InputId)}不足{cp.InputCount}份");
             ItemInstance batch;
@@ -225,8 +230,8 @@ namespace Survival.Core.Engine
                 }
             }
             batch.PlacedOrder = s.NextProcessSeq++;
-            SyncFacility(s, here);
-            var slot = FacOf(s, here)!.ProcessingSlots.IndexOf(batch.InstanceId) + 1;
+            SyncFacility(s, fire.Id);
+            var slot = fire.Fac.ProcessingSlots.IndexOf(batch.InstanceId) + 1;
             Emit(s, GameEventKind.Info,
                 $"把{ItemName(cp.InputId)}×{cp.InputCount}（{string.Join("、", info.Sources)}）放进{LocName(here)}火堆加工位{slot}煅烧木炭："
                 + $"需{cp.HeatMinutes}有效受热分钟，完成得{ItemName(cp.OutputId)}×{cp.OutputCount}；燃料另计（现有燃料可给这一批受热{info.HeatAvailable}分钟"

@@ -157,10 +157,10 @@ public class B22eTests : TestBase
         var pot2 = E.CreateItems(s, "pot", 1, ItemInstance.Carried).Single();
         Assert.That(E.DoInstant(s, InstantRequest.PutInFire(pot2.InstanceId)).Ok, Is.False, "最多一口锅");
 
-        // 同区不能再建第二处
+        // B57a 改断言出处：S09 文首 2026-11-18 Q981（取代 Q173 区域火源唯一）——同区可再建第二座
         E.CreateItems(s, "stone", 4, s.Ground);
         E.CreateItems(s, "wood", 2, s.Ground);
-        Assert.That(E.CanStart(s, Fire()), Does.Contain("已有火堆"));
+        Assert.That(E.CanStart(s, Fire()), Is.Null);
     }
 
     [Test]
@@ -172,9 +172,9 @@ public class B22eTests : TestBase
             Assert.That(E.CanStart(x, Fire()), Does.Contain("普通野外"), loc);
             Assert.That(E.WildFireReasons(x), Has.Some.Contains("普通野外"), loc);
         }
-        // camp 已有原火堆：区域火源唯一
+        // B57a 改断言出处：S09 文首 2026-11-18 Q981（B57-Q981-02）——营地原火堆不再作为拒绝理由（其余地点许可照旧）
         var c = At("camp");
-        Assert.That(E.CanStart(c, Fire()), Does.Contain("已有火堆"));
+        Assert.That(E.CanStart(c, Fire()) ?? "", Does.Not.Contain("已有火堆").And.Not.Contain("一处火源"));
         // 安全屋屋内不能用这个配方（屋内用“建屋内火堆”）
         var h = At("h05_homestead");
         E.DebugBuildSafehouse(h);
@@ -204,20 +204,20 @@ public class B22eTests : TestBase
     [Test]
     public void PLAN_Q173_02_StoveAndFire_RegionUnique()
     {
-        // 有部署柴炉：不能建火堆；收起后可以
+        // B57a 改断言出处：S09 文首 2026-11-18 Q981（B57-Q981-01／02，取代 Q173／Q213 区域火源唯一）——
+        // 有部署柴炉照样能建固定火堆；有固定火堆照样能部署柴炉；各座同区并存
         var s = At("w19_survey");
         var stove = E.CreateItems(s, "folding_stove", 1, ItemInstance.Carried).Single();
         Start(s, GameEngine.Deploy(stove));
         Run(s);
-        Assert.That(E.CanStart(s, Fire()), Does.Contain("折叠柴炉"));
-        Start(s, GameEngine.Pack(stove));
-        Run(s);
         Assert.That(E.CanStart(s, Fire()), Is.Null);
         Start(s, Fire());
         Run(s);
-        // 有固定火堆：不能再部署柴炉
-        Assert.That(E.CanStart(s, GameEngine.Deploy(stove)), Does.Contain("已有固定火堆"));
-        Assert.That(s.Locations["w19_survey"].Facility.StoveInstanceId, Is.Null);
+        Assert.That(E.FiresIn(s, s.Ground).Count(), Is.EqualTo(2), "柴炉与新建火堆同区并存");
+        Start(s, GameEngine.Pack(stove));
+        Run(s);
+        Assert.That(E.FiresIn(s, s.Ground).Count(), Is.EqualTo(1), "收起柴炉只移除这一座");
+        Assert.That(E.CanStart(s, GameEngine.Deploy(stove)), Is.Null);
     }
 
     [Test]

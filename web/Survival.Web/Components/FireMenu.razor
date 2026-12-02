@@ -14,8 +14,8 @@
 }
 @if (m != null)
 {
-    var here = m.Ground;
-    var fac = e.FacOf(s, here);
+    var fk = m.FireKey;   // B57a（Q981）：本菜单绑定的那一座火堆（首座为区 place，其余为火堆设施 ID）；来源仍取随身与当前地面 m.Ground
+    var fac = e.FireFac(s, fk);
     var name = fac != null ? CardStates.FireName(fac) : "火堆";
     var level = G.FireMenuLevel;
     <div class="fire-menu-wrap">
@@ -28,7 +28,7 @@
                        进了加工位里那口锅（含锅里的水、食材层）指锅的条目，其余各层指火堆；设施已失效时不出 *@
                     @if (fac != null && !m.Dead)
                     {
-                        <HelpBadge Target="@(PotLayer(here) ? "pot" : "fire")" UnderDisk="true" />
+                        <HelpBadge Target="@(PotLayer(fk) ? "pot" : "fire")" UnderDisk="true" />
                     }
                     <span class="sub">@e.FacMenuPlaceLine(s)</span>
                 </div>
@@ -46,11 +46,11 @@
             }
             else
             {
-                var slots = e.FireSlots(s, here);
+                var slots = e.FireSlots(s, fk);
                 var firstEmpty = slots.FindIndex(x => x == null);
                 var charcoal = G.CharcoalPreview();
                 var charcoalOpen = G.Pop is { Kind: "charcoal" };
-                var hot = e.FireHot(s, here);
+                var hot = e.FireHot(s, fk);
                 int? k = m.Slot is int mk && mk < slots.Count ? mk : null;
                 var occ = k is int kk ? slots[kk] : null;
                 // 层级（S14「{设施名} › 加工位{序号} › {锅名} › {内容}」）：停在「加工位{序号}」时位里的内容只在加工位卡上，进入后才是锅／内容这一层
@@ -58,7 +58,7 @@
                 var pot = entered && e.IsPot(occ!) ? occ : null;
                 var busy = e.IsBusy(s) || G.Running || G.CityBrowsing;
                 // Q582（选 B）：该位被别处占用但保留了未提交选择（Taken）时仍是这一位的放入层，来源区与提交条照留
-                var src = G.FireMenuTarget(out _, out _) ? SourceState(here, k, pot, busy) : null;
+                var src = G.FireMenuTarget(out _, out _) ? SourceState(fk, k, pot, busy) : null;
                 @* B45b（Q587 选 A）：主层只显示设施标题，不重复同名路径首段；进入工位／锅／内容子层后才显示实际存在的完整层级 *@
                 @if (level > 0)
                 {
@@ -76,7 +76,7 @@
                 @* FACPROC-A11：标题、路径、关闭在上，放入数量与提交按钮固定在菜单底部（不随内容滚动），中间内容区内部滚动 *@
                 <div class="sub-body fm-body" data-wheel="y">
                     @if (m.Lost != null) { <div class="risk fm-lost">@m.Lost</div> }
-                    <div class="fm-fire fire-detail" data-drop="@($"fire:{here}")" data-drop-level="card">
+                    <div class="fm-fire fire-detail" data-drop="@($"fire:{fk}")" data-drop-level="card">
                         <div class="lines fm-facts">
                             <div><span>剩余燃料</span><b>@(fac.FuelMinutes)/@(e.FuelCapOf(fac))分钟</b></div>
                             <div><span>本段受热</span><b class="@(hot ? "" : "warn-text")">@(hot ? "可以" : "火堆未燃烧，加工暂停")</b></div>
@@ -89,15 +89,15 @@
                             var woodWhy = G.FireWoodWhy(out _);
                             @* B51c2a2（S11 Q778／Q877／Q879 A）：主层「全部取出」——整锅连内容与直接烹饪食材等全部外层物一次放到本区地面；
                                可用时无悬停，被挡置灰、悬停写真实原因（Q871 B 门槛、空设施「没有可取出的物品。」）；带计划快照戳，双击第二下不再提交 *@
-                            var takeAllWhy = e.TakeAllBlocked(s, here, GameEngine.FireTakeAllId);
-                            var takeAllStamp = e.TakeAllStamp(s, here, GameEngine.FireTakeAllId);
+                            var takeAllWhy = e.TakeAllBlocked(s, fk, GameEngine.FireTakeAllId);
+                            var takeAllStamp = e.TakeAllStamp(s, fk, GameEngine.FireTakeAllId);
                             @* B60（S11／S14 §Q1030）：中央行动进度浮窗盖在本菜单上（遮罩期间）时，不显示投入木材的常驻禁用句和「全部取出」悬停原因——
                                背景禁用控件不作为读取提示的入口；不调换提示位置。浮窗退出后按届时状态照原规则显示 *@
                             var bgLocked = G.ProgressLock;
                             <div class="btn-row fm-quick">
                                 <FireQuickActions InMenu="true" />
                                 <button type="button" class="loc-btn res-btn fc-btn plain" data-pt="fire-take-all" disabled="@(G.Running || takeAllWhy != null)" title="@(bgLocked ? null : takeAllWhy)"
-                                        @onclick="(MouseEventArgs ev) => TakeAll(here, takeAllStamp, ev)">@GameEngine.TakeAllLabel</button>
+                                        @onclick="(MouseEventArgs ev) => TakeAll(fk, takeAllStamp, ev)">@GameEngine.TakeAllLabel</button>
                                 @if (woodWhy != null && !bgLocked) { <span class="tiny muted" data-pt="fire-wood-why">@woodWhy</span> }
                             </div>
                         }
@@ -107,11 +107,11 @@
                                 var si = i;
                                 var it = slots[si];
                                 var slotName = CardStates.FireSlotName(si);
-                                var lit = G.Highlights.Contains(GameEngine.FireSlotHighlight(here, si));
+                                var lit = G.Highlights.Contains(GameEngine.FireSlotHighlight(fk, si));
                                 var on = k == si;
                                 if (it == null)
                                 {
-                                    <div @key="@("empty" + si)" id="@GameSession.FireMenuSlotId(si)" class="fire-slot empty fm-slot @(on ? "on" : "") @(lit ? "fresh" : "")" data-drop="@($"fslot:{si}:{here}")" data-drop-level="hot"
+                                    <div @key="@("empty" + si)" id="@GameSession.FireMenuSlotId(si)" class="fire-slot empty fm-slot @(on ? "on" : "") @(lit ? "fresh" : "")" data-drop="@($"fslot:{si}:{fk}")" data-drop-level="hot"
                                          role="button" tabindex="0" aria-pressed="@on" title="@($"{slotName}：空位。点击选为放入目标；可拖入锅（最多1口）或可直烤的食材（只放这一位、1份）")"
                                          @onclick="() => G.FireMenuPickSlot(si)" @onkeydown="ev => Key(ev, () => G.FireMenuPickSlot(si))">
                                         <div class="fs-head"><b>@slotName</b><span class="muted">空位</span></div>
@@ -126,11 +126,11 @@
                                 }
                                 else
                                 {
-                                    var heating = e.FireSlotHeating(s, here, si);
+                                    var heating = e.FireSlotHeating(s, fk, si);
                                     @* Q557：占用的加工位同样是明确工位落点（fslot），非木材拖到这里只看这一位——被占即拒绝「加工位{序号}已被占用，请重新选择。」，不改投另一空位；
                                    卡面级落点，锅卡自己的卡面／水量条／食材区落点在里层优先 *@
                                 <div @key="it.InstanceId" id="@GameSession.FireMenuSlotId(si)" class="fire-slot fm-slot @(e.IsPot(it) ? "pot" : "food") @(on ? "on" : "") @(heating ? "st-busy" : "") @(lit ? "fresh" : "")"
-                                         data-drop="@($"fslot:{si}:{here}")" data-drop-level="card" role="button" tabindex="0" aria-pressed="@on" @onclick="() => G.FireMenuPickSlot(si)" @onkeydown="ev => Key(ev, () => G.FireMenuPickSlot(si))">
+                                         data-drop="@($"fslot:{si}:{fk}")" data-drop-level="card" role="button" tabindex="0" aria-pressed="@on" @onclick="() => G.FireMenuPickSlot(si)" @onkeydown="ev => Key(ev, () => G.FireMenuPickSlot(si))">
                                         <div class="fs-head"><b>@slotName</b><span class="muted">@e.FireSlotStatus(s, it)</span></div>
                                         @if (e.IsPot(it))
                                         {
@@ -213,18 +213,18 @@
     private void Close() => G.OpenPanel(null);
 
     /// <summary>B68：当前停在加工位里那口实际锅的子层（与正文同一判定：所选加工位里是锅且已进入）。</summary>
-    private bool PotLayer(string here)
+    private bool PotLayer(string fk)
     {
         var m = G.FireMenu;
         if (m == null || m.Slot is not int k || !m.Open) return false;
-        var slots = G.E.FireSlots(G.S, here);
+        var slots = G.E.FireSlots(G.S, fk);
         return k < slots.Count && slots[k] is { } occ && G.E.IsPot(occ);
     }
 
     private void ToggleCharcoal()
     {
         if (G.Pop is { Kind: "charcoal" }) G.ClosePop();
-        else G.OpenPop("charcoal", G.S.Ground, "fc-charcoal");
+        else G.OpenPop("charcoal", G.FireMenu?.FireKey ?? G.S.Ground, "fc-charcoal");
     }
 
     private static void Key(KeyboardEventArgs ev, Action act)
@@ -272,14 +272,14 @@
         DropSource.Parse($"card:{it.Owner}|{it.ItemId}|{it.InstanceId}")!;
 
     /// <summary>主层候选：经原预演能投向本设施至少一个真实合法落点（整卡燃料／加工位、锅装水、锅食材）；打火器等行动工具不算原料。</summary>
-    private bool MainOk(ItemInstance it, string here, ItemInstance? firePot)
+    private bool MainOk(ItemInstance it, string fk, ItemInstance? firePot)
     {
         // BM5b1 试玩修复（Q603／Q637）：来源范围确有木材就保留灰行——不看此刻能否加燃料（燃料接近上限时原因写真实容量句，见 GameSession.WoodMainWhy）
         if (it.ItemId == GameSession.WoodItemId) return true;
         var e = G.E;
         var s = G.S;
         var src = SrcOf(it);
-        var f = e.ResolveDrop(s, src, DropTarget.Parse($"fire:{here}")!);
+        var f = e.ResolveDrop(s, src, DropTarget.Parse($"fire:{fk}")!);
         if (f.Ok && f.Verb is DropVerb.AddFuel or DropVerb.PutInFire) return true;
         if (firePot == null) return false;
         var w = e.ResolveDrop(s, src, DropTarget.Parse($"potfill:{firePot.InstanceId}")!);
@@ -309,16 +309,16 @@
         public bool Show;
     }
 
-    private Src SourceState(string here, int? slot, ItemInstance? pot, bool busy)
+    private Src SourceState(string fk, int? slot, ItemInstance? pot, bool busy)
     {
         var s = G.S;
         var e = G.E;
         var m = G.FireMenu!;
-        var firePot = e.FirePot(s, here);
+        var firePot = e.FirePot(s, fk);
         var hasTarget = slot.HasValue;
         // Q582（选 B）：该位被别处占用但保留了未提交选择——不按占位逐行判定，提交时才重验
         var taken = m.Taken && hasTarget && pot == null;
-        var all = s.Items.Where(i => (i.IsCarried || i.Owner == here) && !i.InFacility && !i.InContainer && i.Count > 0)
+        var all = s.Items.Where(i => (i.IsCarried || i.Owner == m.Ground) && !i.InFacility && !i.InContainer && i.Count > 0)
             .OrderBy(i => i.IsCarried ? 0 : 1).ThenBy(i => i.ItemId).ThenBy(i => i.ExpiresAt ?? int.MaxValue).ThenBy(i => i.InstanceId).ToList();
         var rows = new List<Row>();
         // BM5b2（S14 Q642／Q643）：可堆叠物品按「来源组（随身／当前地面）× 物品 × 原卡侧」合成一行（组首＋本组可用合计、最近有效到期），
@@ -337,7 +337,7 @@
             .OrderBy(x => x.head.IsCarried ? 0 : 1).ThenBy(x => x.head.ItemId).ThenBy(x => x.head.ExpiresAt ?? int.MaxValue).ThenBy(x => x.head.InstanceId);
         foreach (var (it, count) in cands)
         {
-            if (!MainOk(it, here, firePot)) continue;
+            if (!MainOk(it, fk, firePot)) continue;
             string? why = null;
             // Q588：明确目标下用同一真实投放规则逐行判定（G.FireMenuBlockWhy）；未选目标沿 Q544 列料不判定。
             // BM5b1（Q603）：木材从主层起就灰显（同一判定给出「木材用于添加燃料；……」），加工位层／锅层仍是原各自拒绝句
@@ -345,7 +345,7 @@
             rows.Add(new Row(it, why, grouped.Contains(it.InstanceId) ? G.FireMenuSourceKey(it) : $"i:{it.InstanceId}", count));
         }
         var srcIt = m.SourceId is int sid ? e.FindItem(s, sid) : null;
-        if (srcIt != null && !(srcIt.IsCarried || srcIt.Owner == here)) srcIt = null;
+        if (srcIt != null && !(srcIt.IsCarried || srcIt.Owner == m.Ground)) srcIt = null;
         string? srcWhy = null;
         var max = srcIt != null && hasTarget && !taken ? MaxFor(srcIt, slot, pot, out srcWhy) : 0;
         if (busy) srcWhy = "行动进行中，暂不能整理物品";
@@ -483,10 +483,10 @@
     private void PickSource(ItemInstance it) => G.FireMenuPickSource(it);
 
     /// <summary>B51c2a2（Q877／Q879 A）：火堆「全部取出」——按打开时的计划快照戳提交，快照变化由内核回「物品已变，请重选。」；请求号绑定快照，连按同一快照只生效一次。</summary>
-    private void TakeAll(string here, string stamp, MouseEventArgs ev)
+    private void TakeAll(string fk, string stamp, MouseEventArgs ev)
     {
         if (ev.Detail > 1) return;
-        G.EngineDo(() => G.E.TakeAll(G.S, here, GameEngine.FireTakeAllId, stamp, "fire-takeall:" + stamp));
+        G.EngineDo(() => G.E.TakeAll(G.S, fk, GameEngine.FireTakeAllId, stamp, "fire-takeall:" + stamp));
     }
 
     /// <summary>BM5b1（Q601）：「移入锅（加工位{目标序号}）」——双击的第二下不再提交；请求号绑定这一份当前放入序，连按同一请求只生效一次。</summary>

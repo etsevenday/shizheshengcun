@@ -77,7 +77,7 @@ namespace Survival.Core.Engine
             var plan = new CookWaitPlan { LocationId = a.TargetId };
             // B41c2 试玩修复（P1）：暂停期间（休息、补给等）已完成的目标有完成回执但还没登记进 CookDone，同样算已完成——
             // 不再交给 AnalyzeCook 模拟（否则按内部编号显示、并把它算进预计剩余）
-            var cookFac = FacOf(s, a.TargetId);
+            var cookFac = a.Type == ActionType.WaitCook ? FireFac(s, a.TargetId) : FacOf(s, a.TargetId);   // B57a：等待加工绑定的那一座
             bool Receipted(string pid) => a.CookDone.Contains(pid)
                 || (cookFac != null && !cookFac.Processes.Any(x => x.ProcessId == pid) && cookFac.Completed.Any(x => x.StartsWith(pid + "@")));
             var open = a.CookTargets.Where(p => !Receipted(p)).ToList();

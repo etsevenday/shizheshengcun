@@ -59,7 +59,7 @@
         <ItemDetail Sel="sel" ReadOnly="@(Peek || G.InFireCrumbs(sel) != null || G.IsFacilityItemSel(sel))" PeekBatch="@Batch" />
         break;
     case SelectionKind.Facility:
-        <FireDetail />
+        <FireDetail FireId="@sel.Id" />
         break;
     case SelectionKind.Enemy when e.EnemyCardShowable(s, sel.Id):
         <EnemyDetail Sel="sel" />

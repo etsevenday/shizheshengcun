@@ -11,8 +11,9 @@
 @{
     var s = G.S;
     var e = G.E;
-    var here = s.Ground;
-    var fac = e.FacOf(s, here)!;
+    // B57a（Q981）：右栏选中的那一座（首座键为区 place，其余为火堆设施 ID）
+    var here = FireId != null && e.FireAt(s, FireId) is { } shown && shown.Place == s.Ground ? shown.Key : G.SelectedFireKey;
+    var fac = e.FireFac(s, here)!;
     var slots = e.FireSlots(s, here);
     var state = CardStates.FireStateText(fac);
     var hot = e.FireHot(s, here);
@@ -23,7 +24,7 @@
 @{
     var placeLine = e.LocName(s.CurrentLocation) + (s.CurrentZone == GameState.SafehouseZone ? " · 屋内" : e.SafehouseBuilt(s, s.CurrentLocation) ? " · 屋外" : "");
     var filled = slots.Count(x => x != null);
-    var crumbs = e.FireCrumbs(s, null);
+    var crumbs = e.FireCrumbs(s, null, null, here);
 }
 <div class="detail-scroll fire-detail rail-page" data-rail-type="@RailTypes.Facility">
     @if (crumbs.Count > 1) { <FireCrumbs Path="@crumbs" /> }
@@ -90,6 +91,9 @@
 </div>
 
 @code {
+    /// <summary>B57a（Q981）：要显示的那一座火堆的设施 ID（选中或悬停的设施卡）；null 为右栏选中的那一座。</summary>
+    [Parameter] public string? FireId { get; set; }
+
     /// <summary>加工位行的状态短句（内核 FireSlotStatus：锅为水量、食材数与加工状态，其余为加工状态；煅烧批写「煅烧木炭 · 」，Q343）。</summary>
     private string SlotState(ItemInstance it) => G.E.FireSlotStatus(G.S, it);
 }

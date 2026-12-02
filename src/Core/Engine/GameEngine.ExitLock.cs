@@ -198,8 +198,8 @@ namespace Survival.Core.Engine
                 }
                 case ActionType.WaitCook:
                 {
-                    var fac = FacOf(s, a.TargetId);
-                    if (fac == null || !HasFireAt(s, a.TargetId)) return LockedResumeVerdict.Perm(LockedTargetGone);
+                    var fac = FireFac(s, a.TargetId);   // B57a：等待加工绑定的那一座
+                    if (fac == null) return LockedResumeVerdict.Perm(LockedTargetGone);
                     var open = a.CookTargets.Where(p => !a.CookDone.Contains(p) && !fac.Completed.Any(x => x.StartsWith(p + "@"))).ToList();
                     if (CookWaitAllDone(s, a)) return new LockedResumeVerdict { Kind = LockedResumeKind.CookDone };   // B46（Q536）：空绑定不算全部完成
                     if (open.Any(p => !fac.Processes.Any(x => x.ProcessId == p))) return LockedResumeVerdict.Perm(LockedTargetGone);
@@ -255,7 +255,7 @@ namespace Survival.Core.Engine
         /// </summary>
         public bool CookWaitAllDone(GameState s, ActionState a)
         {
-            if (a.Type != ActionType.WaitCook || a.CookTargets.Count == 0 || FacOf(s, a.TargetId) is not FacilityState fac) return false;
+            if (a.Type != ActionType.WaitCook || a.CookTargets.Count == 0 || FireFac(s, a.TargetId) is not FacilityState fac) return false;
             return a.CookTargets.All(p => a.CookDone.Contains(p) || fac.Completed.Any(x => x.StartsWith(p + "@")));
         }
 
@@ -265,7 +265,7 @@ namespace Survival.Core.Engine
         /// </summary>
         private void FinishCookWaitNow(GameState s, ActionState a)
         {
-            var fac = FacOf(s, a.TargetId);
+            var fac = FireFac(s, a.TargetId);
             foreach (var pid in a.CookTargets.Where(p => !a.CookDone.Contains(p)).ToList())
                 if (fac != null && fac.Completed.Any(x => x.StartsWith(pid + "@"))) a.CookDone.Add(pid);
             ClearAction(s, a);

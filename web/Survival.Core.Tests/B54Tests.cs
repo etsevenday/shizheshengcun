@@ -244,7 +244,7 @@ public class B54Tests : TestBase
 
     // ───────────── Q788 建造完工地点失效 ─────────────
 
-    /// <summary>荒地外部区开建野外火堆（石块注入有限截止）；开工后本区已有火堆，完工复核失败。返回 (状态, 石块 R)。</summary>
+    /// <summary>荒地外部区开建野外火堆（石块注入有限截止）；开工后地点许可失效（未到访），完工复核失败。返回 (状态, 石块 R)。</summary>
     private (GameState s, int? r) WildFireSiteLost(int? stoneLeft)
     {
         var s = New();
@@ -255,7 +255,8 @@ public class B54Tests : TestBase
         E.CreateItems(s, "wood", 2, s.Ground);
         Start(s, ActionRequest.Craft("wild_fixed_fire", null, null, 1));
         var r = s.Items.First(i => i.ItemId == "stone" && i.ReservedBy == s.Main!.ActionId).ShelfPausedMinutes;
-        s.Locations["field"].Facility.FireBuilt = true;   // 开工后本区已有火源（每区一处）
+        // B57a 改起点（S09 文首 2026-11-18 Q981：同区已有火源不再挡完工）：改用“未实际到访”造完工地点失效
+        s.Locations["field"].Visited = false;
         Run(s);
         return (s, r);
     }

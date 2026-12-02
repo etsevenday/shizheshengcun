@@ -60,24 +60,11 @@ namespace Survival.Core.Engine
         /// 这个区有没有可用的火堆：外部区看地点配置（临时营地）、野外固定火堆已建成（Q173，B22e：外部区 FireBuilt）或部署着折叠柴炉；
         /// 屋内区看屋内火堆已建成。
         /// </summary>
-        public bool HasFireAt(GameState s, string place)
-        {
-            if (!TryPlace(place, out var loc, out var zone)) return false;
-            if (zone == ExteriorZone) return _locs[loc].HasFire || (s.Locations.TryGetValue(loc, out var ls) && (ls.Facility.FireBuilt || ls.Facility.StoveInstanceId.HasValue));
-            return s.Locations.TryGetValue(loc, out var l2) && l2.Safehouse != null && l2.Safehouse.Built && l2.Safehouse.Interior.FireBuilt;
-        }
+        /// <para>B57a（Q981）：键也可以是火堆设施 ID——只看这一座还在不在（见 <see cref="FireAt"/>）；区 place 为“区内有没有任一座火源”。</para>
+        public bool HasFireAt(GameState s, string place) => FireAt(s, place) != null;
 
-        /// <summary>所有现在有火堆的区（世界时钟统一推进：离开后照样燃烧、加工）。</summary>
-        public IEnumerable<string> FirePlaces(GameState s)
-        {
-            foreach (var kv in s.Locations)
-            {
-                if (!_locs.ContainsKey(kv.Key)) continue;
-                if (HasFireAt(s, kv.Key)) yield return kv.Key;
-                var inner = ZonePlace(kv.Key, SafehouseZone);
-                if (kv.Value.Safehouse != null && HasFireAt(s, inner)) yield return inner;
-            }
-        }
+        /// <summary>所有现在有火堆的区（去重；按区判断的效果用）。逐座推进用 <see cref="AllFires"/>。</summary>
+        public IEnumerable<string> FirePlaces(GameState s) => AllFires(s).Select(f => f.Place).Distinct();
 
         /// <summary>全部区的设施状态（外部区 + 已开工记录的安全屋屋内）。</summary>
         public IEnumerable<(string Place, FacilityState Fac)> AllFacilityStates(GameState s)

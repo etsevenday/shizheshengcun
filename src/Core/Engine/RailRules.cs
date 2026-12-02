@@ -104,9 +104,9 @@ namespace Survival.Core.Engine
             {
                 var floc = FacilityLocation(fid);
                 if (floc == null) return "";
-                var fac = FacOf(s, floc);
+                var fac = FireFac(s, fid);   // B57a（Q981）：物品所在的那一座
                 var name = fac == null ? "火堆" : CardStates.FireName(fac);
-                var k = FireSlots(s, floc).FindIndex(x => x != null && x.InstanceId == i.InstanceId);
+                var k = FireSlots(s, fid).FindIndex(x => x != null && x.InstanceId == i.InstanceId);
                 return k < 0 ? name : $"{name}／加工位{k + 1}";
             }
             if (ItemInstance.TryDrying(i.Owner, out _, out var dslot)) return $"晾制架工位{dslot + 1}";

@@ -109,15 +109,17 @@
 
         @* 暂停层点火（系统策划总册 v1.0 Q5-3，S01 §7、S09 §6）：主行动暂停、不在移动途中、当地火堆未燃烧时，选一把具体打火器开始 5 分钟点火维护；
            结束仍回到暂停，主行动要明确继续。移动途中、战斗中不提供。 *@
-        @if (!travel && e.HasFireAt(s, s.Ground) && !e.FacOf(s, s.Ground)!.FireLit)
+        @* B57a（S09 Q981）：同区多座火堆／柴炉时每座未燃的各一组（请求带这一座的键，首座写 null 沿旧口径） *@
+        @foreach (var pfire in travel ? Enumerable.Empty<FireRef>() : e.FiresIn(s, s.Ground).Where(f => !f.Fac.FireLit).ToList())
         {
-            var fac = e.FacOf(s, s.Ground)!;
-            var opts = e.IgniteToolOptions(s);
+            var fac = pfire.Fac;
+            var pfid = GameEngine.NullIfPlace(pfire.Key);
+            var opts = e.IgniteToolOptions(s, pfire.Key);
             <h3 style="margin:4px 0 0;font-weight:500">点燃火堆 · @(e.ZoneName(s, s.Ground))（燃料@(fac.FuelMinutes)分钟）</h3>
             <div class="supply-grid">
                 @foreach (var o in opts)
                 {
-                    var req = ActionRequest.Ignite(o.InstanceId);
+                    var req = ActionRequest.Ignite(o.InstanceId, pfid);
                     var p = G.Preview(req);
                     <button class="secondary supply-btn" disabled="@(!o.Usable || busy)" title="@(o.Reason ?? "选定这把打火器，开始5分钟点火；结束后主行动仍暂停")" @onclick="() => Sub(req)">
                         <span class="ir-icon">@Icons.Markup(o.ItemId)</span><span class="sb-name">用@(o.Name)点火·@(e.Config.Fire.IgniteMinutes)分钟</span>
@@ -125,7 +127,7 @@
                     </button>
                 }
             </div>
-            @if (e.IgniteNoToolReason(s) is string noTool) { <div class="risk none">@noTool</div> }
+            @if (e.IgniteNoToolReason(s, pfire.Key) is string noTool) { <div class="risk none">@noTool</div> }
         }
 
         @* 继续/退出统一在中间的中央推进条（S14 §11.2）；这里只写清退出后果。B41c2（Q506）：锁定行动不写退出后果行 *@

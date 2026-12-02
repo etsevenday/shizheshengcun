@@ -123,8 +123,8 @@ namespace Survival.Core.Engine
                 case ActionType.WaitCook:
                 {
                     // 只验原绑定工序：不把后来放进火堆的新物品加进目标；已完成的保留成果，不重做
-                    var fac = FacOf(s, a.TargetId);
-                    if (fac == null || !HasFireAt(s, a.TargetId)) return ResumeTargetGone;
+                    var fac = FireFac(s, a.TargetId);   // B57a：等待加工绑定的那一座
+                    if (fac == null) return ResumeTargetGone;
                     var open = a.CookTargets.Where(p => !a.CookDone.Contains(p) && !fac.Completed.Any(x => x.StartsWith(p + "@"))).ToList();
                     // B46（Q536）：原非空绑定目标全部有完成回执时可以继续，由 Resume 直接走原正常完成；空绑定仍沿原拒绝
                     if (open.Count == 0) return CookWaitAllDone(s, a) ? null : ResumeCookAllDone;

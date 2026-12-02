@@ -160,7 +160,7 @@ public class BM4aPanelReturnTests : TestBase
     {
         var stack = Web("Services", "GameSession.PanelStack.cs");
         var block = Slice(stack, "private string? PanelRestoreBlock(string p)", "private void RestorePanel(");
-        Assert.That(block, Does.Contain("!E.HasFireAt(S, m.Ground)").And.Contain("return GameEngine.FacReturnGoneText;"));
+        Assert.That(block, Does.Contain("!E.HasFireAt(S, m.FireKey)").And.Contain("return GameEngine.FacReturnGoneText;"));
         Assert.That(block, Does.Contain("E.WorkspaceHere(S, w.Key) == null) return GameEngine.WorkspaceGoneText;"), "B35a1（Q594）：工作区按稳定身份重验，失效写「该设施已不可用，请重新选择。」");
         var restore = Slice(stack, "private void RestorePanel(string p)", "private void DropPanelState(");
         Assert.That(restore, Does.Contain("m.Minute = int.MinValue;"), "下层期间被别处用掉的来源按变化处理");

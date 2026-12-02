@@ -260,7 +260,8 @@ public sealed partial class GameSession
                 return (place == ItemInstance.Carried || place == S.Ground) && E.PotLiquids(S, pid).Any(l => l.ItemId == sel.Id);
             }
             case SelectionKind.Facility:
-                return E.HasFireAt(S, S.Ground) && sel.Id == GameEngine.FireIdOf(S.Ground);
+                // B57a（Q981）：同区任一座火堆／柴炉（按设施 ID 只认这一座）
+                return E.FireAt(S, sel.Id) is { } f && f.Place == S.Ground && f.Id == sel.Id;
             case SelectionKind.Enemy:
                 // B41e1：按卡键（当前地点、当前区域可操作的卡）
                 return E.EnemyCardHere(S, sel.Id) != null;

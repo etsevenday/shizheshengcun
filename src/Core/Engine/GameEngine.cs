@@ -542,7 +542,7 @@ namespace Survival.Core.Engine
                     return ValidateFuse(s, r, plan, allowGround);
 
                 case ActionType.WaitCook:
-                    return ValidateCookWait(s, plan);
+                    return ValidateCookWait(s, plan, r);
 
                 case ActionType.Wait:
                     if (plan.IsSub) return "暂停中只能补给、休息或点火维护";
@@ -652,8 +652,13 @@ namespace Survival.Core.Engine
                 case ActionType.Ignite:
                 {
                     if (plan.TravelPaused) return "移动途中无法点火";
-                    if (!HasFireAt(s, ground)) return "这里没有火堆";
-                    if (groundFac.FireLit) return "火堆已在燃烧";
+                    // B57a（Q981）：点所选那一座（r.FireId；没给为当前区第一座），失效按真实原因拒绝、不改点另一座
+                    var igFire = FireAt(s, r.FireId ?? ground);
+                    if (igFire == null) return "这里没有火堆";
+                    if (igFire.Place != ground) return "异地不能操作火堆";
+                    var igFac = igFire.Fac;
+                    plan.TargetId = igFire.Key;
+                    if (igFac.FireLit) return "火堆已在燃烧";
                     // 点火必须指定一把打火器：拖到火堆即指定，按钮点火也要先选（策划答复 2026-10-24 第 1 条）
                     if (!r.InstanceId.HasValue)
                         return AccessibleTool(s, "lighter") == null ? "缺少打火器（需随身或在当前地面）" : "请选择要使用的打火器";
@@ -666,7 +671,7 @@ namespace Survival.Core.Engine
                     // v0.6 §05：每次成功点火磨损1，耐久不足一次磨损时拒绝（可维护或换一把）
                     if (!HasWear(lighter, LighterWear)) return $"这把打火器耐久不足（{DurabilityText(lighter)}），请维护或换一把";
                     plan.Lighter = lighter;
-                    var fuel = groundFac.FuelMinutes;
+                    var fuel = igFac.FuelMinutes;
                     if (fuel < Config.Fire.MinFuelToIgnite)
                     {
                         if (fuel == 0 && AvailableCount(s, "wood", true) > 0) plan.IgniteConsumesWood = true;
@@ -1010,7 +1015,7 @@ namespace Survival.Core.Engine
                     break;
                 case ActionType.Ignite:
                 {
-                    var fac = FacOf(s, s.Ground)!;
+                    var fac = FireFac(s, p.TargetId)!;   // B57a（Q981）：点的是校验时选定的那一座
                     if (p.IgniteConsumesWood)
                     {
                         var wood = UsableBatches(s, "wood", true).First();

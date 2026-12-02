@@ -180,9 +180,9 @@ namespace Survival.Core.Engine
         {
             var c = Config.WorkFactors;
             double f = 1;
-            var fac = FacOf(s, s.Ground) ?? s.Locations[s.CurrentLocation].Facility;
             var night = !IsDaylight(s.GameMinute);
-            var lit = type != ActionType.Travel && fac.FireLit;
+            // B57a（Q981“原用于判断所在区有无可用火源的效果仍按有无判定”）：区内任一座燃烧即有照明
+            var lit = type != ActionType.Travel && (FacOf(s, s.Ground) == null ? s.Locations[s.CurrentLocation].Facility.FireLit : AnyFireLitAt(s, s.Ground));
             if (night && !lit)
             {
                 f *= c.Night;
@@ -490,8 +490,10 @@ namespace Survival.Core.Engine
 
         private void BurnFires(GameState s)
         {
-            foreach (var (place, f) in AllFacilityStates(s).ToList())
+            // B57a（Q981）：逐座燃烧（同区多座各自扣燃料、各自熄灭）
+            foreach (var fr in AllFires(s).ToList())
             {
+                var (place, f) = (fr.Place, fr.Fac);
                 if (!f.FireLit) continue;
                 f.FuelMinutes -= Tick;
                 if (f.FuelMinutes <= 0)
@@ -655,7 +657,7 @@ namespace Survival.Core.Engine
                 case ActionType.Ignite:
                 {
                     ClearAction(s, a);
-                    var f = FacOf(s, s.Ground)!;
+                    var f = FireFac(s, IgniteTargetFire(s, a) ?? s.Ground) ?? FacOf(s, s.Ground)!;   // B57a（Q981）：点的那一座
                     // 成功点火磨损打火器（v0.6 §05）；点火不可取消，完成即成功
                     var lighter = a.ToolInstanceId.HasValue ? FindItem(s, a.ToolInstanceId.Value) : null;
                     var worn = lighter != null ? "；" + Wear(lighter, LighterWear) : "";

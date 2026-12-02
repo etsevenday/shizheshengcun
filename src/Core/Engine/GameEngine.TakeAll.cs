@@ -178,7 +178,8 @@ namespace Survival.Core.Engine
         /// </summary>
         private string? FireTakeGate(GameState s, string place)
         {
-            if (FacilityTakeBlocked(s, place, FireBattleText) is string why) return why;
+            // B57a（Q981）：place 可为火堆键（同区多座时只取这一座）
+            if (FacilityTakeBlocked(s, FirePlaceOf(place), FireBattleText) is string why) return why;
             return HasFireAt(s, place) ? null : TakeEmptyText;
         }
 
@@ -203,7 +204,7 @@ namespace Survival.Core.Engine
             var plan = FireTakePlan(s, place);
             if (plan.Count == 0) return ActionResult.Fail(TakeEmptyText);
             var pots = new HashSet<int>(plan.Where(IsPot).Select(i => i.InstanceId));
-            var touched = FacOf(s, place)!.Processes
+            var touched = FireFac(s, place)!.Processes
                 .Where(p => (p.PotInstanceId is int pid && pots.Contains(pid)) || plan.Any(i => !IsPot(i) && TouchesItem(p, i.InstanceId)))
                 .ToList();
             // 同单件取出（Q16／Q610／Q641）：受热保护且原保质已过的目标在取出事务里转为腐败物
@@ -217,6 +218,7 @@ namespace Survival.Core.Engine
                 .Where(x => x.Item != null && x.Item.InContainer)
                 .ToList();
             var moved = new List<(string Name, int Count)>();
+            place = FirePlaceOf(place);   // B57a：放到这一座所在区地面
             foreach (var it in plan)
             {
                 moved.Add((lost.Contains(it.InstanceId) ? ItemName(SpoiledMatterId) : ItemName(it.ItemId), it.Count));

@@ -39,7 +39,9 @@ public class B17CampingTests : TestBase
         var fac = s.Locations["w19_survey"].Facility;
         Assert.That((fac.FacilityId, fac.FireLit, fac.FuelMinutes, E.FuelCapOf(fac)), Is.EqualTo(("w19_survey:fire", false, 0, 60)));
         Assert.That(E.DoInstant(s, InstantRequest.Pickup(stove.InstanceId, 1)).Reason, Does.Contain("先收起"));
-        Assert.That(E.CanStart(s, GameEngine.Deploy(E.CreateItems(s, "folding_stove", 1, ItemInstance.Carried).Single())), Does.Contain("已经部署"));
+        // B57a 改断言出处：S09 文首 2026-11-18 Q981（取代 Q173 区域火源唯一）——另一件柴炉照常可部署；同一件已部署的不能再部署
+        Assert.That(E.CanStart(s, GameEngine.Deploy(E.CreateItems(s, "folding_stove", 1, ItemInstance.Carried).Single())), Is.Null);
+        Assert.That(E.CanStart(s, GameEngine.Deploy(stove)), Is.EqualTo("该物品已被预留"));
 
         // 燃料上限 60：投 2 份木材拒绝，1 份可以
         s.Items.RemoveAll(i => i.ItemId == "wood");

@@ -245,7 +245,8 @@ public class B32fTests : TestBase
         // BM2（Q496）：悬停改为正式句 ShellKeys.MenuHover
         Assert.That(Web("Components", "GameScreen.razor"), Does.Contain("data-menu-key aria-keyshortcuts=\"Escape\" title=\"@ShellKeys.MenuHover\" @onclick=\"ToggleMenu\""));
         var screen = Web("Components", "GameScreen.razor");
-        Assert.That(screen, Does.Contain("@if (G.IgniteMenuOpen && !battleUi && e.HasFireAt(s, s.Ground) && !e.FacOf(s, s.Ground)!.FireLit) { <IgniteMenu /> }"), "点火盘原失效条件不变");
+        // B57a 改期望（S09 文首 2026-11-18 Q981 同区多座火堆／柴炉各按具体实例办理：菜单与卡按这一座的火堆键 fk／FireKey）：原条件「e.HasFireAt(s, s.Ground) && !e.FacOf(s, s.Ground)!.FireLit」改为盘点的那一座（G.IgniteFireKey）仍在当前区且未燃
+        Assert.That(screen, Does.Contain("@if (G.IgniteMenuOpen && !battleUi && e.FireAt(s, string.IsNullOrEmpty(G.IgniteFireKey) ? s.Ground : G.IgniteFireKey) is { } igFire && igFire.Place == s.Ground && !igFire.Fac.FireLit) { <IgniteMenu /> }"), "点火盘原失效条件不变");
     }
 
     // ───────────── Q396 系统说明「就近执行与浮窗」 ─────────────

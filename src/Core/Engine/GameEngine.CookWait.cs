@@ -58,13 +58,15 @@ namespace Survival.Core.Engine
         /// 空锅、仅成品、只存放、缺水、首次受热前就会腐败的列入未纳入及原因（Q16：能取得受热保护的新鲜食材不因熟前过原期限排除）。预计时间按当前燃料模拟，并行取最晚完成；燃料不足明确说明。
         /// 只读：在副本上模拟，不推进真实时间、不改真实随机。
         /// </summary>
-        public CookWaitPlan PreviewCookWait(GameState s)
+        public CookWaitPlan PreviewCookWait(GameState s, string? fireKey = null)
         {
-            var loc = s.Ground;
+            // B57a（Q981）：等所选那一座（没给为当前区第一座）
+            var fire = FireAt(s, fireKey ?? s.Ground);
+            var loc = fire?.Key ?? s.Ground;
             var plan = new CookWaitPlan { LocationId = loc, BodyRates = Config.HourlyRates[RateKeyFor(ActionType.WaitCook)].Copy() };
-            if (!HasFireAt(s, loc)) { plan.Reason = "这里没有火堆"; return plan; }
+            if (fire == null || fire.Place != s.Ground) { plan.Reason = "这里没有火堆"; return plan; }
             AnalyzeCook(s, loc, null, plan);
-            plan.Reason = Validate(s, ActionRequest.WaitCook(), out _);
+            plan.Reason = Validate(s, ActionRequest.WaitCook(fireKey), out _);
             plan.Ok = plan.Reason == null;
             return plan;
         }
@@ -85,7 +87,7 @@ namespace Survival.Core.Engine
             c.SimCopy = true;
             SimReadDialogues(c);
             SyncFacility(c, loc);
-            var fac = FacOf(c, loc)!;
+            var fac = FireFac(c, loc)!;   // B57a：loc 为火堆键
             var candidates = bound != null
                 ? bound.ToList()
                 : fac.Processes.Where(p => { var t = FindItem(c, p.TargetInstanceId); return t != null && !IsSpoiled(c, t); }).Select(p => p.ProcessId).ToList();
@@ -149,14 +151,14 @@ namespace Survival.Core.Engine
             var c = src.Clone();
             c.SuppressEnemyApproach = true;   // B41b：模拟副本里敌踪不抽、不扣、不开战
             c.SimCopy = true;
-            var fac = FacOf(c, loc)!;
+            var fac = FireFac(c, loc)!;
             if (infiniteFuel) { fac.FireLit = true; fac.FuelMinutes = Config.Fire.MaxFuelMinutes * 1000; }
             c.Sub = null;
             c.Battle = null;
             c.Main = new ActionState
             {
                 ActionId = -1, Type = ActionType.Wait, PlannedMinutes = int.MaxValue / 2, Label = "模拟等待",
-                SourceLocation = loc, StartMinute = c.GameMinute, EncounterRoll = 1,
+                SourceLocation = FirePlaceOf(loc), StartMinute = c.GameMinute, EncounterRoll = 1,
             };
             var t0 = c.GameMinute;
             var open = new List<string>(pids);
@@ -212,12 +214,14 @@ namespace Survival.Core.Engine
         // ───────────── 行动：开始校验、每段检查、结束 ─────────────
 
         /// <summary>Validate 的等待烹饪分支：空闲、本地有燃烧的火堆、下一段燃料有效（开发假设 A8）、至少一个可完成的目标。</summary>
-        private string? ValidateCookWait(GameState s, Plan plan)
+        private string? ValidateCookWait(GameState s, Plan plan, ActionRequest r)
         {
             if (plan.IsSub) return LockedMainPaused(s) ? LockedPausedBusy : "主行动暂停中：请先退出原行动再等待加工";   // B41c2（Q526）
-            var here = s.Ground;
-            if (!HasFireAt(s, here)) return "这里没有火堆";
-            var fac = FacOf(s, here)!;
+            // B57a（Q981）：等所选那一座（r.FireId；没给为当前区第一座），绑定这一座的键
+            var fire = FireAt(s, r.FireId ?? s.Ground);
+            if (fire == null || fire.Place != s.Ground) return "这里没有火堆";
+            var here = fire.Key;
+            var fac = fire.Fac;
             if (!fac.FireLit) return "火堆未燃烧：请先点火（等待加工不会自动点火）";
             if (fac.FuelMinutes < Tick) return "火堆燃料不够下一段，请先投入木材（等待加工不会自动加木）";
             var info = new CookWaitPlan { LocationId = here };
@@ -238,7 +242,7 @@ namespace Survival.Core.Engine
         private bool CookWaitStoppedBeforeSegment(GameState s, ActionState a)
         {
             if (a.Type != ActionType.WaitCook || FireHot(s, a.TargetId)) return false;
-            var f = FacOf(s, a.TargetId) ?? new FacilityState();
+            var f = FireFac(s, a.TargetId) ?? new FacilityState();
             StopCookWait(s, a, f.FireLit ? "火堆燃料不够下一段" : "火堆已熄灭");
             return true;
         }
@@ -251,7 +255,7 @@ namespace Survival.Core.Engine
         {
             completed = false;
             var loc = a.TargetId;
-            var fac = FacOf(s, loc) ?? new FacilityState();
+            var fac = FireFac(s, loc) ?? new FacilityState();
             foreach (var pid in a.CookTargets.Where(p => !a.CookDone.Contains(p)).ToList())
             {
                 if (fac.Processes.Any(p => p.ProcessId == pid)) continue;
@@ -262,7 +266,7 @@ namespace Survival.Core.Engine
             if (open.Count == 0)
             {
                 ClearAction(s, a);
-                Emit(s, GameEventKind.ActionCompleted, $"等待加工结束：{LocName(loc)}火堆{a.CookTargets.Count}项加工全部完成，成品留在原位（{Clock.Duration(a.ElapsedMinutes)}）。");
+                Emit(s, GameEventKind.ActionCompleted, $"等待加工结束：{LocName(FirePlaceOf(loc))}火堆{a.CookTargets.Count}项加工全部完成，成品留在原位（{Clock.Duration(a.ElapsedMinutes)}）。");
                 completed = true;
                 return true;
             }

@@ -71,7 +71,7 @@ namespace Survival.Core.Engine
             if (per <= 0) return "不给经验";
             var basic = $"完成后{SkillName(Cooking)}经验+{per}（{CookTotalCapText}）";
             if (SkillMaxed(s, Cooking)) return basic;
-            var loc = PotFireLocation(pot);
+            var loc = PotFireKey(pot);   // B57a（Q981）：锅所在那一座
             var finish = loc != null && FireHot(s, loc) ? s.GameMinute + pc.HeatMinutes : s.GameMinute;
             var day = Clock.Day(finish);
             var room = CookTotalRoom(s.Player, day);
@@ -156,8 +156,9 @@ namespace Survival.Core.Engine
                 taken.Add($"{(inst.IsCarried ? "随身" : "地面")}{ItemName(inst.ItemId)}×{take}（辅料）");
                 for (var k = 0; k < take; k++) aux.Add(MoveOne(s, inst, owner).InstanceId);
             }
-            var here = s.Ground;
-            var fac = FacOf(s, here)!;
+            // B57a（Q981）：进程挂在锅所在的那一座火堆
+            var fire = FireAt(s, PotFireKey(pot)!)!;
+            var fac = fire.Fac;
             fac.Processes.Add(new FacilityProcess
             {
                 ProcessId = $"{pc.Id}#{s.NextProcessSeq++}",
@@ -171,7 +172,7 @@ namespace Survival.Core.Engine
                 InputInstanceIds = inputs,
                 AuxInstanceIds = aux,
             });
-            SyncFacility(s, here);
+            SyncFacility(s, fire.Id);
             Emit(s, GameEventKind.Info, $"在{ItemName(pot.ItemId)}里开做{rc.Name}：投入{string.Join("、", taken)}，预留锅里{ItemName(pc.RequiredLiquid ?? "clean_water")}{pc.WaterCostMl}毫升；"
                                         + $"需{pc.HeatMinutes}有效受热分钟，完成得{ItemName(pc.OutputId)}×{pc.OutputCount}，留在锅里。");
             UpdateFlags(s);
@@ -183,7 +184,7 @@ namespace Survival.Core.Engine
         {
             var pc = Process(p.RecipeId);
             var pot = p.PotInstanceId.HasValue ? FindItem(s, p.PotInstanceId.Value) : null;
-            if (pot == null || pot.Owner != FireOwner(loc) || p.InputInstanceIds == null) return false;
+            if (pot == null || pot.Owner != FireOwnerAt(s, loc) || p.InputInstanceIds == null) return false;
             var owner = ItemInstance.ContainerOwner(pot.InstanceId);
             var want = pc.FoodInputs.SelectMany(kv => Enumerable.Repeat(kv.Key, kv.Value)).OrderBy(x => x).ToList();
             var have = p.InputInstanceIds.Select(id => FindItem(s, id)).ToList();
@@ -198,6 +199,7 @@ namespace Survival.Core.Engine
         /// <summary>作废一个锅食谱进程：辅料退回该火堆地面（主食材仍在锅里，由玩家取出）；进度清零、保护解除。返回退回说明。</summary>
         private void AbandonPotRecipe(GameState s, string loc, FacilityProcess p)
         {
+            loc = FirePlaceOf(loc);   // B57a：loc 可为火堆键，辅料退回该座所在区地面
             foreach (var id in p.AuxInstanceIds ?? new List<int>())
             {
                 var it = FindItem(s, id);
@@ -238,7 +240,7 @@ namespace Survival.Core.Engine
         {
             var pc = Process(p.RecipeId);
             var name = _recipes[pc.RecipeId!].Name;
-            var loc = p.PotInstanceId.HasValue && FindItem(s, p.PotInstanceId.Value) is ItemInstance pot ? PotFireLocation(pot) : null;
+            var loc = p.PotInstanceId.HasValue && FindItem(s, p.PotInstanceId.Value) is ItemInstance pot ? PotFireKey(pot) : null;
             if (loc == null) return $"{name}：锅不在火堆上";
             if (p.InputInstanceIds!.Any(id => FindItem(s, id) is ItemInstance x && IsSpoiled(s, x))) return $"{name}：原料已腐败，不再加工";
             if (p.ReservedWaterMl < pc.WaterCostMl) return $"{name}：待{ItemName(pc.RequiredLiquid ?? "")}{pc.WaterCostMl}毫升";

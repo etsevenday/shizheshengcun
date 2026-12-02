@@ -6,18 +6,21 @@
    整张卡面仍是 fire: 落点（木材投料、打火器直接点火、锅和生块根进空加工位）。
    选中火堆里的锅、水或食材时，本卡带 id="card-sel" 作为选卡操作盘的来源（原先锅卡嵌在火堆卡里，来源滚出或消失时照原规则收盘）。
    B45（S14「设施加工改在中央次级菜单操作」、Q546）：点卡主体打开中央加工菜单（G.OpenFireMenu），悬停仍只看右栏；卡上投木／点燃／熄灭／等待加工
-   阻止冒泡、语义不变。火堆内容不再用选卡盘执行，本卡 id 固定 fire-card（关闭菜单后焦点回这里）。 *@
+   阻止冒泡、语义不变。火堆内容不再用选卡盘执行，本卡 id 固定 fire-card（关闭菜单后焦点回这里）。
+   B57a（S09 文首 2026-11-18 Q981）：同区多座火堆／柴炉各一张卡（FireKey），首座 id 仍为 fire-card，追加的一座为 fire-card-{序号}（GameSession.FireCardDomId）；
+   投木、点燃、熄灭、等待加工、落点与加工菜单都只作用于这一座。 *@
 @{
     var s = G.S;
     var e = G.E;
-    var here = s.Ground;   // B17：当前所在区（外部或安全屋屋内）的火堆
-    var fac = e.FacOf(s, here)!;
+    // B17：当前所在区（外部或安全屋屋内）的火堆；B57a（S09 Q981）：同区多座火堆／柴炉各一张卡，FireKey 为这一座的键（首座为区 place）
+    var here = FireKey ?? s.Ground;
+    var fac = e.FireFac(s, here)!;
     var slots = e.FireSlots(s, here);
     var state = CardStates.FireStateText(fac);
     var name = CardStates.FireName(fac);
-    var fireId = GameEngine.FireIdOf(here);
+    var fireId = e.FireIdAt(s, here);
     var selected = G.Selected.Kind == SelectionKind.Facility && G.Selected.Id == fireId;
-    var childSelected = G.SelectedInFire != null;
+    var childSelected = G.SelectedInFire is { Count: > 0 } inFire && inFire[0].FireId == fireId;   // B57a：只亮所选内容所在的那一座
     var full = slots.Count > 0 && slots.All(x => x != null);
     // Q368：成品落在加工位而右栏没在看这只火堆时，亮火堆卡一次
     var fresh = !selected && !childSelected && G.Highlights.Any(h => h.StartsWith($"slot:fire:{here}:", StringComparison.Ordinal));
@@ -27,15 +30,20 @@
         : fac.FireBuilt ? "野外固定火堆（不能拾取或拆除，不挡遭遇）。悬停查看信息，点击打开加工菜单。木材、打火器、锅和生块根可拖到卡上。"
         : "悬停查看信息，点击打开加工菜单。木材、打火器、锅和生块根可拖到卡上。";
 }
-<ObjectCard Ink2="true" Id="fire-card" PeekId="@Peek.Sel(SelectionKind.Facility, GameEngine.FireIdOf(here))" CssClass="@(fac.FireLit ? "k2-fire lit" : "k2-fire")" Title="@name"
+<ObjectCard Ink2="true" Id="@GameSession.FireCardDomId(fireId)" PeekId="@Peek.Sel(SelectionKind.Facility, fireId)" CssClass="@(fac.FireLit ? "k2-fire lit" : "k2-fire")" Title="@name"
             Badge="@state" BadgeClass="@(fac.FireLit ? "lit" : "")" Badge2="@(full ? CardStates.FireSlotsFull : null)"
             Selected="@(selected || childSelected)" Busy="@e.FireHeating(s, here)" Fresh="@fresh"
             Sub="@CardStates.FireFuelSub(e, fac)" Tooltip="@tip" AriaLabel="@($"{name}，{state}，燃料{fac.FuelMinutes}分钟")"
-            DataDrop="@($"fire:{here}")" OnClick="G.OpenFireMenu">
+            DataDrop="@($"fire:{here}")" OnClick="() => G.OpenFireMenu(here)">
     <Art>@Icons.Markup(ArtCatalog.FireKey(fac.FireLit, fac.StoveInstanceId.HasValue))</Art>
     <Line2><div class="fuel-track"><i style="width:@(fac.FuelMinutes * 100 / Math.Max(1, e.FuelCapOf(fac)))%"></i></div></Line2>
     <Footer>
         @* B45b（Q581）：卡面快捷入口与火堆加工菜单主层同一组件（FireQuickActions），按钮原句、条件、原因、工具选择、耗时与结算同源 *@
-        <FireQuickActions />
+        <FireQuickActions FireKey="@here" />
     </Footer>
 </ObjectCard>
+
+@code {
+    /// <summary>B57a（Q981）：这张卡对应的那一座火堆的键（首座为区 place，其余为火堆设施 ID）；null 为当前区第一座。</summary>
+    [Parameter] public string? FireKey { get; set; }
+}

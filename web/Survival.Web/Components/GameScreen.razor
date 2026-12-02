@@ -146,7 +146,7 @@
             @* B29：给同行者吃喝的局部盘，开着时选卡浮窗让位 *@
             <FeedPop />
             @* 点火工具菜单：锚定在火堆卡“点燃”按钮旁的浮窗，不在卡内撑高设施行（试玩修复 B1） *@
-            @if (G.IgniteMenuOpen && !battleUi && e.HasFireAt(s, s.Ground) && !e.FacOf(s, s.Ground)!.FireLit) { <IgniteMenu /> }
+            @if (G.IgniteMenuOpen && !battleUi && e.FireAt(s, string.IsNullOrEmpty(G.IgniteFireKey) ? s.Ground : G.IgniteFireKey) is { } igFire && igFire.Place == s.Ground && !igFire.Fac.FireLit) { <IgniteMenu /> }
         </div>
 
         @* 旧档非法同类双武器整理先于超五卡整理（B3 H8）；两者都只在安全空闲出现 *@

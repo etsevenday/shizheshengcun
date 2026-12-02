@@ -109,7 +109,8 @@ public class BM5b1FacMenuTests : TestBase
         // 内容变化核对不经过换目标（Q582 被占位保留草稿不变）
         Assert.That(Slice(fac, "private void ReconcileFireMenu()", "public bool FireMaintBlocked"), Does.Not.Contain("FireMenuRetarget();"));
         var menu = Web("Components", "FireMenu.razor");
-        Assert.That(menu, Does.Contain("var all = s.Items.Where(i => (i.IsCarried || i.Owner == here) && !i.InFacility && !i.InContainer && i.Count > 0)"), "来源区不列工位内容");
+        // B57a 改期望（S09 文首 2026-11-18 Q981 同区多座火堆／柴炉各按具体实例办理：菜单与卡按这一座的火堆键 fk／FireKey）：原 i.Owner == here——来源仍是随身与当前地面（菜单的 m.Ground），here 改名 fk 专指火堆键
+        Assert.That(menu, Does.Contain("var all = s.Items.Where(i => (i.IsCarried || i.Owner == m.Ground) && !i.InFacility && !i.InContainer && i.Count > 0)"), "来源区不列工位内容");
     }
 
     /// <summary>Q601-A03：主层明确移入锅一次 0 分钟移物：源位释放、直烤进度／保护不继承、期限不刷新，锅内旧工序不重置；去重不重复日志。</summary>
@@ -428,7 +429,7 @@ public class BM5b1FacMenuTests : TestBase
         // 壳：主层只在走到木材分支（或无原因）时换主层句，其他原拒绝句保持；灰行仍不可选、不可拖
         var fac = Web("Services", "GameSession.FacMenu.cs");
         var main = Slice(fac, "private string WoodMainWhy(ItemInstance it)", "/// <summary>BM5b1（Q603）");
-        Assert.That(main, Does.Contain("E.MaxPutInFire(S, it, out var why);"));
+        Assert.That(main, Does.Contain("E.MaxPutInFire(S, it, out var why, null, GameEngine.NullIfPlace(fk));"));   // B57a 改期望（S09 文首 2026-11-18 Q981 同区多座火堆／柴炉各按具体实例办理：菜单与卡按这一座的火堆键 fk／FireKey）：原 E.MaxPutInFire(S, it, out var why);
         Assert.That(main, Does.Contain("if (why != null && !why.StartsWith(GameEngine.WoodIsFuelNote, StringComparison.Ordinal)) return why;"));
         Assert.That(main, Does.Contain("return GameEngine.WoodSourceWhy;"));
         Assert.That(Slice(fac, "public string? FireMenuBlockWhy(ItemInstance it)", "public const string WoodItemId"), Does.Contain("if (slot == null) return it.ItemId == WoodItemId ? WoodMainWhy(it) : null;"));
@@ -459,7 +460,8 @@ public class BM5b1FacMenuTests : TestBase
         Assert.That(potWhy, Is.EqualTo("木材不能放进锅里"));
         // 壳：木材不经「能否加燃料」预演过滤；主层原因在木材分支内先看燃料容量
         var menu = Web("Components", "FireMenu.razor");
-        var ok = Slice(menu, "private bool MainOk(ItemInstance it, string here, ItemInstance? firePot)", "return p.Ok && p.Verb == DropVerb.PutFood;");
+        // B57a 改期望（S09 文首 2026-11-18 Q981）：MainOk 的参数 here 改名 fk（这一座的火堆键）
+        var ok = Slice(menu, "private bool MainOk(ItemInstance it, string fk, ItemInstance? firePot)", "return p.Ok && p.Verb == DropVerb.PutFood;");
         var keep = ok.IndexOf("if (it.ItemId == GameSession.WoodItemId) return true;", StringComparison.Ordinal);
         Assert.That(keep, Is.GreaterThan(0), "来源范围确有木材就保留");
         Assert.That(keep, Is.LessThan(ok.IndexOf("e.ResolveDrop", StringComparison.Ordinal)));

@@ -64,7 +64,7 @@ namespace Survival.Core.Engine
         /// <summary>饱饱吞噬融合指定的活性物质实例（R07 §4）。</summary>
         public static ActionRequest Fuse(int instanceId) => new ActionRequest { Type = ActionType.Fuse, InstanceId = instanceId };
         /// <summary>等待当前地点火堆里全部当前可加工内容完成（S11 §9）：时长由目标动态决定，按 wait 消耗。</summary>
-        public static ActionRequest WaitCook() => new ActionRequest { Type = ActionType.WaitCook };
+        public static ActionRequest WaitCook(string? fireKey = null) => new ActionRequest { Type = ActionType.WaitCook, FireId = fireKey };
         /// <summary>处理一具随身或当前地面的动物尸体（v0.5 §14）。</summary>
         public static ActionRequest Butcher(int carcassInstanceId) => new ActionRequest { Type = ActionType.Butcher, InstanceId = carcassInstanceId };
 
@@ -76,7 +76,19 @@ namespace Survival.Core.Engine
             return c;
         }
         /// <summary>点火；指定打火器实例时用它（随身或当前地面），否则自动选。</summary>
-        public static ActionRequest Ignite(int? lighterInstanceId = null) => new ActionRequest { Type = ActionType.Ignite, InstanceId = lighterInstanceId };
+        public static ActionRequest Ignite(int? lighterInstanceId = null, string? fireKey = null) => new ActionRequest { Type = ActionType.Ignite, InstanceId = lighterInstanceId, FireId = fireKey };
+
+        /// <summary>
+        /// B57a（S09 文首 Q981）：点火、等待加工所针对的那一座火堆／柴炉（火堆键：首座为区 place，其余为火堆设施 ID）；null 为当前区第一座（旧调用）。
+        /// 所选这一座失效时按真实原因拒绝，不改到同区另一座。
+        /// </summary>
+        public string? FireId { get; set; }
+
+        /// <summary>B57b（S09 文首 Q935、Q990）：开始／继续建造所针对的工地 ID；null 为旧开工请求（没有工地则拒绝“先放置工地并投齐材料。”）。</summary>
+        public int? SiteId { get; set; }
+
+        /// <summary>B57b：开始或继续建造这一处工地。</summary>
+        public static ActionRequest BuildSite(string recipeId, int siteId) => new ActionRequest { Type = ActionType.Build, TargetId = recipeId, SiteId = siteId };
     }
 
     /// <summary>
@@ -193,6 +205,16 @@ namespace Survival.Core.Engine
         public string? GroupOwner { get; set; }
         public string? GroupItemId { get; set; }
         public string? GroupSide { get; set; }
+        /// <summary>
+        /// B57a（S09 文首 Q981）：投燃料、熄火、放进加工位、煅烧所针对的那一座火堆／柴炉（火堆键：首座为区 place，其余为火堆设施 ID）；null 为当前区第一座（旧调用）。
+        /// 所选这一座失效时按真实原因拒绝，不改投同区另一座。
+        /// </summary>
+        public string? FireId { get; set; }
+        /// <summary>B57b（S09 文首 Q935）：投料／拆除所针对的工地 ID。</summary>
+        public int? SiteId { get; set; }
+
+        /// <summary>B57a：同一请求改投指定火堆（火堆键）。</summary>
+        public InstantRequest AtFire(string? fireKey) { FireId = fireKey; return this; }
 
         /// <summary>BM5b2（Q606）：同组自动配批的拾取（地面 → 随身）。</summary>
         public static InstantRequest PickupGroup(string owner, string itemId, string? side, int count, int headInstanceId = 0) =>

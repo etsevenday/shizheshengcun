@@ -140,6 +140,12 @@ namespace Survival.Core.Engine
                 return;
             }
             var fac = FacOf(s, s.Ground) ?? s.Locations[loc].Facility;
+            if (rc.FacilityResult == "fireBuilt" && IsWildFireRecipe(rc))
+            {
+                // B57a（S09 文首 2026-11-18 Q981）：野外固定火堆同区可多座，首座空着占首座，否则再添一座（初始熄灭、零燃料、无锅）
+                AddFire(s, s.Ground, null);
+                return;
+            }
             SetFacility(fac, rc.FacilityResult!);
             if (rc.FacilityResult == "fireBuilt")
             {

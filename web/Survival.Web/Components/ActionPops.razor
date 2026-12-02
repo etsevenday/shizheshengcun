@@ -200,7 +200,7 @@
                     <div class="lines charcoal-lines">
                         <div title="原料只取你随身与当前地面未预留的木材（随身优先），不取队友或别处的"><span>投入木材</span><b>@(e.ItemName(info.InputId))×@(info.InputCount)（可用@(info.WoodAvailable)）</b></div>
                         <div><span>剩余燃料</span><b>@(info.FuelMinutes)分钟</b></div>
-                        @if (CardStates.CharcoalSlotText(e, s) is string slotText)
+                        @if (CardStates.CharcoalSlotText(e, s, pop.Id) is string slotText)
                         {
                             <div title="每批占火堆2个加工位中的1位；可与1口锅或另一批并存"><span>工位</span><b>@slotText</b></div>
                         }
@@ -284,7 +284,7 @@
             // B41e1（R05 Q457）：卡键仍在当前地点、当前区域的可操作卡里；失效即收盘（DropPop 一并清该卡详情），不改选别的敌人
             GameSession.EnemyCardPop => s.Battle == null && e.EnemyCardHere(s, pop.Id) != null,
             // B45：煅烧投料盘从中央火堆加工菜单的空加工位打开（盘叠在菜单之上）
-            "charcoal" => s.Battle == null && (G.Panel == null || G.Panel == GameSession.FireMenuPanel) && pop.Id == s.Ground && e.HasFireAt(s, s.Ground),
+            "charcoal" => s.Battle == null && (G.Panel == null || G.Panel == GameSession.FireMenuPanel) && e.FireAt(s, pop.Id) is { } popFire && popFire.Place == s.Ground,
             "lockstack" => s.Battle == null && G.Panel == null && e.AdjacentLockedGroups(s).Any(g => g.Routes.Count >= 3),
             "gather" => G.Selected.Kind == SelectionKind.Action && G.PendingAction != null && G.PendingAction.Type == ActionType.Gather && G.PendingAction.TargetId == pop.Id,
             _ => true,

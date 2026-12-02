@@ -28,6 +28,9 @@ namespace Survival.Core.Engine
         /// <summary>设施 ID 所在的区（place：外部区为地点 ID）；不是火堆设施 ID 时为 null。</summary>
         public string? FacilityLocation(string facilityId)
         {
+            // B57a（Q981）：追加实例 <地点>:fire#n 去掉序号后同首座
+            var hash = facilityId.LastIndexOf(FireSeqSep);
+            if (hash > 0) facilityId = facilityId.Substring(0, hash);
             if (!facilityId.EndsWith(FireSuffix)) return null;
             var place = facilityId.EndsWith(SafehouseFireSuffix)
                 ? ZonePlace(facilityId.Substring(0, facilityId.Length - SafehouseFireSuffix.Length), SafehouseZone)
@@ -72,9 +75,11 @@ namespace Survival.Core.Engine
         public List<ItemInstance?> FireSlots(GameState s, string locationId)
         {
             var list = new List<ItemInstance?>();
-            if (!HasFireAt(s, locationId)) return list;
-            var fac = FacOf(s, locationId)!;
-            var owner = FireOwner(locationId);
+            // B57a（Q981）：键为区 place（该区第一座）或火堆设施 ID（只这一座）
+            var f = FireAt(s, locationId);
+            if (f == null) return list;
+            var fac = f.Fac;
+            var owner = f.Owner;
             for (var k = 0; k < Config.Fire.ProcessingSlots; k++)
             {
                 var id = k < fac.ProcessingSlots.Count ? fac.ProcessingSlots[k] : null;
@@ -98,6 +103,10 @@ namespace Survival.Core.Engine
         public string? PotFireLocation(ItemInstance pot) =>
             ItemInstance.TryFacilityId(pot.Owner, out var fid) ? FacilityLocation(fid) : null;
 
+        /// <summary>B57a（Q981）：锅所在的那一座火堆的设施 ID；锅不在火堆里为 null。</summary>
+        public static string? PotFireKey(ItemInstance pot) =>
+            ItemInstance.TryFacilityId(pot.Owner, out var fid) ? fid : null;
+
         /// <summary>某物品所属的锅（锅里的水与食材）；不在锅里为 null。</summary>
         public ItemInstance? ContainerOf(GameState s, ItemInstance i) =>
             ItemInstance.TryContainerId(i.Owner, out var potId) ? FindItem(s, potId) : null;
@@ -105,11 +114,12 @@ namespace Survival.Core.Engine
         /// <summary>火堆本段能否加热：燃烧且燃料至少够一段（设施与烹饪案第 7 节）。</summary>
         public bool FireHot(GameState s, string locationId)
         {
-            var f = FacOf(s, locationId);
-            return f != null && HasFireAt(s, locationId) && f.FireLit && f.FuelMinutes >= Tick;
+            var f = FireAt(s, locationId)?.Fac;
+            return f != null && f.FireLit && f.FuelMinutes >= Tick;
         }
 
-        public IEnumerable<FacilityProcess> AllProcesses(GameState s) => AllFacilityStates(s).SelectMany(x => x.Fac.Processes);
+        /// <summary>全部火堆（含同区多座，B57a）上的加工进程。</summary>
+        public IEnumerable<FacilityProcess> AllProcesses(GameState s) => AllFires(s).SelectMany(x => x.Fac.Processes);
 
         /// <summary>以这件物品为目标的加工记录。</summary>
         public FacilityProcess? ProcessOf(GameState s, ItemInstance target) =>
@@ -177,7 +187,7 @@ namespace Survival.Core.Engine
             if (IsPot(inst))
             {
                 var liquid = PotLiquid(s, inst.InstanceId);
-                var loc = PotFireLocation(inst);
+                var loc = PotFireKey(inst);
                 if (liquid == null) return loc == null ? "空锅" : "锅里没有水";
                 var bp = BatchProcess(liquid);
                 if (bp == null) return $"{ItemName(liquid)}{PotUnits(s, inst.InstanceId) * PotConfig(inst).UnitMl}毫升";
@@ -186,7 +196,7 @@ namespace Survival.Core.Engine
             }
             if (inst.InFacility)
             {
-                var loc = PlaceOf(s, inst);
+                var loc = FireKeyOf(s, inst) ?? PlaceOf(s, inst);
                 if (IsSpoiled(s, inst)) return "已腐败，不再加工";
                 var rp = FireFoodProcess(inst.ItemId);
                 if (rp == null) return "已完成，留在加工位";
@@ -211,7 +221,7 @@ namespace Survival.Core.Engine
                 }
                 var liquid = PotLiquid(s, pot.InstanceId);
                 if (liquid == null) return "缺水，未加工";
-                var loc = PotFireLocation(pot);
+                var loc = PotFireKey(pot);
                 if (loc == null) return "锅不在火堆上，未加工";
                 if (fp.RequiredLiquid != null && liquid != fp.RequiredLiquid)
                     return BatchProcess(liquid) != null ? "等待水净化" : "缺水，未加工";
@@ -262,7 +272,7 @@ namespace Survival.Core.Engine
         /// <summary>全部火堆：加工位对齐真实归属，进程记录按目标增删，按放入顺序为水煮分配净水。</summary>
         public void SyncFacilities(GameState s)
         {
-            foreach (var place in FirePlaces(s).ToList()) SyncFacility(s, place);
+            foreach (var f in AllFires(s).ToList()) SyncFacility(s, f.Id);
             // B59b（§Q1036）：进程移除（取出、取下整锅、锅食谱作废等）后不再受烹饪保护的冻结原料，在这一刻按 C＋R 恢复计时
             ReleaseCookFreeze(s);
         }
@@ -273,9 +283,12 @@ namespace Survival.Core.Engine
         /// </summary>
         private void SyncFacility(GameState s, string loc)
         {
-            var fac = FacOf(s, loc)!;
-            if (string.IsNullOrEmpty(fac.FacilityId)) fac.FacilityId = FireIdOf(loc);
-            var owner = FireOwner(loc);
+            // B57a（Q981）：loc 为火堆键（设施 ID 或区 place），只对齐这一座
+            var fr = FireAt(s, loc);
+            if (fr == null) return;
+            loc = fr.Id;
+            var fac = fr.Fac;
+            var owner = fr.Owner;
             while (fac.ProcessingSlots.Count < Config.Fire.ProcessingSlots) fac.ProcessingSlots.Add(null);
 
             var contents = s.Items.Where(i => i.Owner == owner)
@@ -418,19 +431,23 @@ namespace Survival.Core.Engine
         /// B45（S14 Q557）：slot 给出明确加工位（0 起）时只看这一位——被占用即「加工位{序号}已被占用，请重新选择。」（另一位空也不改投），
         /// 可放时最多 1 份／1 口锅；其他原资格阻断仍按原顺序在前。slot 为 null 是整张火堆卡的原规则（全部空位、自动第一空位）。
         /// </summary>
-        public int MaxPutInFire(GameState s, ItemInstance inst, out string? reason, int? slot = null) => MaxPutInFireCore(s, inst, out reason, slot, out _);
+        public int MaxPutInFire(GameState s, ItemInstance inst, out string? reason, int? slot = null, string? fireKey = null) => MaxPutInFireCore(s, inst, out reason, slot, out _, fireKey);
 
         /// <summary>
         /// 同 <see cref="MaxPutInFire"/>；quiet 为真表示这条拒绝在拖放上静默（B59a，S11 §Q1028「拖到满位、不接受该物的槽……不高亮、不转移、不追加提示」）：
         /// 加工位已满、明确位被占、火堆已有锅（满位），以及液体、木材、腐败物、不可加工物（这个槽不接受该物）。忙碌、异地、预留、占用、已腐败未转换仍按原句提示。
         /// </summary>
-        private int MaxPutInFireCore(GameState s, ItemInstance inst, out string? reason, int? slot, out bool quiet)
+        private int MaxPutInFireCore(GameState s, ItemInstance inst, out string? reason, int? slot, out bool quiet, string? fireKey = null)
         {
             quiet = false;
             var here = s.Ground;
             reason = HolderBlocked(s);
             if (reason != null) return 0;
-            if (!HasFireAt(s, here)) { reason = "这里没有火堆"; return 0; }
+            // B57a（Q981）：fireKey 指定同区某一座；没给时为当前区第一座（旧调用）。所选这一座不在就按真实原因拒绝，不改投另一座
+            var fire = FireAt(s, fireKey ?? here);
+            if (fire == null) { reason = "这里没有火堆"; return 0; }
+            if (fire.Place != here) { reason = "异地不能操作火堆"; return 0; }
+            var fk = fire.Id;
             var cfg = _items[inst.ItemId];
             if (IsSpoiledMatter(inst)) { reason = SpoiledMatterRejectText; quiet = true; return 0; }   // BM5b2（Q610）
             if (inst.InFacility) { reason = PlaceOf(s, inst) == here ? $"{cfg.Name}已经在火堆里" : "异地不能操作火堆"; return 0; }
@@ -441,15 +458,15 @@ namespace Survival.Core.Engine
             }
             if (inst.ReservedBy != null) { reason = "该物品已被预留"; return 0; }
             if (IsLocked(s, inst)) { reason = "行动占用：该物品正被当前行动使用"; return 0; }
-            var free = FireFreeSlots(s, here);
+            var free = FireFreeSlots(s, fk);
             if (slot is int bad && (bad < 0 || bad >= Config.Fire.ProcessingSlots)) { reason = Unsupported; return 0; }
             // B45（Q557）：明确加工位只看这一位是否空闲；整卡入口仍看全部空位
             string? SlotFull() => slot is int k
-                ? (FireSlots(s, here)[k] != null ? SlotTakenText(k + 1) : null)
-                : free < 1 ? FireFullText(s, here) : null;
+                ? (FireSlots(s, fk)[k] != null ? SlotTakenText(k + 1) : null)
+                : free < 1 ? FireFullText(s, fk) : null;
             if (IsPot(inst))
             {
-                var cur = FirePot(s, here);
+                var cur = FirePot(s, fk);
                 if (cur != null) { reason = $"火堆已有{PotDesc(s, cur)}，最多放{Config.Fire.MaxPots}口锅；请先取下"; quiet = true; return 0; }
                 if (SlotFull() is string pf) { reason = pf; quiet = true; return 0; }
                 return 1;
@@ -497,17 +514,18 @@ namespace Survival.Core.Engine
                 inst = group.FirstOrDefault();
             }
             if (inst == null) return ActionResult.Fail("物品已不在");
-            var max = MaxPutInFire(s, inst, out var why, r.Slot);
+            var max = MaxPutInFire(s, inst, out var why, r.Slot, r.FireId);
             if (why != null) return ActionResult.Fail(why);
             var here = s.Ground;
+            var fire = FireAt(s, r.FireId ?? here)!;   // B57a（Q981）：已在 MaxPutInFire 校验为当前区实在的这一座
             var have = group?.Sum(i => i.Count) ?? inst.Count;
-            if (group != null && !r.Slot.HasValue) max = Math.Min(FireFreeSlots(s, here), have);
+            if (group != null && !r.Slot.HasValue) max = Math.Min(FireFreeSlots(s, fire.Id), have);
             var n = IsPot(inst) ? 1 : r.Count;
             if (r.Slot.HasValue && r.Count != 1) return ActionResult.Fail(QtyRangeText(max), max);
             if (n < 1) return ActionResult.Fail("数量无效");
             if (n > have) return ActionResult.Fail("数量无效", max);
             if (n > max) return ActionResult.Fail($"火堆只剩{max}个空加工位", max);
-            var owner = FireOwner(here);
+            var owner = fire.Owner;
             var name = ItemName(inst.ItemId);
             string text;
             var placed = inst;
@@ -526,11 +544,11 @@ namespace Survival.Core.Engine
             if (r.Slot is int slotK)
             {
                 // B45（Q557）：先占住指定位，SyncFacility 只给其余新内容分配第一空位，不会把这一份挪到别位
-                var fac = FacOf(s, here)!;
+                var fac = fire.Fac;
                 while (fac.ProcessingSlots.Count < Config.Fire.ProcessingSlots) fac.ProcessingSlots.Add(null);
                 fac.ProcessingSlots[slotK] = placed.InstanceId;
             }
-            SyncFacility(s, here);
+            SyncFacility(s, fire.Id);
             Emit(s, GameEventKind.Info, text);
             UpdateFlags(s);
             return ActionResult.Success();
@@ -744,14 +762,14 @@ namespace Survival.Core.Engine
         /// 点火工具菜单（v0.7 第 4.2 节）：随身与当前地面的每把打火器（不列其他地块），随身在前、再按实例 ID；
         /// 可用与否和原因全部来自同一个点火校验 CanStart(Ignite(实例))，菜单不自己判断。
         /// </summary>
-        public List<IgniteToolOption> IgniteToolOptions(GameState s)
+        public List<IgniteToolOption> IgniteToolOptions(GameState s, string? fireKey = null)
         {
             var here = s.Ground;
             return s.Items.Where(i => _items[i.ItemId].ToolTag == "lighter" && (i.IsCarried || i.Owner == here))
                 .OrderBy(i => i.IsCarried ? 0 : 1).ThenBy(i => i.InstanceId)
                 .Select(i =>
                 {
-                    var why = CanStart(s, ActionRequest.Ignite(i.InstanceId));
+                    var why = CanStart(s, ActionRequest.Ignite(i.InstanceId, fireKey));
                     return new IgniteToolOption
                     {
                         InstanceId = i.InstanceId,
@@ -767,11 +785,11 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>没有任何可用点火工具时的原因（菜单“没有可用点火工具”下方写明）；有可用工具时为 null。</summary>
-        public string? IgniteNoToolReason(GameState s)
+        public string? IgniteNoToolReason(GameState s, string? fireKey = null)
         {
-            var opts = IgniteToolOptions(s);
+            var opts = IgniteToolOptions(s, fireKey);
             if (opts.Any(o => o.Usable)) return null;
-            if (opts.Count == 0) return CanStart(s, ActionRequest.Ignite()) ?? "随身和当前地面都没有打火器";
+            if (opts.Count == 0) return CanStart(s, ActionRequest.Ignite(null, fireKey)) ?? "随身和当前地面都没有打火器";
             return opts.Select(o => o.Reason).FirstOrDefault(r => r != null);
         }
 
@@ -788,14 +806,16 @@ namespace Survival.Core.Engine
         private FacilitySnapshot SnapshotFacilities(GameState s, ActionState? running)
         {
             var snap = new FacilitySnapshot { StartMinute = s.GameMinute };
-            foreach (var place in FirePlaces(s).ToList())
+            // B57a（Q981）：逐座判断；点火只影响被点的那一座
+            var ignitingId = running != null && running.Type == ActionType.Ignite ? IgniteTargetFire(s, running) : null;
+            foreach (var f in AllFires(s).ToList())
             {
-                var fac = FacOf(s, place)!;
+                var fac = f.Fac;
                 // 此前未燃烧的火堆在点火完成时才获得加热资格：点火这一段不算受热（02 案第 6 节）；点火只在当前区进行
-                var igniting = running != null && running.Type == ActionType.Ignite && running.SourceLocation == LocationOfPlace(place) && s.Ground == place;
-                if (!FireHot(s, place) || igniting) continue;
+                var igniting = ignitingId == f.Id;
+                if (!FireHot(s, f.Id) || igniting) continue;
                 foreach (var p in fac.Processes)
-                    if (HeatEligible(s, place, p)) snap.Eligible.Add(p.ProcessId);
+                    if (HeatEligible(s, f.Id, p)) snap.Eligible.Add(p.ProcessId);
             }
             return snap;
         }
@@ -810,7 +830,7 @@ namespace Survival.Core.Engine
             if (cfg.IsPotRecipe) return PotRecipeHeatEligible(s, loc, p, ignoreSpoil);
             var t = FindItem(s, p.TargetInstanceId);
             if (t == null) return false;
-            var owner = FireOwner(loc);
+            var owner = FireOwnerAt(s, loc);   // B57a：loc 为火堆键
             // v1.0 P02：锅没有耐久，不再因耐久不足拒绝受热
             if (cfg.IsPotBatch) return t.Owner == owner && PotLiquid(s, t.InstanceId) == cfg.InputId;
             // Q111 煅烧：仍在本火堆加工位、仍是完整一批原料（木材无保质，不判腐败）
@@ -830,9 +850,10 @@ namespace Survival.Core.Engine
         /// </summary>
         private void AdvanceFacilities(GameState s, FacilitySnapshot snap)
         {
-            foreach (var place in FirePlaces(s).ToList())
+            foreach (var f in AllFires(s).ToList())
             {
-                var fac = FacOf(s, place)!;
+                var fac = f.Fac;
+                var place = f.Id;   // B57a（Q981）：逐座推进，键为火堆设施 ID
                 foreach (var p in fac.Processes.ToList())
                 {
                     p.LastWorldMinute = s.GameMinute;
@@ -874,6 +895,10 @@ namespace Survival.Core.Engine
 
         private void CompleteProcess(GameState s, string loc, FacilityState fac, FacilityProcess p)
         {
+            // B57a（Q981）：loc 为火堆设施 ID；日志沿原句写区名（Q1013 同区多座不加编号），高亮键用这一座的界面键
+            var fr = FireAt(s, loc);
+            var hlKey = fr?.Key ?? loc;
+            loc = FirePlaceOf(loc);
             var cfg = Process(p.RecipeId);
             var t = FindItem(s, p.TargetInstanceId)!;
             string text;
@@ -930,7 +955,7 @@ namespace Survival.Core.Engine
             // B32b（逐字稿 §1.5 Q368）：成品留在加工位，高亮落到该加工位（右栏不可见时网页壳改亮火堆／柴炉卡），不再按成品物品名去亮随身/地面的同名卡
             var top = t.InContainer ? ContainerOf(s, t) : t;
             var slotK = top == null ? -1 : fac.ProcessingSlots.FindIndex(x => x == top.InstanceId);
-            Emit(s, GameEventKind.FacilityDone, text, null, slotK >= 0 ? new[] { FireSlotHighlight(loc, slotK) } : null);
+            Emit(s, GameEventKind.FacilityDone, text, null, slotK >= 0 ? new[] { FireSlotHighlight(hlKey, slotK) } : null);
         }
 
         /// <summary>

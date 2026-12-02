@@ -22,14 +22,16 @@ public class B45bFacMenuTests : TestBase
         var card = Web("Components", "FireCard.razor");
         var menu = Web("Components", "FireMenu.razor");
         var quick = Web("Components", "FireQuickActions.razor");
-        Assert.That(card, Does.Contain("<FireQuickActions />"), "卡面入口保留");
+        Assert.That(card, Does.Contain("<FireQuickActions FireKey=\"@here\" />"), "卡面入口保留");   // B57a 改期望（S09 文首 2026-11-18 Q981 同区多座火堆／柴炉各按具体实例办理：菜单与卡按这一座的火堆键 fk／FireKey）：原 <FireQuickActions />
         Assert.That(menu, Does.Contain("<FireQuickActions InMenu=\"true\" />"), "主层同一组件");
         foreach (var label in new[] { "<strong>投入木材</strong>", "<strong>熄灭</strong>", "<strong>点燃</strong>", "<strong>等待加工</strong>" })
             Assert.That(quick, Does.Contain(label));
-        Assert.That(quick, Does.Contain("G.ToggleIgniteMenu(igniteId)"), "点燃只打开原点火盘");
-        Assert.That(quick, Does.Contain("await G.StartAction(ActionRequest.WaitCook());"));
-        Assert.That(quick, Does.Contain("G.FireWoodWhy(out var wood)"));
-        Assert.That(quick, Does.Contain("G.CookWaitPreview()"));
+        // B57a 改期望（S09 文首 2026-11-18 Q981 同区多座火堆各按具体实例办理）：四个入口都带这一座的火堆键——
+        // 原 G.ToggleIgniteMenu(igniteId)／ActionRequest.WaitCook()／G.FireWoodWhy(out var wood)／G.CookWaitPreview()
+        Assert.That(quick, Does.Contain("G.ToggleIgniteMenu(igniteId, here)"), "点燃只打开原点火盘");
+        Assert.That(quick, Does.Contain("await G.StartAction(ActionRequest.WaitCook(Fid));"));
+        Assert.That(quick, Does.Contain("G.FireWoodWhy(out var wood, here)"));
+        Assert.That(quick, Does.Contain("G.CookWaitPreview(here)"));
         Assert.That(card, Does.Not.Contain("ActionRequest.WaitCook()"), "卡面不再自带一份");
         Assert.That(Web("Components", "IgniteMenu.razor"), Does.Contain("AnchorId=\"@G.IgniteAnchor\""));
         var session = Web("Services", "GameSession.cs");

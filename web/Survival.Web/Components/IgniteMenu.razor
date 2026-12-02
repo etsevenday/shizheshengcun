@@ -14,11 +14,14 @@
 @{
     var s = G.S;
     var e = G.E;
-    var fac = e.FacOf(s, s.Ground)!;
-    var opts = e.IgniteToolOptions(s);
-    var none = e.IgniteNoToolReason(s);
+    // B57a（Q981）：盘点的是发起「点燃」的那一座火堆（G.IgniteFireKey；请求里首座写 null，沿旧口径）
+    var fk = string.IsNullOrEmpty(G.IgniteFireKey) ? s.Ground : G.IgniteFireKey;
+    var fid = GameEngine.NullIfPlace(fk);
+    var fac = e.FireFac(s, fk)!;
+    var opts = e.IgniteToolOptions(s, fk);
+    var none = e.IgniteNoToolReason(s, fk);
     var picked = _picked is int pid ? opts.FirstOrDefault(o => o.InstanceId == pid) : null;
-    var p = picked is { Usable: true } ? G.Preview(ActionRequest.Ignite(picked.InstanceId)) : null;
+    var p = picked is { Usable: true } ? G.Preview(ActionRequest.Ignite(picked.InstanceId, fid)) : null;
     var minutes = p is { Ok: true } ? p.EstimatedMinutes : e.Config.Fire.IgniteMinutes;
     var why = picked == null ? null : !picked.Usable ? picked.Reason : p is { Ok: false } ? p.Reason : null;
 }
@@ -114,7 +117,10 @@
         G.CloseIgniteMenu();
     }
 
-    private void HoverTool(int id, string title) => G.Hover(ActionRequest.Ignite(id), title);
+    private void HoverTool(int id, string title) => G.Hover(ActionRequest.Ignite(id, FireId), title);
+
+    /// <summary>B57a：点火请求里的火堆键（首座为 null）。</summary>
+    private string? FireId => GameEngine.NullIfPlace(string.IsNullOrEmpty(G.IgniteFireKey) ? null : G.IgniteFireKey);
 
     private void Unhover() => G.Hover(null);
 
@@ -128,7 +134,7 @@
         {
             G.Hover(null);
             G.CloseIgniteMenu();
-            await G.StartAction(ActionRequest.Ignite(id));
+            await G.StartAction(ActionRequest.Ignite(id, FireId));
         }
         finally
         {
