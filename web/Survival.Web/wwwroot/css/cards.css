@@ -170,6 +170,17 @@
 }
 .ocard.k2.dashed { border-style: dashed; }
 
+/* B57b 试玩修复 4：持续工地卡是「独立灰虚线工地」（S09 合同 Q935-01）——底与边框灰化、主图去色，文字不动 */
+.wasteland .ocard.k2.k2.k2-site,
+.wasteland .ocard.k2.k2.k2-site:is(.dim, .st-disabled) {
+  background-color: #2a2a28;
+  background-image: linear-gradient(180deg, #4a4946, #262523 85%);
+  border-color: #8d8a84;
+  border-style: dashed;
+}
+.ocard.k2.k2-site > .k2-art > :is(svg, img) { filter: grayscale(1); opacity: .55; }
+.ocard.k2.k2-site > .k2-info { background: #2c2b29; border-top-color: #6d6a65; }
+
 /* 物品卡用纸面底（a9b93f0 cardPaper） */
 .wasteland .ocard.k2.k2.k2-paper,
 .wasteland .ocard.k2.k2.k2-paper:is(.dim, .st-disabled) { background-image: var(--k2-paper); color: var(--ink2-light, #f0e2c4); }

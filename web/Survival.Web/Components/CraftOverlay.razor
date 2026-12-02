@@ -679,6 +679,12 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // B57b 试玩修复 1（Q983）：多处工地选择列表插在配方列表顶部，小分辨率下可能在滚动视野外——出现时滚进视野
+        if (G.SitePickReveal && G.SitePickRecipe != null)
+        {
+            G.SitePickReveal = false;
+            try { await JS.InvokeVoidAsync("survival.revealQuery", "[data-pt=site-pick]"); } catch (Exception) { /* 只影响定位 */ }
+        }
         if (_revealBatch is not int id) return;
         _revealBatch = null;
         try { await JS.InvokeVoidAsync("survival.revealQuery", $"[data-station-batch='{id}']"); } catch (Exception) { /* 只影响定位 */ }

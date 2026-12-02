@@ -16,6 +16,8 @@ public enum EscOwner
     /// <summary>死亡结算页的「查看记录」层。</summary>
     DeathLog,
     DropQty,
+    /// <summary>B57b 试玩修复 2：工地页「投入材料」数量窗（「取消」），只收数量窗、工地页留着。</summary>
+    SiteQty,
     Status,
     /// <summary>居中局部盘（就近盘、点火、食饮、选卡盘）：盘里的「取消」。</summary>
     Disk,
@@ -107,6 +109,7 @@ public sealed partial class GameSession
     {
         if (EndedLog != null) return EscOwner.EndedLog;   // B34 试玩修复 B2：收束后的只读战斗记录页在最上层
         if (PendingDrop != null) return EscOwner.DropQty;
+        if (SiteQtyItem != null && Panel == SitePanel) return EscOwner.SiteQty;   // B57b 试玩修复 2：Esc 只关数量窗（最上一层）
         if (StatusPinned != null) return EscOwner.Status;
         // B60（S01／S14 Q1038 C、S11／S14 Q1030）：中央行动进度浮窗在最上层时，背景（面板、选中、局部盘）不承接 Esc——Esc 只打开游戏菜单（S14 Q322
         // 行动推进和暂停均可），不收被遮住的层；浮窗退出后按届时状态恢复原逐层顺序（B60a Q1100 起没有例外开放行）

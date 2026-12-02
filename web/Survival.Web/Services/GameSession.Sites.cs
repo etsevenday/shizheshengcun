@@ -29,6 +29,9 @@ public partial class GameSession
     /// <summary>Q983：拖材料候选里点了有多处工地的配方——先列出当前区这条配方的全部工地供选（配方 ID）；null 为不在选择中。</summary>
     public string? SitePickRecipe { get; private set; }
 
+    /// <summary>B57b 试玩修复 1：选择列表刚出现，渲染后要滚进视野（一次性，CraftOverlay 取走）。</summary>
+    public bool SitePickReveal { get; set; }
+
     /// <summary>打开这处工地的工地页（替换打开；同设施卡进工作区）。工地不在当前区不打开。</summary>
     public void OpenSite(int siteId)
     {
@@ -49,7 +52,10 @@ public partial class GameSession
         var sites = E.SitesForRecipeHere(S, recipeId);
         if (sites.Count == 0) return false;
         if (sites.Count == 1) { OpenSite(sites[0].Id); return true; }
+        // B57b 试玩修复 1：多处时中间详情同时换成这条配方（不留旧选项），选择列表渲染后滚进视野（CraftOverlay 按 SitePickReveal 定位）
+        SelectCraftRecipe(recipeId);
         SitePickRecipe = recipeId;
+        SitePickReveal = true;
         Notify();
         return true;
     }

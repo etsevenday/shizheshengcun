@@ -11,7 +11,8 @@
             @{ var src = d.Instant == null ? null : G.S.Items.FirstOrDefault(i => i.InstanceId == d.Instant.InstanceId); }
             <h3 class="dq-head">@if (src != null) {<span class="ir-icon">@Icons.Markup(src.ItemId)</span>}@Verb(d)@(src != null ? $" · {G.E.ItemName(src.ItemId)}" : "")</h3>
             @* B59a：晾制拖入的短动作带默认份数（「投入{物名}×{n}」），数量框里去掉「×{n}」只留动作，份数看输入框与「最多」 *@
-            <div class="small muted">@(d.Verb == DropVerb.LoadDrying && d.Label.LastIndexOf('×') is var x && x > 0 ? d.Label.Substring(0, x) : d.Label.Replace("1份", "").Replace("1", "")) · 最多 @d.MaxQuantity</div>
+            @* B57b 试玩修复（顺手）：投入工地的标题已是「投入材料 · {物名}」，小字不再重复动作名，只留「最多 {n}」 *@
+            <div class="small muted">@(d.Verb == DropVerb.InvestSite ? "" : (d.Verb == DropVerb.LoadDrying && d.Label.LastIndexOf('×') is var x && x > 0 ? d.Label.Substring(0, x) : d.Label.Replace("1份", "").Replace("1", "")) + " · ")最多 @d.MaxQuantity</div>
             <div class="tbar-row">
                 <button type="button" class="tbar-step" aria-label="减少" @onclick="() => Step(-1)">−</button>
                 <span class="tbar-qlabel">@ShellKeys.Qty <kbd class="kc">@ShellKeys.Digits</kbd></span>

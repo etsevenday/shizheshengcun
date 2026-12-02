@@ -270,6 +270,91 @@ public class B57bSiteUiTests : WebTestBase
         Assert.That((G.Panel, G.SiteAt), Is.EqualTo((GameSession.SitePanel, (int?)b)), "打开所选那一处");
     }
 
+    // ───────────── M1227 试玩修复 ─────────────
+
+    /// <summary>
+    /// 试玩修复 1（M1226 报告；B57-Q983-01「多处先列出由玩家选」）：配方列表里原先选着别的配方、列表已滚开时，点多处工地的候选——
+    /// 中间详情同时换成这条配方（不留旧选项），选择列表渲染后交给浏览器滚进视野（survival.revealQuery，选择器就是列表本身）。
+    /// 配对：一处时直接开工地页，不触发列表定位。
+    /// </summary>
+    [Test]
+    public void SitePick_SelectsRecipe_AndRevealsList()
+    {
+        AtField();
+        var a = Place("wild_fixed_fire");
+        var b = Place("wild_fixed_fire");
+        G.OpenHandCraft("knife");
+        G.CraftCandidates = new List<RecipeCandidate> { new() { RecipeId = "knife" }, new() { RecipeId = "wild_fixed_fire" } };
+        G.Notify();
+        var cut = Ctx.RenderComponent<GameScreen>();
+        Assert.That(G.CraftRecipe, Is.EqualTo("knife"), "起点：中间详情是别的配方");
+        Assert.That(Reveals(), Is.Empty, "起点：还没定位过");
+        cut.Find(".recipe-list [data-recipe=wild_fixed_fire]").Click();
+        Assert.That(G.Panel, Is.EqualTo("craft"), "多处：先选");
+        Assert.That(G.CraftRecipe, Is.EqualTo("wild_fixed_fire"), "中间详情换成这条配方");
+        Assert.That(cut.FindAll("[data-pt=site-pick-row]").Select(r => r.GetAttribute("data-site")), Is.EqualTo(new[] { $"{a}", $"{b}" }));
+        Assert.That(Reveals(), Is.EqualTo(new[] { "[data-pt=site-pick]" }), "列表滚进视野（一次）");
+        cut.Render();
+        Assert.That(Reveals(), Has.Count.EqualTo(1), "之后的重绘不再抢滚动");
+    }
+
+    private List<string?> Reveals() =>
+        Ctx.JSInterop.Invocations.Where(i => i.Identifier == "survival.revealQuery").Select(i => (string?)i.Arguments[0]).ToList();
+
+    /// <summary>
+    /// 试玩修复 2（M1226 报告；Esc 只关最上一层）：工地页开着数量窗时 Esc 归数量窗（EscOwner.SiteQty）——只收数量窗，工地页留着；再按 Esc 才关工地页。
+    /// 取消键旁的 Esc 提示跟着归属走：数量窗开着时在“取消”上，不在“关闭”上。
+    /// </summary>
+    [Test]
+    public void Esc_WithQtyOpen_ClosesQtyOnly()
+    {
+        CleanCamp();
+        E.CreateItems(S, "wood", 3, ItemInstance.Carried);
+        var site = Place("shelter");
+        G.OpenSite(site);
+        var cut = Ctx.RenderComponent<GameScreen>();
+        cut.Find("[data-pt=site-invest][data-item=wood]").Click();
+        Assert.That(G.EscOwner, Is.EqualTo(EscOwner.SiteQty));
+        Assert.That(cut.FindAll("[data-pt=site-qty-cancel] .kc"), Has.Count.EqualTo(1), "Esc 提示在“取消”上");
+        Assert.That(cut.FindAll("[data-pt=site-close] .kc"), Is.Empty);
+        cut.InvokeAsync(() => cut.Instance.OnKey("Escape"));
+        Assert.That(cut.FindAll("[data-pt=site-qty]"), Is.Empty, "数量窗收起");
+        Assert.That((G.Panel, G.SiteAt), Is.EqualTo((GameSession.SitePanel, (int?)site)), "工地页还在");
+        Assert.That(MatLines(cut), Is.EqualTo(new[] { "木材 0/4", "植物纤维 0/4" }), "取消不投");
+        cut.InvokeAsync(() => cut.Instance.OnKey("Escape"));
+        Assert.That(G.Panel, Is.Null, "再按才关工地页");
+    }
+
+    /// <summary>
+    /// 试玩修复 3（M1226 报告；S14 Q660 情境表，同拖放数量框）：数量窗打开后焦点放进窗内（survival.focusQuery 指向数量窗，同一次打开只放一次），
+    /// 不在输入框时空格／Enter 都确认——确认键 aria-keyshortcuts “Space Enter”、键帽「[空格]」；正在编辑数量时只 Enter（“Enter”），键帽隐藏；离开输入框恢复。
+    /// </summary>
+    [Test]
+    public void QtyWindow_FocusInside_KeyHintMatchesKeys()
+    {
+        CleanCamp();
+        E.CreateItems(S, "wood", 3, ItemInstance.Carried);
+        var site = Place("shelter");
+        G.OpenSite(site);
+        var cut = Ctx.RenderComponent<GameScreen>();
+        int Focus() => Ctx.JSInterop.Invocations.Count(i => i.Identifier == "survival.focusQuery" && (string?)i.Arguments[0] == "[data-pt=site-qty]");
+        Assert.That(Focus(), Is.EqualTo(0), "起点：数量窗没开");
+        cut.Find("[data-pt=site-invest][data-item=wood]").Click();
+        Assert.That(Focus(), Is.EqualTo(1), "打开即把焦点放进数量窗");
+        var ok = cut.Find("[data-pt=site-qty-ok]");
+        Assert.That(ok.GetAttribute("aria-keyshortcuts"), Is.EqualTo("Space Enter"));
+        Assert.That(ok.QuerySelector(".kc-hint")!.TextContent, Is.EqualTo("[空格]"), "S14 Q705 可见提示「[空格]」");
+        Assert.That(cut.Find("[data-pt=site-qty]").HasAttribute("data-enter-scope"), Is.True, "空格／Enter 走窗内唯一确认");
+        cut.Find("[data-pt=site-qty-input]").Focus();
+        ok = cut.Find("[data-pt=site-qty-ok]");
+        Assert.That(ok.GetAttribute("aria-keyshortcuts"), Is.EqualTo("Enter"), "编辑数量时空格归输入框");
+        Assert.That(ok.QuerySelectorAll(".kc-hint"), Is.Empty, "编辑中提示隐藏（Q705）");
+        cut.Find("[data-pt=site-qty-input]").Blur();
+        Assert.That(cut.Find("[data-pt=site-qty-ok]").GetAttribute("aria-keyshortcuts"), Is.EqualTo("Space Enter"));
+        cut.Find("[data-pt=site-qty-input]").Input("2");
+        Assert.That(Focus(), Is.EqualTo(1), "同一次打开不重复抢焦点");
+    }
+
     // ───────────── Q987：拖放 ─────────────
 
     /// <summary>
@@ -301,6 +386,7 @@ public class B57bSiteUiTests : WebTestBase
         q.Render();
         Assert.That(q.Find(".dq-head").TextContent, Is.EqualTo(Fill(Copy("quantityTitle"), ("物名", "木材"))));
         Assert.That(G.PendingDrop!.MaxQuantity, Is.EqualTo(2));
+        Assert.That(q.Find(".small.muted").TextContent, Is.EqualTo("最多 2"), "M1227 顺手：小字不重复标题里的「投入材料」，只留上限");
         Assert.That(Own(q.Find("button.primary")), Is.EqualTo(Fill(Copy("quantityConfirm"), ("数量", 1))));
         q.Find("input").Input("2");
         q.Find("button.primary").Click();

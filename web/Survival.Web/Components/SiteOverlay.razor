@@ -1,4 +1,5 @@
 @inherits GameComponent
+@inject IJSRuntime JS
 
 @* B57b 工地页（S09 文首 2026-11-17 Q935 B、2026-11-18 Q982—Q986、Q989、2026-11-19 Q1012—Q1015；合同 b35a1-secondary copy、b57-q982-q990 card／navigation／materialDisabledReasons）。
    Part="center"：标题「{设施名}工地」，副标角标与「进度{n}%」；逐项材料行「{材料名} {已投}/{需求}」，每项「投入材料」（不能点时置灰，原因按实际：已满／没有可用的{物名}／
@@ -67,14 +68,15 @@ else if (Part == "center")
                 <h3 class="dq-head" data-pt="site-qty-title"><span class="ir-icon">@Icons.Markup(qi)</span>@GameEngine.SiteInvestTitle(e.ItemName(qi))</h3>
                 <div class="tbar-row">
                     <button type="button" class="tbar-step" aria-label="减少" @onclick="() => Step(-1, max)">−</button>
-                    <input type="text" inputmode="numeric" data-pt="site-qty-input" value="@_qty" @oninput="OnQty" aria-label="数量" />
+                    <input type="text" inputmode="numeric" data-pt="site-qty-input" value="@_qty" @oninput="OnQty" @onfocus="() => _qtyEditing = true" @onblur="() => _qtyEditing = false" aria-label="数量" />
                     <button type="button" class="tbar-step" aria-label="增加" @onclick="() => Step(1, max)">+</button>
                     <button type="button" class="tbar-max" data-pt="site-qty-max" @onclick="() => _qty = max.ToString()">最多@(max)</button>
                 </div>
                 @if (invalid) { <div class="tbar-note bad">请输入 1 到 @max 之间的数字</div> }
                 <div class="btn-row">
-                    <button class="primary" data-enter data-pt="site-qty-ok" disabled="@invalid" @onclick="() => Confirm(n)">@(invalid ? "确认" : GameEngine.SiteInvestConfirm(n))<EnterCap On="@(!invalid)" /></button>
-                    <button class="secondary" data-pt="site-qty-cancel" @onclick="G.CancelSiteInvest">取消</button>
+                    @* B57b 试玩修复 3（S14 Q660 情境表，同拖放数量框）：焦点在窗内、不在输入框时空格／Enter 都确认，提示「[空格]」；正在编辑数量时空格归输入框、只 Enter 确认，提示隐藏 *@
+                    <button class="primary" data-enter data-pt="site-qty-ok" aria-keyshortcuts="@(invalid ? null : _qtyEditing ? "Enter" : "Space Enter")" disabled="@invalid" @onclick="() => Confirm(n)">@(invalid ? "确认" : GameEngine.SiteInvestConfirm(n))<EnterCap On="@(!invalid)" Edit="@_qtyEditing" /></button>
+                    <button class="secondary" data-pt="site-qty-cancel" @onclick="G.CancelSiteInvest">取消<EscCap On="@(G.EscOwner == EscOwner.SiteQty)" /></button>
                 </div>
             </div>
         </div>
@@ -102,6 +104,23 @@ else
     [Parameter] public string Part { get; set; } = "center";
 
     private bool _starting;
+    /// <summary>B57b 试玩修复 3：焦点在数量输入框里（正在编辑数量）。</summary>
+    private bool _qtyEditing;
+    /// <summary>已把焦点放进数量窗的那一项（同一次打开只放一次）。</summary>
+    private string? _qtyFocused;
+
+    /// <summary>
+    /// B57b 试玩修复 2、3：数量窗打开后焦点放进窗内（窗本身，不进输入框），Esc／空格／Enter 由窗内处理：Esc 只关数量窗，空格与 Enter 走唯一确认。
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Part != "center") return;
+        var item = G.SiteQtyItem;
+        if (item == null) { _qtyFocused = null; _qtyEditing = false; return; }
+        if (item == _qtyFocused) return;
+        _qtyFocused = item;
+        try { await JS.InvokeVoidAsync("survival.focusQuery", "[data-pt=site-qty]"); } catch (Exception) { /* 只影响焦点 */ }
+    }
 
     private string _qty { get => G.SiteQtyText; set => G.SiteQtyText = value; }
 

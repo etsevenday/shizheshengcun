@@ -553,6 +553,7 @@
         {
             case EscOwner.EndedLog: G.CloseEndedLog(); break;
             case EscOwner.DropQty: G.CancelDropQuantity(); break;
+            case EscOwner.SiteQty: G.CancelSiteInvest(); break;
             case EscOwner.Status: G.PinStatus(null); break;
             // B31d（Q338）：居中局部盘是当前操作层，Esc 先撤回本盘（同点遮罩），焦点回到触发控件
             case EscOwner.Disk: CancelDisk(); break;

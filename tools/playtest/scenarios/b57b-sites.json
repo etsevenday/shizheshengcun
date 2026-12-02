@@ -1,5 +1,5 @@
 {
-  "desc": "B57b 持续工地与分次投料建造：营地「设施建造」放置遮蔽棚工地（0 材料 0 分钟，同类受限工地再放报原句）→ 灰工地卡（设施名、未完工、进度n%，悬停逐项已投/需求）→ 工地页分次投料（数量窗默认 1、超量不收、没来源／已满置灰原因）→ 投木材 2 后存档离开再回来仍是 2/4 → 齐料后才能开始建造 → 施工中途退出（无提示，工地、材料、进度保留，灰卡回未完工、按钮改继续建造）→ 读档后继续建造（中央条显示累计进度）→ 完工灰卡消失、设施已建成；铺床垫工地拆除退料、空工地拆除；农野荒地放两处野外火堆工地（同名照列）、拖石块到灰卡投 1 份、Shift 数量窗、已满／不需要的物品拖上去静默；石块拖到木材打开的配方候选里点野外火堆——两处先列出选、一处直开；建成一座后仍可再放工地；帮助删去建造直接开工的旧讲法。来源：doc/开发记录/B57b 持续工地.md；合同 b35a1-secondary-q932-q937-construction.json（construction、copy、B35A1S-Q935-01—10）、b57-q980-q981-construction-multiple-fires.json（Q981）、b57-q982-q990-construction-ui.json（card、navigation、materialDisabledReasons、invalidDrop、help、B57-Q982—Q988）、b57-q1012-q1015-construction-names-entry-copy.json（buildingDisplayNames、snippets、B57-Q1012—Q1015）。Q980 失败保留工地在真实界面触发不了（开工前预估已把不合格原因写在开始键旁，完工终验要中途改变地点许可），由内核 B57bSiteTests.Q980_ValidationFailureKeepsSite_ThenCompletesOnce 覆盖。标【试玩 bug】的 optional 步记录 M1226 试玩发现的问题（选择列表不在视野、数量窗 Esc 连关工地页、空格不确认），修好后去掉 optional",
+  "desc": "B57b 持续工地与分次投料建造：营地「设施建造」放置遮蔽棚工地（0 材料 0 分钟，同类受限工地再放报原句）→ 灰工地卡（设施名、未完工、进度n%，悬停逐项已投/需求）→ 工地页分次投料（数量窗默认 1、超量不收、没来源／已满置灰原因）→ 投木材 2 后存档离开再回来仍是 2/4 → 齐料后才能开始建造 → 施工中途退出（无提示，工地、材料、进度保留，灰卡回未完工、按钮改继续建造）→ 读档后继续建造（中央条显示累计进度）→ 完工灰卡消失、设施已建成；铺床垫工地拆除退料、空工地拆除；农野荒地放两处野外火堆工地（同名照列）、拖石块到灰卡投 1 份、Shift 数量窗、已满／不需要的物品拖上去静默；石块拖到木材打开的配方候选里点野外火堆——两处先列出选、一处直开；建成一座后仍可再放工地；帮助删去建造直接开工的旧讲法。来源：doc/开发记录/B57b 持续工地.md；合同 b35a1-secondary-q932-q937-construction.json（construction、copy、B35A1S-Q935-01—10）、b57-q980-q981-construction-multiple-fires.json（Q981）、b57-q982-q990-construction-ui.json（card、navigation、materialDisabledReasons、invalidDrop、help、B57-Q982—Q988）、b57-q1012-q1015-construction-names-entry-copy.json（buildingDisplayNames、snippets、B57-Q1012—Q1015）。Q980 失败保留工地在真实界面触发不了（开工前预估已把不合格原因写在开始键旁，完工终验要中途改变地点许可），由内核 B57bSiteTests.Q980_ValidationFailureKeepsSite_ThenCompletesOnce 覆盖。M1226 试玩发现的问题（选择列表不在视野、数量窗 Esc 连关工地页、空格不确认）M1227 已修，对应步不再 optional",
   "batch": "B57b",
   "fixture": "new-game",
   "watch": ["pt=site-qty"],
@@ -243,12 +243,11 @@
     { "drag": "pt=shelf-ground >> pt=card-stone", "to": "pt=shelf-ground >> pt=card-wood", "label": "石块拖到地面木材（材料对材料候选）" },
     { "use": "dlg" },
     { "click": "[data-recipe=wild_fixed_fire]", "label": "候选里点建野外火堆" },
-    { "expect": "pt=site-pick", "inView": true, "optional": true, "label": "【试玩 bug，见 M1226 报告】点了应能看见选择列表——小分辨率下配方列表停在原滚动位置，列表插在顶部视野外" },
-    { "expect": "pt=site-pick" },
+    { "expect": "pt=site-pick", "inView": true, "label": "M1227 试玩修复 1：点了就能看见选择列表（小分辨率下也滚进视野）" },
+    { "expect": "[data-recipe=wild_fixed_fire].on", "label": "M1227 试玩修复 1：中间详情同时换成这条配方" },
     { "expect": "pt=site-pick-row", "count": 2, "label": "两处工地各一行" },
     { "eval": "[...document.querySelectorAll('[data-pt=site-pick-row]')].map(e => e.innerText.replace(/\\s+/g, ' ').trim()).join('|')", "noAssert": true, "label": "（记录）选择列表文字" },
     { "eval": "[...document.querySelectorAll('[data-pt=site-pick-row]')].every(e => e.innerText.includes('火堆工地'))", "label": "每行写「{设施名}工地」" },
-    { "eval": "(document.querySelector('[data-pt=site-pick]').scrollIntoView({ block: 'nearest' }), true)", "label": "把选择列表滚进视野（截图看列表本身）" },
     { "shot": "site-pick", "mask": [".sl-now", ".event"] },
     { "click": "pt=site-pick-row", "nth": 1, "label": "选第二处" },
     { "expect": "pt=site-title", "textIs": "火堆工地" },
@@ -304,7 +303,7 @@
     { "expectText": "制作在‘本次制作’区点对应开工按钮；", "label": "Q988 删去「和建造」" },
     { "expectNoText": "制作和建造在‘本次制作’区" },
 
-    { "note": "工地页数量窗键盘（试玩发现问题，optional 记录、不挡回归）：Esc 应只关数量窗；确认键标「[空格]」时按空格应确认" },
+    { "note": "工地页数量窗键盘（M1227 试玩修复 2、3）：Esc 只关数量窗；确认键标「[空格]」时按空格确认" },
     { "key": "Escape", "until": "text==保存并返回标题", "max": 6 },
     { "key": "Escape", "while": "text==保存并返回标题", "max": 3 },
     { "click": "pt=site-card" },
@@ -312,11 +311,11 @@
     { "expect": "pt=site-qty" },
     { "key": "Escape" },
     { "expect": "pt=site-qty", "absent": true },
-    { "expect": "pt=site-panel", "optional": true, "label": "【试玩 bug，见 M1226 报告】Esc 只关数量窗，工地页应仍在" },
-    { "click": "pt=site-card", "optional": true, "label": "（工地页被一起关掉时重新打开）" },
+    { "expect": "pt=site-panel", "label": "Esc 只关数量窗，工地页仍在" },
     { "click": "[data-pt=site-invest][data-item=stone]" },
     { "expect": "pt=site-qty-ok", "text": "空格", "label": "确认键标空格" },
     { "key": "Space" },
-    { "expect": "pt=site-qty", "absent": true, "optional": true, "label": "【试玩 bug，见 M1226 报告】按空格应确认（数量窗打开后焦点不在窗内）" }
+    { "expect": "pt=site-qty", "absent": true, "label": "按空格确认（数量窗打开后焦点在窗内）" },
+    { "expect": "pt=site-panel", "label": "确认后回到工地页" }
   ]
 }

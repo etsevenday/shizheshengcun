@@ -1999,3 +1999,10 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
 .party-where { color: var(--muted); }
 .boxes-toggle { align-self: flex-start; margin-top: 4px; }
 .party-boxes { display: flex; flex-direction: column; gap: 6px; }
+
+/* B57b 试玩修复（顺手）：工地页材料行多时（1280×720 第 4 行）不再被吸底的开工条遮一半——材料区自己纵滚，开工条固定在页底不叠在材料上 */
+.sub-panel .sub-body.site-body[data-wheel="y"] { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.site-body > .site-mats { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.site-body > .site-go { position: static; flex: 0 0 auto; margin: 8px -14px 0; }
+/* 右栏标题：设施名与角标之间留空（原来连成「遮蔽棚未完工」） */
+.site-detail .op-head h2 > small { margin-left: .5em; }
