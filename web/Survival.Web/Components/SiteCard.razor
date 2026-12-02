@@ -1,0 +1,22 @@
+@inherits GameComponent
+
+@* B57b 灰工地卡（S09 文首 2026-11-18 Q982、Q985；2026-11-19 Q1012、Q1013；合同 b57-q982-q990-construction-ui.json card、b57-q1012-q1015 buildingDisplayNames）：
+   当前区每处未完工工地一张灰色虚线卡——卡名「{设施名}」（Q1012 表，同名照列不编号），角标「未完工」／「施工中」（主施工未退出、含自动暂停仍「施工中」），
+   副标「进度{n}%」（向下取整）；悬停与右栏列逐项「{材料名} {已投}/{需求}」。点卡进入这处工地页（Q1014）；卡面是材料落点 site:{工地ID}
+   （配方不需要或已投齐静默不高亮，Q987；合法材料普通松手 1 份、Shift 数量窗）。 *@
+@{
+    var v = View;
+    var rc = G.E.Recipe(v.RecipeId);
+    var lines = v.Materials.Select(m => m.Line).ToList();
+}
+<ObjectCard Ink2="true" Id="@($"site-{v.Id}")" Pt="site-card" CssClass="k2-fac k2-site" Title="@v.Name" Badge="@v.Badge" BadgeClass="unbuilt" Dashed="true"
+            Busy="@v.Working" Sub="@v.ProgressText" Tooltip="@string.Join("；", lines)" DataDrop="@($"site:{v.Id}")" OnClick="Open"
+            AriaLabel="@($"{v.Name}，{v.Badge}：{v.ProgressText}")">
+    <Art>@Icons.Markup(ArtCatalog.RecipeKey(rc.FacilityResult, false, rc.Outputs.Keys.FirstOrDefault()))</Art>
+</ObjectCard>
+
+@code {
+    [Parameter, EditorRequired] public SiteView View { get; set; } = null!;
+
+    private void Open() => G.OpenSite(View.Id);
+}

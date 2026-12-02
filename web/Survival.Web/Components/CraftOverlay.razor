@@ -42,9 +42,11 @@
     if (rc.IsRepair) request.InstanceId = other ? null : G.CraftTarget;
     if (GameEngine.IsFieldPatchRecipe(rc)) request.PatchInstanceId = other ? null : G.CraftPatch;   // B22b（Q168）：选用的修补包，空为默认
     // B35b（Q597、Q947、Q801、Q873）：“本次制作”区开工按钮全文——内核同一次预估（GameEngine.StartButtonText）；行动进行中等不能开工时只写动作名
-    var runP = !stationRecipe && !rc.IsDrying ? G.Preview(request) : null;
+    // B57b（S09 Q935 B、Q1014）：14 条现场建造配方在本次制作区只有「放置工地」（新增一张灰工地卡，不跳已有工地）；开工在工地页
+    var siteRecipe = GameEngine.IsSiteRecipe(rc);
+    var runP = !stationRecipe && !rc.IsDrying && !siteRecipe ? G.Preview(request) : null;
     var runBusy = busy || (main != null && runP != null && !runP.AsSubAction);
-    var runLabel = rc.IsDrying ? DryingOpenLabel : stationRecipe ? GameEngine.StationLoadText(rc, batch) : runP!.Ok && !runBusy ? runP.ConfirmText : GameEngine.StartVerb(rc);
+    var runLabel = siteRecipe ? GameEngine.SitePlaceLabel : rc.IsDrying ? DryingOpenLabel : stationRecipe ? GameEngine.StationLoadText(rc, batch) : runP!.Ok && !runBusy ? runP.ConfirmText : GameEngine.StartVerb(rc);
     var sourcesOpen = Part == "center" && G.CraftSourcesOpen;
 }
 
@@ -96,6 +98,21 @@
                     <input type="search" class="craft-search" data-pt="craft-search" placeholder="@GameEngine.CraftSearchPlaceholder" aria-label="@GameEngine.CraftSearchPlaceholder"
                            value="@G.CraftQuery" @oninput="(ChangeEventArgs ev) => G.SetCraftQuery(ev.Value?.ToString())" />
                 }
+                @if (candidates != null && G.SitePickRecipe is string spr)
+                {
+                    @* B57b（Q983 A「多个由玩家选定后打开」）：同配方多处工地先列出，每行一处真实工地（同名同进度也各自一行，Q1013），点了打开那一处 *@
+                    <div class="site-pick" data-pt="site-pick">
+                        @foreach (var sv in e.SitesForRecipeHere(s, spr))
+                        {
+                            var sid = sv.Id;
+                            <button type="button" class="recipe" data-pt="site-pick-row" data-site="@sid" @onclick="() => G.OpenSite(sid)">
+                                @Icons.Markup(RecipeIcon(e.Recipe(spr)))
+                                <span>@sv.Title<small>@sv.Badge · @sv.ProgressText</small></span>
+                            </button>
+                        }
+                        <button type="button" class="linkish" data-pt="site-pick-back" @onclick="G.CloseSitePick">返回</button>
+                    </div>
+                }
                 @if (candidates != null)
                 {
                     <div class="tiny muted candidates-head">拖拽找到的候选配方 · 缺料的不能开始 <button class="linkish" data-candidates-all @onclick="G.CandidatesShowAll">显示全部</button></div>
@@ -107,7 +124,10 @@
                     var built = e.FacilityBuiltHere(s, r);
                     var icon = RecipeIcon(r);
                     var rl = e.RecipeLocks(s, r);
-                    var why = candidates != null && ws == null ? e.CanStart(s, ActionRequest.Craft(id)) : rl.FirstOrDefault();
+                    // B57b（Q983）：候选里的现场建造配方——当前区已有该配方工地时可点进工地（不算缺），否则按放置资格写原因
+                    var why = candidates != null && ws == null
+                        ? (GameEngine.IsSiteRecipe(r) ? (e.SitesForRecipeHere(s, id).Count > 0 ? null : e.PlaceSiteBlocked(s, r)) : e.CanStart(s, ActionRequest.Craft(id)))
+                        : rl.FirstOrDefault();
                     // B35a1（Q904 B／Q933 A）：候选里的设施配方行小字前加“{设施名} · ”，点了进该设施工作区
                     var prefix = ws != null ? $"{ws.Name} · " : "";
                     var small = built ? "已建成" : why != null ? e.RecipeLockShort(r, why) : RecipeMeta(r);
@@ -157,8 +177,9 @@
                             @foreach (var (cat, text, _) in e.RecipeStatus(s, rc, batch).Where(x => x.Category is not ("材料缺口" or "来源当前不可达"))) { <span class="warn-text" title="@text" data-recipe-status="@cat">@cat：@text</span> }
                             @if (GameEngine.IsWildFireRecipe(rc))
                             {
-                                @* B22e（Q173）：建野外火堆的不合格原因逐项列出（地点/火源/敌踪/行动/材料），施工不能消除危险 *@
-                                @foreach (var w in e.WildFireReasons(s).Except(locks)) { <span class="warn-text" data-wild-fire-reason title="@w">@w</span> }
+                                @* B22e（Q173）：建野外火堆的不合格原因逐项列出，施工不能消除危险。
+                                   B57b（Q935 B）：材料改为放置工地后分次投入，这里只列地点原因（材料缺口在下面的原料行、工地页逐项） *@
+                                @foreach (var w in e.WildFireSiteReasons(s).Except(locks)) { <span class="warn-text" data-wild-fire-reason title="@w">@w</span> }
                             }
                         </div>
                         @if (GameEngine.IsFieldPatchRecipe(rc))
@@ -310,7 +331,8 @@
                         <div class="tiny muted" style="margin-top:8px">@GameEngine.RecipeOutputLabel</div>
                         @if (rc.FacilityResult != null)
                         {
-                            <ItemRow Icon="@RecipeIcon(rc)" Name="@rc.Name.Replace("建", "").Replace("铺", "")" Qty="×1" Status="@($"建在{e.ZoneName(s, s.Ground)}，不可搬动{(rc.Group == "workshop" ? "，每区每类一座" : GameEngine.IsWildFireRecipe(rc) ? "、不能拾取或拆除，每区只能有一处火源" : "")}")" />
+                            <ItemRow Icon="@RecipeIcon(rc)" Name="@rc.Name.Replace("建", "").Replace("铺", "")" Qty="×1" Status="@($"建在{e.ZoneName(s, s.Ground)}，不可搬动{(rc.Group == "workshop" ? "，每区每类一座" : GameEngine.IsWildFireRecipe(rc) ? "、不能拾取或拆除" : "")}")" />
+                            @* B57b（S09 Q981“系统说明、配方、预估和实际校验同步去掉这项旧限制与对应旧提示”）：删“，每区只能有一处火源” *@
                         }
                         @foreach (var kv in rc.Outputs)
                         {
@@ -439,6 +461,26 @@
                             </div>
                         </div>
                     }
+                    else if (siteRecipe)
+                    {
+                        @* B57b（S09 Q935 B、Q1014，合同 b35a1-secondary copy.place）：放置工地 0 分钟、0 材料，在设施栏新增一张灰工地卡；
+                           原选址／知识／技能／唯一限额不合格时置灰并写实际原因（同类受限工地已存在“这里已有{设施名}工地。”，Q1015①）。投料、开工、拆除在工地页 *@
+                        var placeWhy = G.Running ? "行动进行中" : e.PlaceSiteBlocked(s, rc);
+                        var siteOut = RunOutputs(rc, 1);
+                        <dl class="cr-facts">
+                            @if (siteOut != null)
+                            {
+                                <div data-pt="craft-run-output"><dt>@GameEngine.CraftRunOutput</dt><dd>@siteOut</dd></div>
+                            }
+                        </dl>
+                        <div class="craft-go" data-pt="site-place-go">
+                            <span class="cg-facts">
+                                @if (placeWhy != null) { <small class="warn-text" data-pt="craft-why">@placeWhy</small> }
+                            </span>
+                            <button type="button" data-pt="site-place" class="primary cg-start" disabled="@(placeWhy != null)" title="@placeWhy"
+                                    data-enter @onclick="() => G.PlaceSite(rc.Id)">@GameEngine.SitePlaceLabel<EnterCap On="@(placeWhy == null)" /></button>
+                        </div>
+                    }
                     else
                     {
                         var p = runP!;
@@ -555,7 +597,7 @@ else
             "make_arrows" => "木弓的箭矢，首版不回收。",
             "wild_fixed_fire" => $"在普通野外的外部区建一处固定火堆（地牢、城市与势力公共地、任务保留地不行；不要求登记、安全屋或探索100%）。材料取随身与当前地面；" +
                                  $"建成初始熄灭、燃料0、没有锅，点火{c.Fire.IgniteMinutes}分钟、木材每份{c.Fire.BurnMinutesPerWood}分钟、燃料上限{c.Fire.MaxFuelMinutes}分钟、{c.Fire.ProcessingSlots}个加工位最多{c.Fire.MaxPots}口锅。" +
-                                 "每区只能有一处火源：已有火堆或部署着折叠柴炉都不能建。不能拾取或拆除，不挡遭遇。",
+                                 "不能拾取或拆除，不挡遭遇。",   // B57b（S09 Q981 同步去掉旧限制）：删“每区只能有一处火源：已有火堆或部署着折叠柴炉都不能建。”
             "make_antiviral_cure" => "立即清除病毒感染。需医疗≥15、制造≥12，在营地制作，并指定一口取下并清空的锅（不消耗）；净水作为原料直接消耗，不自动装锅。",
             _ => "",
         };
@@ -675,6 +717,8 @@ else
     private void PickRow(string id, RecipeCandidate? cand)
     {
         G.PeekClear();   // B42：明确点选结束悬停查看
+        // B57b（Q983 A，Q1014 只保留拖材料候选这条导航）：候选里的现场建造配方——一处工地直开、多处先选，零处沿配方入口
+        if (cand != null && cand.Workspace == null && GameEngine.IsSiteRecipe(G.E.Recipe(id)) && G.RouteCandidateToSite(id)) return;
         if (cand != null) { G.PickCandidate(cand); return; }
         G.SelectCraftRecipe(id);
     }

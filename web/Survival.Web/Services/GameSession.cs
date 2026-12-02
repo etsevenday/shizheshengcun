@@ -972,7 +972,7 @@ public sealed partial class GameSession
         FeedPending = null;
         HelpFromFeed = false;
         // 只有地图/制作/休息会在右栏显示面板自己的预估，切到“对象信息”；顶栏浏览层（日志、目标、提示、对话记录、说明）不改右栏页签
-        if (next != null) { IgniteMenuOpen = false; if (next is "map" or "craft" or "rest" or BedPanel or FireMenuPanel) DetailTab = DetailTab.Object; }
+        if (next != null) { IgniteMenuOpen = false; if (next is "map" or "craft" or "rest" or BedPanel or FireMenuPanel or SitePanel) DetailTab = DetailTab.Object; }
         if (next == "help" && !restore) { HelpTopic = null; HelpEntry = null; _helpReturnStatus = null; _helpReturnPop = null; }
         if (next == "dialogs" && !restore) DialogLogPick = null;
         // B36a（Q814 A、Q822 A）：行动日志新开回最新一天、生存提示新开回「当前状况」（盖在下层或恢复时保留所选目录）
@@ -1005,6 +1005,10 @@ public sealed partial class GameSession
         if (next == BedPanel && !restore) BedPage.Clear();
         if (next != BedPanel) BedPage.Hover = null;
         if (!InChainAfter(BedPanel)) { BedPage.Clear(); BedAt = null; }
+        // B57b：工地页离开整条链时丢掉绑定与数量窗；拖材料候选的 Q983 多处工地选择随制作页离开收起
+        if (!InChainAfter(SitePanel)) { SiteAt = null; SiteQtyItem = null; }
+        if (next != SitePanel) SiteQtyItem = null;
+        if (next != "craft") SitePickRecipe = null;
         if (next == "map" && !restore)
         {
             MapPicked = null;
@@ -1215,7 +1219,7 @@ public sealed partial class GameSession
     }
 
     public static bool IsTopPanel(string? panel) =>
-        panel is "map" or "craft" or "rest" or "log" or "goals" or "tips" or "dialogs" or "help" or "formation" or "gear" or "growth" or "journey" or "city" or "safehouse" or "drying" or FireMenuPanel or BedPanel;
+        panel is "map" or "craft" or "rest" or "log" or "goals" or "tips" or "dialogs" or "help" or "formation" or "gear" or "growth" or "journey" or "city" or "safehouse" or "drying" or FireMenuPanel or BedPanel or SitePanel;
 
     // ───────────── 新手序章（B13，S15 §3—§8、A10-TUTOR） ─────────────
 
@@ -1569,6 +1573,7 @@ public sealed partial class GameSession
         ReconcileFireMenu();
         ReconcileCraftAndSafehouse();   // B35a1（Q594、Q931）：工作区设施失效、离开安全屋所在地即关页
         ReconcileRestPlans();   // B71（Q1044）：环境变化后重验已选休息计划；床垫检查层失去绑定床垫即按原返回规则退回
+        ReconcileSitePanel();   // B57b：工地页绑定的工地完工、拆除或离开该区即按原返回规则退回
         if (State != null) ReconcileCraftLocate();   // B67（S05 D22）：定位的资源卡已不在当前场景就回来源侧页
         ReconcileFeed();
         ReconcileGear();

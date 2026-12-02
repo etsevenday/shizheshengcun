@@ -157,7 +157,9 @@ public class B43KeyHintTests : TestBase
         // B36a 改（02 Q887 B；测试规则第 8 条）：休息页开始条移到 RestPlan 组件，未选时长不可开始；Enter 键帽有无由 bUnit
         // B36aRestUiTests.NewOpen_TwoHourRows_NoPreselect_StartDisabledWithReason／ClickPick_StartEnabledWithHours_HoverOtherThenBackToPicked 断言渲染结果
         Has("JourneyOverlay", "准备好了<EnterCap");
-        Has("CraftOverlay", "<EnterCap On=\"@(p.Ok && !startBusy)\" />", 2);
+        // B57b 改期望（S09 Q935 B、Q1014：现场建造配方的本次制作区唯一动作改为「放置工地」，与开工键、投料键互斥分支各一个唯一确认）：原 2
+        Has("CraftOverlay", "<EnterCap On=\"@(p.Ok && !startBusy)\" />", 3);
+        Assert.That(Web("Components/CraftOverlay.razor"), Does.Contain("@GameEngine.SitePlaceLabel<EnterCap On=\"@(placeWhy == null)\" />"), "放置工地键带唯一确认键帽");
         Assert.That(Web("Components/AnchorPop.razor"), Does.Contain("data-enter-scope tabindex=\"-1\""), "居中局部盘是确认区");
         var pops = Web("Components/ActionPops.razor");
         Assert.That(Regex.Matches(pops, "data-enter ").Count, Is.EqualTo(3), "移动、投炭、采集各一个唯一确认（B41e3 删旧「接近」盘；敌踪盘不贴 Enter，Q499）");

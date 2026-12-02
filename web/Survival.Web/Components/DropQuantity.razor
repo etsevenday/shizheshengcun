@@ -21,7 +21,7 @@
             </div>
             @if (invalid) { <div class="tbar-note bad">请输入 1 到 @d.MaxQuantity 之间的数字</div> }
             <div class="btn-row">
-                <button class="primary" data-enter aria-keyshortcuts="@(invalid ? null : _qtyEditing ? "Enter" : "Space Enter")" disabled="@invalid" @onclick="Confirm">确认@(invalid ? "" : $" {n}")<EnterCap On="@(!invalid)" Edit="@_qtyEditing" /></button>
+                <button class="primary" data-enter aria-keyshortcuts="@(invalid ? null : _qtyEditing ? "Enter" : "Space Enter")" disabled="@invalid" @onclick="Confirm">@(d.Verb == DropVerb.InvestSite && !invalid ? GameEngine.SiteInvestConfirm(n) : "确认" + (invalid ? "" : $" {n}"))<EnterCap On="@(!invalid)" Edit="@_qtyEditing" /></button>
                 <button class="secondary" @onclick="Cancel">取消<EscCap On="@(G.EscOwner == EscOwner.DropQty)" /></button>
             </div>
         </div>
@@ -57,6 +57,7 @@
         // BM14（02 Q1096 A，暂用 A 句）：设施物品卡 Shift 拖出的数量框标题与点卡本体数量窗一致「取出 · {物名}」（原「从设施取出」）
         DropVerb.TakeOut => "取出",
         DropVerb.LoadDrying => "投料",   // B59a：沿晾制架原按钮「投料…」（暂用，见开发记录 B59a.6）
+        DropVerb.InvestSite => GameEngine.SiteInvestLabel,   // B57b（合同 b35a1-secondary copy.quantityTitle「投入材料 · {物名}」）
         _ => d.Instant?.Kind == InstantKind.Pickup ? "拾取" : "放下",
     };
 

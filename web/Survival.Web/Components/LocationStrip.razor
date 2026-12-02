@@ -23,10 +23,13 @@
     var inside = s.CurrentZone == GameState.SafehouseZone;
     var place = s.Ground;
     var zfac = e.FacOf(s, place) ?? s.Locations[here].Facility;
-    // B35a1（Q594、Q931）：未建安全屋不出占位卡（未建条目在手工制作「设施建造」里）；已建成或施工中才显示
-    var showSafehouse = e.SafehouseStatus(s, here) != GameEngine.SafehouseNotStarted;
+    // B35a1（Q594、Q931）：未建安全屋不出占位卡（未建条目在手工制作「设施建造」里）。
+    // B57b（Q935-11、Q989）：未完工的安全屋是灰工地卡（只开工地页，无屋内／柜子），安全屋卡只在已建成时显示
+    var showSafehouse = e.SafehouseStatus(s, here) == GameEngine.SafehouseBuiltStatus;
+    // B57b（Q982、Q1013）：当前区每处未完工工地一张灰工地卡（放置先后）
+    var sites = e.SitesHere(s);
     var tarp = !inside && zfac.TarpInstanceId is int tarpId ? e.FindItem(s, tarpId) : null;
-    var hasFacilities = e.HasFireAt(s, place) || facCards.Count > 0 || showSafehouse || tarp != null || e.DryingRackHere(s);
+    var hasFacilities = e.HasFireAt(s, place) || facCards.Count > 0 || showSafehouse || tarp != null || e.DryingRackHere(s) || sites.Count > 0;
     // B41e1：单卡、随机组卡、固定战、可选强敌并成一个「敌踪」分组，读内核 EnemyCardsHere（B41e3 删旧三组）
     var cards = !inside ? e.EnemyCardsHere(s) : new List<EnemyCardView>();
     // B21（R03 D5、A10 §7）：本次远征的安全点（safeNodes）给“终止本次远征”明显入口
@@ -122,6 +125,11 @@
                     }
                     @* B22c（Q170）：当前区建成晾制架时单独一张卡（8 个晾制位在面板里操作） *@
                     @if (G.E.DryingRackHere(G.S)) { <DryingRackCard /> }
+                    @* B57b（Q982、Q1013、Q1014）：未完工工地各一张灰卡，点卡进这处工地页、可拖材料投入 *@
+                    @foreach (var sv in sites)
+                    {
+                        <SiteCard @key="@("site-" + sv.Id)" View="sv" />
+                    }
                     @if (tarp != null)
                     {
                         var packWhy = G.Running || s.Main != null ? "行动进行中" : e.CanStart(s, GameEngine.Pack(tarp));

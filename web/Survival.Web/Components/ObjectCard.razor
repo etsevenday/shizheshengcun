@@ -7,7 +7,7 @@
    状态叠层：Danger→危险、Busy→加工中、Dim→不可用（06 §4 独立叠层，不改卡片外尺寸）。 *@
 @if (Ink2)
 {
-    <div id="@Id" class="ocard k2 @CssClass @(Selected ? "selected" : "") @(Dashed ? "dashed" : "") @(Dim ? "dim" : "") @(Blocked ? "st-disabled" : "") @(Danger ? "st-danger" : "") @(Busy ? "st-busy" : "") @(Fresh ? "fresh" : "") @(Footer != null ? "has-act" : "")"
+    <div id="@Id" data-pt="@Pt" class="ocard k2 @CssClass @(Selected ? "selected" : "") @(Dashed ? "dashed" : "") @(Dim ? "dim" : "") @(Blocked ? "st-disabled" : "") @(Danger ? "st-danger" : "") @(Busy ? "st-busy" : "") @(Fresh ? "fresh" : "") @(Footer != null ? "has-act" : "")"
          data-drop="@DataDrop" data-drop-level="@(DataDrop == null ? null : DropLevel)"
          data-drag="@DataDrag" data-drag-from="@DragFrom" data-drag-title="@DragTitle" data-card="@DataCard" data-peek="@EffPeek"
          role="button" tabindex="0" title="@Tooltip" aria-label="@(AriaLabel ?? Title)" aria-describedby="@DescribedBy"
@@ -48,6 +48,8 @@ else
 @code {
     /// <summary>DOM id（就近操作浮窗的锚点，S14 §14.1）。</summary>
     [Parameter] public string? Id { get; set; }
+    /// <summary>B57b：稳定的试玩／测试选择器（data-pt）；null 不出属性。</summary>
+    [Parameter] public string? Pt { get; set; }
     [Parameter] public string Title { get; set; } = "";
     [Parameter] public string? Badge { get; set; }
     [Parameter] public string BadgeClass { get; set; } = "";

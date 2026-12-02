@@ -103,6 +103,11 @@
         @* B71（02 Q1043 C）：床垫检查层右栏同一真实行动预估（悬停／聚焦优先，否则已选；都没有回常规内容） *@
         <RestOverlay Part="detail" Bed="true" />
     }
+    else if (G.Panel == GameSession.SitePanel && G.SiteViewNow != null)
+    {
+        @* B57b（Q982）：工地页右栏同一工程状态——卡名、角标、逐项“{材料名} {已投}/{需求}”与累计进度，能开工时接同一真实行动预估 *@
+        <SiteOverlay Part="detail" />
+    }
     else
     {
         <SelectionDetail Sel="sel" />

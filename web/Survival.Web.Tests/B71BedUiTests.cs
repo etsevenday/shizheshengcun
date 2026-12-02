@@ -166,7 +166,10 @@ public class B71BedUiTests : WebTestBase
         G.Notify();
         Assert.That(E.FacilityCardsHere(S).Where(c => c.Kind == "bed"), Is.Empty, "B57b：未建成不出床垫设施卡");
         Assert.That(E.SitesHere(S).Select(x => x.RecipeId), Is.EqualTo(new[] { "bed" }), "起点核对：床垫工地一处");
-        Assert.That(G.BedAt, Is.Null);
+        var cut = Ctx.RenderComponent<GameScreen>();
+        cut.Find($"[data-pt=site-card]#site-{placed.ActionId}").Click();
+        Assert.That((G.Panel, G.SiteAt), Is.EqualTo((GameSession.SitePanel, placed.ActionId)), "进这处工地页");
+        Assert.That(G.BedAt, Is.Null, "不进床垫检查层");
     }
 
     // ───────────── D39-02：无可用床位用短档 ─────────────

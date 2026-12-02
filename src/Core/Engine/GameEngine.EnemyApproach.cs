@@ -348,6 +348,14 @@ namespace Survival.Core.Engine
             if (a == null || a.IsSub || s.Sub != null || a.Status != ActionStatus.Paused || a.Type is ActionType.Travel or ActionType.Extract) return;
             // 旧行动缺区域时就是屋外（暂停期间不能进出安全屋，开战只在屋外）
             if (s.CurrentLocation == a.SourceLocation && s.CurrentZone == (a.StartZone ?? ExteriorZone)) return;
+            if (a.SiteId != null)
+            {
+                // B57b（S09 Q984“停止后也省去施工结果提示，包含撤退离地停止的情况”）：工地施工只停工——解开本行动预留、材料与累计进度留在工地，不写中止句
+                Release(s, a, s.Ground, bySource: false);
+                s.Main = null;
+                UpdateFlags(s);
+                return;
+            }
             BackfillReserveSources(s, a);   // Q466：旧行动缺来源记录的批次按仍在原处的真实归属补齐
             a.RetreatKept = true;   // Q466：按开工来源返还（Release／AbortLocked 的来源分支）
             AbortLocked(s, a, RetreatLeftReason(s, a), boundary: false);

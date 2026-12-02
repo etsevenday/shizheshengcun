@@ -227,6 +227,8 @@ public class B35bCraftButtonTests : TestBase
         var help = SourceText.Web(Path.Combine("Services", "HelpCatalog.cs"));
         Assert.That(help, Does.Contain("火堆和锅里的要先取出。" + para));
         Assert.That(help, Does.Not.Contain("配方卡下方"));
-        Assert.That(help, Does.Contain("制作和建造在‘本次制作’区点对应开工按钮；"));
+        // B57b 改期望（S14 Q988 A“删去建造在所选配方卡下直接点‘开始’的旧说法……按A做最小删改”；合同 b57-q982-q990 help.removeDirectBuildFromRecipeSentence）：原 "制作和建造在‘本次制作’区点对应开工按钮；"
+        Assert.That(help, Does.Contain("制作在‘本次制作’区点对应开工按钮；"));
+        Assert.That(help, Does.Not.Contain("制作和建造在‘本次制作’区"));
     }
 }

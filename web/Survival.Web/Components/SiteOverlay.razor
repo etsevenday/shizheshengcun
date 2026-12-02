@@ -1,0 +1,132 @@
+@inherits GameComponent
+
+@* B57b 工地页（S09 文首 2026-11-17 Q935 B、2026-11-18 Q982—Q986、Q989、2026-11-19 Q1012—Q1015；合同 b35a1-secondary copy、b57-q982-q990 card／navigation／materialDisabledReasons）。
+   Part="center"：标题「{设施名}工地」，副标角标与「进度{n}%」；逐项材料行「{材料名} {已投}/{需求}」，每项「投入材料」（不能点时置灰，原因按实际：已满／没有可用的{物名}／
+   行动进行中，暂不能整理物品）——点开数量窗「投入材料 · {物名}」，默认 1、上限 min(缺口, 随身＋当前地面可投)，确认键「确认{数量}」；
+   「开始建造」（已有累计进度时「继续建造」）与「拆除设施」。开工后本页留在中央进度浮窗下，完工或拆除后工地消失，本页按原返回规则关闭。
+   Part="detail"：右栏同一工程状态（卡名、角标、逐项材料、累计进度），能开工时接同一真实行动预估。 *@
+@{
+    var s = G.S;
+    var e = G.E;
+    var v = G.SiteViewNow;
+}
+@if (v == null)
+{
+    @* 绑定的工地已不在（刷新时会按返回规则关层），这一帧不画 *@
+}
+else if (Part == "center")
+{
+    var busy = G.Running || s.Main != null || s.Sub != null;
+    var req = ActionRequest.BuildSite(v.RecipeId, v.Id);
+    var p = G.Preview(req);
+    var startWhy = busy ? "行动进行中" : p.Ok ? null : p.Reason;
+    var startLabel = v.Started ? GameEngine.SiteResumeLabel : GameEngine.SiteStartLabel;
+    // b35a1 copy 表「开始建造／继续建造（时长沿原同源格式）」：能开工时沿 Q597／Q801 开工键全文“{动作名}（{实际预计时长}）”（同一次内核预估），不能开工只写动作名
+    var startText = startWhy == null && p.ConfirmText is string ct ? ct.Replace(GameEngine.StartVerb(e.Recipe(v.RecipeId)), startLabel) : startLabel;
+    var demolishWhy = e.DemolishSiteBlocked(s, v.Id);
+    <div class="sub-panel site-panel" data-enter-scope tabindex="-1" role="dialog" aria-label="@v.Title" data-pt="site-panel" data-site="@v.Id">
+        <div class="sub-head">
+            <div><h2 data-pt="site-title">@v.Title</h2><HelpBadge Target="build" UnderDisk="true" /><span class="sub" data-pt="site-sub">@v.Badge · @v.ProgressText</span></div>
+            <button class="secondary" data-pt="site-close" @onclick="Close">@G.PanelCloseLabel<EscCap On="@(G.EscOwner == EscOwner.Panel && G.SiteQtyItem == null)" /></button>
+        </div>
+        <div class="sub-body site-body" data-wheel="y">
+            <div class="site-mats">
+                @foreach (var m in v.Materials)
+                {
+                    var item = m.ItemId;
+                    var why = e.SiteInvestBlocked(s, v.Id, item);
+                    <div class="site-mat @(m.Full ? "full" : "")" data-pt="site-mat" data-item="@item">
+                        <span class="ir-icon">@Icons.Markup(item)</span>
+                        <b data-pt="site-mat-line">@m.Line</b>
+                        <button type="button" class="secondary" data-pt="site-invest" data-item="@item" disabled="@(why != null || G.Running)" title="@why"
+                                @onclick="() => G.AskSiteInvest(item)">@GameEngine.SiteInvestLabel</button>
+                        @if (why != null) { <small class="muted" data-pt="site-invest-why">@why</small> }
+                    </div>
+                }
+            </div>
+            <div class="craft-go site-go">
+                <span class="cg-facts">
+                    @if (startWhy != null) { <small class="warn-text" data-pt="site-why">@startWhy</small> }
+                    else if (!p.PlanFailed) { <small data-pt="site-eta">预计@(Clock.HHmm(p.EstimatedEndMinute))完成</small> }
+                </span>
+                <button type="button" class="primary cg-start" data-pt="site-start" disabled="@(startWhy != null || _starting)" title="@startWhy" data-enter
+                        @onclick="Start">@startText<EnterCap On="@(startWhy == null && !_starting)" /></button>
+                <button type="button" class="secondary cg-start" data-pt="site-demolish" disabled="@(demolishWhy != null || G.Running)" title="@demolishWhy"
+                        @onclick="Demolish">@GameEngine.SiteDemolishLabel</button>
+            </div>
+        </div>
+    </div>
+    @if (G.SiteQtyItem is string qi)
+    {
+        var max = e.SiteInvestMax(s, v.Id, qi);
+        var n = ParseQty();
+        var invalid = n < 1 || n > max;
+        <div class="modal-back" @onclick="G.CancelSiteInvest">
+            <div class="modal" data-enter-scope tabindex="-1" role="dialog" aria-label="@GameEngine.SiteInvestTitle(e.ItemName(qi))" data-pt="site-qty"
+                 @onclick:stopPropagation="true" @onkeydown="QtyKey">
+                <h3 class="dq-head" data-pt="site-qty-title"><span class="ir-icon">@Icons.Markup(qi)</span>@GameEngine.SiteInvestTitle(e.ItemName(qi))</h3>
+                <div class="tbar-row">
+                    <button type="button" class="tbar-step" aria-label="减少" @onclick="() => Step(-1, max)">−</button>
+                    <input type="text" inputmode="numeric" data-pt="site-qty-input" value="@_qty" @oninput="OnQty" aria-label="数量" />
+                    <button type="button" class="tbar-step" aria-label="增加" @onclick="() => Step(1, max)">+</button>
+                    <button type="button" class="tbar-max" data-pt="site-qty-max" @onclick="() => _qty = max.ToString()">最多@(max)</button>
+                </div>
+                @if (invalid) { <div class="tbar-note bad">请输入 1 到 @max 之间的数字</div> }
+                <div class="btn-row">
+                    <button class="primary" data-enter data-pt="site-qty-ok" disabled="@invalid" @onclick="() => Confirm(n)">@(invalid ? "确认" : GameEngine.SiteInvestConfirm(n))<EnterCap On="@(!invalid)" /></button>
+                    <button class="secondary" data-pt="site-qty-cancel" @onclick="G.CancelSiteInvest">取消</button>
+                </div>
+            </div>
+        </div>
+    }
+}
+else
+{
+    var req = ActionRequest.BuildSite(v.RecipeId, v.Id);
+    <div class="detail-scroll site-detail" data-pt="site-rail">
+        <div class="op-head">
+            <h2>@v.Name<small class="muted"> @v.Badge</small></h2>
+            <p data-pt="site-rail-progress">@v.ProgressText</p>
+        </div>
+        <div class="peek-lines">
+            @foreach (var m in v.Materials) { <div class="k2-sub" data-pt="site-rail-mat">@m.Line</div> }
+        </div>
+    </div>
+    @if (G.Preview(req).Ok)
+    {
+        <PreviewView Request="req" Eyebrow="@v.Title" Title="@v.RecipeName" Confirmable="false" />
+    }
+}
+
+@code {
+    [Parameter] public string Part { get; set; } = "center";
+
+    private bool _starting;
+
+    private string _qty { get => G.SiteQtyText; set => G.SiteQtyText = value; }
+
+    private int ParseQty() => int.TryParse(_qty.Trim(), out var x) ? x : 0;
+
+    private void OnQty(ChangeEventArgs ev) => _qty = new string((ev.Value?.ToString() ?? "").Where(char.IsDigit).ToArray());
+
+    private void Step(int k, int max) => _qty = Math.Clamp(ParseQty() + k, 1, Math.Max(1, max)).ToString();
+
+    private void QtyKey(KeyboardEventArgs ev)
+    {
+        if (ev.Key == "Escape") G.CancelSiteInvest();
+    }
+
+    private void Confirm(int n) => G.ConfirmSiteInvest(n);
+
+    private async Task Start()
+    {
+        if (_starting) return;
+        _starting = true;
+        try { await G.StartSiteBuild(); }
+        finally { _starting = false; }
+    }
+
+    private void Demolish() => G.DemolishSite();
+
+    private void Close() => G.OpenPanel(null);
+}

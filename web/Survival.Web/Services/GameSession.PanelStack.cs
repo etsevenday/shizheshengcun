@@ -96,6 +96,9 @@ public sealed partial class GameSession
             case BedPanel:
                 // B71（Q1044）：床垫检查层所绑定的床垫已不在（离开该区或不再是已建成）——不恢复，静默退到再下一层
                 return BedBound() ? null : "";
+            case SitePanel:
+                // B57b：工地页绑定的工地已不在当前区（完工、拆除、离开）——不恢复，静默退到再下一层
+                return SiteBound() ? null : "";
             default:
                 return null;
         }
@@ -143,6 +146,7 @@ public sealed partial class GameSession
             case "gear": GivePending = null; break;
             case "help": HelpTopic = null; HelpEntry = null; _helpReturnPop = null; break;
             case BedPanel: BedPage.Clear(); BedAt = null; break;
+            case SitePanel: SiteAt = null; SiteQtyItem = null; break;
         }
     }
 
