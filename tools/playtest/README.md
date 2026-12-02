@@ -124,6 +124,9 @@ node tools/playtest/run.mjs
 | `discard-list` | 新局＋B53b 清单丢弃试用组：同伴林昭随身三样、临时营地四种箱 |
 | `drying-rack` | 临时营地有晾制架，工位 1 晾制果干中；随身一份腐败物 |
 | `city-square` | 营区登记已记，人在营区广场（首次到城已处理） |
+| `camp-shelter` | 新局＋临时营地只有遮蔽棚（无床垫），地面剩调试物资余料（`build/70-camp-bed.json` 前半） |
+| `camp-bed` | 新局＋临时营地遮蔽棚与已建成床垫（同区可用床位），地面剩调试物资余料（`build/70-camp-bed.json`） |
+| `house-bed` | 新局＋临时营地安全屋屋内已铺床垫、人在屋内；营地外部区无棚无床（露天）（`build/80-house-bed.json`） |
 | `old58-cook-drying` | **58 版旧档**（用 B59a 包 ff8ee888 造，造法见 `fixtures/build-old58/`，不在 `build/` 顺序重造里）：晾制架工位2余料生肉、火堆锅里生肉受热中 |
 
 重造（按文件名顺序串行跑，后面的以前面的为起点）：
