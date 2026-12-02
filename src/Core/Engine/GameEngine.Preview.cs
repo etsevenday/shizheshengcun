@@ -338,7 +338,7 @@ namespace Survival.Core.Engine
                     }
                     else if (rc.IsRepair && !IsFieldPatchRecipe(rc) && plan?.Tool is ItemInstance rt && rt.Durability is double d0 && rt.MaxDurability is double dm)   // B22b：现场修补的说明行在 plan.Notes
                         p.Notes.Add($"{ItemName(rt.ItemId)}耐久{Fmt.N(d0)}→{Fmt.N(Math.Min(dm, d0 + dm * RepairFraction(s, rc)))}/{Fmt.N(dm)}：恢复自身最大耐久的{Fmt.Pct(RepairFraction(s, rc))}（不超过上限、不重抽最大耐久，品质与词条不变）");
-                    // Q112（S14 本轮章）：锻炉配方分列份数、成品、原料炭/燃料炭/总炭；预览只读不预留
+                    // Q946 B：右栏燃料短注记「每份／每批耗{燃料名}{数量}」；预览只读不预留（B35a2a：燃料从本座库存预留，见 GameEngine.StationFuel.cs）
                     if (!rc.IsSalvage && RecipeFuelSummary(rc, batch) is string fuelNote) p.Notes.Add(fuelNote);
                     if (stationBatch) p.XpGains.Add(StationBatchXpPreview(s, rc, batch));   // B22d Q174；B32e Q380 按所选批数与队列分日
                     else if (rc.IsFixedWait) p.XpGains.Add(rc.XpSkill == Cooking ? FixedWaitWaterXpPreview(s, rc, batch) : "固定等待不给经验");   // B22a Q166

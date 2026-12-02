@@ -390,8 +390,11 @@ namespace Survival.Core.Engine
             return $"开发：已改成旧档（存档56）地面预留：{fac.StationBatches.Count}批、{n}堆原料回到{ZoneName(s, s.Ground)}地面并锁定；请立刻保存并重新读档，读档时按 56→57 移回设施";
         }
 
-        /// <summary>把这一区设施各批在设施内的原料放回该区地面、以批次 ID 预留（57 前旧模型；只供开发造旧档）。返回改了几堆。</summary>
-        private static int LegacyStationInputsToGround(GameState s, string place, FacilityState fac)
+        /// <summary>
+        /// 把这一区设施各批在设施内的原料放回该区地面、以批次 ID 预留（57 前旧模型；只供开发造旧档）。返回改了几堆。
+        /// B35a2a：各批在本座燃料库存的预留也还原成 61 前的样子——该区地面按本批预留的燃料实物（并记进本批输入），库存相应减去。
+        /// </summary>
+        private int LegacyStationInputsToGround(GameState s, string place, FacilityState fac)
         {
             var n = 0;
             foreach (var b in fac.StationBatches)
@@ -403,6 +406,18 @@ namespace Survival.Core.Engine
                     it.ReservedBy = b.BatchId;
                     n++;
                 }
+                foreach (var stock in fac.FuelStocks)
+                    foreach (var h in stock.Holds.Where(h => h.HolderId == b.BatchId).ToList())
+                    {
+                        foreach (var it in CreateItems(s, stock.ItemId, h.Count, place))
+                        {
+                            it.ReservedBy = b.BatchId;
+                            b.InputInstanceIds.Add(it.InstanceId);
+                            n++;
+                        }
+                        stock.Count -= h.Count;
+                        stock.Holds.Remove(h);
+                    }
             }
             return n;
         }

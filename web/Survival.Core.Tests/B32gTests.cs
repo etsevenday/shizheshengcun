@@ -44,7 +44,7 @@ public class B32gTests : TestBase
 
         var s = KilnCamp();
         E.CreateItems(s, "clay", 6, s.Ground);
-        E.CreateItems(s, "charcoal", 3, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", 3);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         var note = E.Preview(s, Craft(Kiln, 3)).Notes.Single(n => n.StartsWith("执行3批"));
         // B35b（Q946 B）：右栏注记删混算与设施名需求句，陶窑只留“每批耗木炭1”；执行批数与成品保留
         Assert.That(note, Does.StartWith("执行3批 · ").And.EndWith(" · 每批耗木炭1"));
@@ -55,10 +55,8 @@ public class B32gTests : TestBase
         Assert.That(E.RecipeFuelRule(forge), Is.EqualTo("锻炉每份配方另需木炭1"));
         Assert.That(E.RecipeFuelSummary(forge, 3), Does.StartWith("执行3份配方 · "));
 
-        var razor = Web("Components", "CraftOverlay.razor");
-        Assert.That(razor, Does.Contain("Status=\"@($\"{(stationRecipe ? $\"每批{kv.Value}×{batch}批\" : $\"每份配方{kv.Value}×{batch}份\")} · 现有{fhave}"), "燃料行计算部分");
-        Assert.That(razor, Does.Contain("<span>@(stationRecipe ? \"批数\" : \"份数\")<b>@batch</b></span>"), "Q398 批数仍在");
-        Assert.That(razor, Does.Contain("<span class=\"muted\">@e.RecipeFuelRule(rc)</span>"), "分账块规则句走内核");
+        // B35a2a 删源码断言（S14 Q905 B：材料表不再列燃料行、删混算分账条；燃料只看左侧本座库存）：原断言燃料行「每批{n}×{批}批 · 现有…」、分账块「批数」与规则句；
+        // 撤下后的显示由 bUnit B35a2aStationFuelUiTests.Q905_MaterialTable_NoFuelRowNoSplitBar 验
     }
 
     // ───────────── Q401 新面板一律收盘 ─────────────

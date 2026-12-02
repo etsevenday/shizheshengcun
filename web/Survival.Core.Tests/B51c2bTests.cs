@@ -74,7 +74,7 @@ public class B51c2bTests : TestBase
     private void KilnInputs(GameState s, int batches)
     {
         E.CreateItems(s, "clay", 2 * batches, s.Ground);
-        E.CreateItems(s, "charcoal", batches, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", batches);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
     }
 
     private List<ItemInstance> Inputs(GameState s, StationBatch b) => E.StationBatchInputs(s, s.Ground, b);
@@ -282,14 +282,14 @@ public class B51c2bTests : TestBase
         Assert.That(list, Has.Count.EqualTo(2));
         var first = list[0];
         var clay = Inputs(s, first).Single();
-        var fuelId = s.Items.Single(i => i.ItemId == "charcoal" && i.ReservedBy == first.BatchId).InstanceId;
+        Assert.That(E.StationFuelReserved(s, s.Ground, "kiln", "charcoal"), Is.EqualTo(2), "起点：两批各预留本座燃料1");
 
         Ok(Take(s, clay, 1, ItemInstance.Carried));
 
         Assert.That(first.Residual, Is.True, "这一批结束成余料条目");
         Assert.That(Inputs(s, first).Select(i => (i.ItemId, i.Count)), Is.EqualTo(new[] { ("clay", 1) }), "剩下黏土×1 留批内");
-        var fuel = s.Items.Single(i => i.InstanceId == fuelId);
-        Assert.That((fuel.Owner, fuel.ReservedBy), Is.EqualTo((s.Ground, (int?)null)), "燃料只解锁、原地不动");
+        // B35a2a 改期望（S14 Q906 B：未耗燃料只解锁、留在本座）：原为地面木炭实物只解锁、原地不动
+        Assert.That((E.StationFuelTotal(s, s.Ground, "kiln", "charcoal"), E.StationFuelReserved(s, s.Ground, "kiln", "charcoal")), Is.EqualTo((2, 1)), "这一批燃料只解锁、留在本座");
         Assert.That(Sum(s, "clay", ItemInstance.Carried), Is.EqualTo(1));
         Assert.That(s.Log.Last().Text, Is.EqualTo("把黏土从临时营地／陶窑取出到随身。"), "位置沿 Q1007 暂用「{区域}／{设施名}」");
         Assert.That(E.StationProcessingCount(s, "kiln"), Is.EqualTo(1), "Q870 B 标题只数真实正在加工的批");
@@ -315,11 +315,12 @@ public class B51c2bTests : TestBase
         var clay = Inputs(s, first).Single();
         Ok(Take(s, clay, 1, s.Ground));
         var residualId = Inputs(s, first).Single().InstanceId;
-        E.CreateItems(s, "charcoal", 1, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         var rc = Cfg.Recipes.Single(r => r.Id == Kiln);
 
         Assert.That(E.StationBatchBlocked(s, rc, 1), Is.Null);
-        Assert.That(E.StationRefillText(s, rc, 1), Is.EqualTo("先用余料黏土×1，再从随身与当前地面取黏土×1、木炭×1"));
+        // B35a2a 改期望（S14 Q799：燃料从本座库存取，不再是随身／地面补足来源）：原「…取黏土×1、木炭×1」
+        Assert.That(E.StationRefillText(s, rc, 1), Is.EqualTo("先用余料黏土×1，再从随身与当前地面取黏土×1"));
         Ok(E.StartStationBatch(s, Kiln, "k2"));
 
         var list = KilnBatches(s);
@@ -331,7 +332,8 @@ public class B51c2bTests : TestBase
         Assert.That(Inputs(s, nb).Sum(i => i.Count), Is.EqualTo(2));
         Assert.That(Inputs(s, nb).Select(i => i.InstanceId), Does.Contain(residualId), "余料先用");
         Assert.That(Sum(s, "clay", s.Ground), Is.EqualTo(0));
-        Assert.That(s.Items.Count(i => i.ItemId == "charcoal" && i.ReservedBy == nb.BatchId), Is.EqualTo(1), "燃料按新批预留");
+        // B35a2a 改期望（S14 Q799）：原为地面木炭1按新批预留；现本座库存3里另一批与新批各预留1
+        Assert.That((E.StationFuelTotal(s, s.Ground, "kiln", "charcoal"), E.StationFuelReserved(s, s.Ground, "kiln", "charcoal")), Is.EqualTo((3, 2)), "燃料按新批从本座库存预留");
     }
 
     /// <summary>
@@ -363,7 +365,9 @@ public class B51c2bTests : TestBase
         Ok(E.TakeStationBatch(s, s.Ground, "kiln", b.BatchId, E.StationTakeStamp(s, s.Ground, "kiln", b.BatchId)));
         Assert.That(KilnBatches(s), Is.Empty);
         Assert.That(Sum(s, "clay", s.Ground), Is.EqualTo(2));
-        Assert.That(s.Items.Where(i => i.ItemId == "charcoal").Select(i => (i.Owner, i.ReservedBy, i.Count)), Is.EqualTo(new[] { (s.Ground, (int?)null, 1) }));
+        // B35a2a 改期望（S14 Q906 B）：原为地面木炭1解锁；现燃料留在陶窑库存、无预留，地面无木炭
+        Assert.That(s.Items.Any(i => i.ItemId == "charcoal"), Is.False);
+        Assert.That((E.StationFuelTotal(s, s.Ground, "kiln", "charcoal"), E.StationFuelReserved(s, s.Ground, "kiln", "charcoal")), Is.EqualTo((1, 0)));
     }
 
     // ───────────── 拖放（Q925 B 拖出、Q926 A 拖到晾制位） ─────────────
@@ -590,7 +594,7 @@ public class B51c2bTests : TestBase
         Ok(Take(s, Inputs(s, KilnBatches(s).Single()).Single(), 1, s.Ground));
         var residual = Inputs(s, KilnBatches(s).Single()).Single();
         var oldStamp = E.FacilityItemStamp(s, residual);
-        E.CreateItems(s, "charcoal", 1, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(s, Kiln, "k2"));
         Assert.That(residual.Owner, Is.EqualTo(ItemInstance.StationOwner(s.Ground, KilnBatches(s).Single().BatchId)), "余料进了新批");
         Assert.That(Take(s, residual, 1, s.Ground, oldStamp).Reason, Is.EqualTo(Changed));
@@ -703,7 +707,7 @@ public class B51c2bTests : TestBase
     {
         var s = Workshop();
         MakeIn(s, "clay", 2, s.Ground, s.GameMinute + 100);
-        E.CreateItems(s, "charcoal", 1, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(s, Kiln, "k"));
         var b = KilnBatches(s).Single();
         var inBatch = Inputs(s, b).Single();
@@ -794,14 +798,15 @@ public class B51c2bTests : TestBase
         var rc = Cfg.Recipes.Single(r => r.Id == Kiln);
         var b = ResidualKiln(s, 9001);
         MakeIn(s, "clay", 2, ItemInstance.StationOwner(s.Ground, b.BatchId));
-        E.CreateItems(s, "charcoal", 1, s.Ground);
-        Assert.That(E.StationRefillText(s, rc, 1), Is.EqualTo("先用余料黏土×2，再从随身与当前地面取木炭×1"), "黏土不写×0");
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
+        // B35a2a 改期望（S14 Q799：燃料不从随身／地面补）：原「先用余料黏土×2，再从随身与当前地面取木炭×1」；余料已够时不接补足来源（同净水台）
+        Assert.That(E.StationRefillText(s, rc, 1), Is.EqualTo("先用余料黏土×2"), "黏土不写×0");
 
         var w = Workshop();
         KilnInputs(w, 2);
         Ok(E.StartStationBatch(w, Kiln, "k", 2));
         foreach (var x in KilnBatches(w)) Ok(Take(w, Inputs(w, x).Single(), 1, w.Ground));
-        Assert.That(E.StationRefillText(w, rc, 2), Is.EqualTo("先用余料黏土×2，再从随身与当前地面取黏土×2、木炭×2"));
+        Assert.That(E.StationRefillText(w, rc, 2), Is.EqualTo("先用余料黏土×2，再从随身与当前地面取黏土×2"));   // B35a2a 改期望（S14 Q799）：原「…取黏土×2、木炭×2」
     }
 
     /// <summary>净水台（无燃料）余料已齐：预览只写「先用余料脏水×20、滤材×1」，不接补足来源。</summary>
@@ -874,7 +879,7 @@ public class B51c2bTests : TestBase
         Ok(E.StartStationBatch(s, Kiln, "k"));
         Ok(Take(s, Inputs(s, KilnBatches(s).Single()).Single(), 1, s.Ground));
         E.CreateItems(s, "clay", 3, s.Ground);
-        E.CreateItems(s, "charcoal", 1, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(s, Kiln, "k2"));
         Assert.That(Sum(s, "clay", s.Ground), Is.EqualTo(3));
         Assert.That(Inputs(s, KilnBatches(s).Single()).Sum(i => i.Count), Is.EqualTo(2));

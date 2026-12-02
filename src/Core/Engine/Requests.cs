@@ -170,7 +170,7 @@ namespace Survival.Core.Engine
         public string ResultText { get; set; } = "";
     }
 
-    public enum InstantKind { Pickup, Drop, AddFuel, Extinguish, FillPot, Decant, PutInFire, PutFoodInPot, TakeOut, Reorder, LoadCharcoal, FillCanteen, PourCanteen, LoadPotRecipe, StoreCabinet, TakeCabinet, MoveToPot, FacilityTake, DryingDrop, SiteInvest }
+    public enum InstantKind { Pickup, Drop, AddFuel, Extinguish, FillPot, Decant, PutInFire, PutFoodInPot, TakeOut, Reorder, LoadCharcoal, FillCanteen, PourCanteen, LoadPotRecipe, StoreCabinet, TakeCabinet, MoveToPot, FacilityTake, DryingDrop, SiteInvest, StationFuel }
 
     public sealed class InstantRequest
     {
@@ -212,10 +212,22 @@ namespace Survival.Core.Engine
         public string? FireId { get; set; }
         /// <summary>B57b（S09 文首 Q935）：拖卡投料（InstantKind.SiteInvest）所针对的工地 ID。</summary>
         public int? SiteId { get; set; }
+        /// <summary>
+        /// B35a2a（S14 Q941 A）：添加燃料（InstantKind.StationFuel）打开数量窗时看到的合法来源余量快照；确认时余量不同整次拒「物品已变，请重选。」（不换源、不缩量）。
+        /// null 为不带快照的调用。设施键放 CardKey、燃料物品放 ExpectItemId。
+        /// </summary>
+        public int? Expect { get; set; }
 
         /// <summary>B57b（S09 Q935、Q987）：材料卡拖到灰工地卡投 count 份（只取这一张卡；可堆叠卡另经 AsGroup 按同组配批）。</summary>
         public static InstantRequest SiteInvest(int headInstanceId, int siteId, int count) =>
             new InstantRequest { Kind = InstantKind.SiteInvest, InstanceId = headInstanceId, SiteId = siteId, Count = count };
+
+        /// <summary>
+        /// B35a2a（S14 Q799／Q941 A）：向当前区设施键 key 的这座设施添加 count 份燃料 itemId。instanceId＝0 为按钮路径（随身→当前地面合法来源），
+        /// 非 0 为拖卡路径（只取这张卡）；expect 为打开数量窗时的合法余量快照（变了整次拒「物品已变，请重选。」）。
+        /// </summary>
+        public static InstantRequest StationFuel(string key, string itemId, int count, int instanceId = 0, int? expect = null) =>
+            new InstantRequest { Kind = InstantKind.StationFuel, CardKey = key, ExpectItemId = itemId, Count = count, InstanceId = instanceId, Expect = expect };
 
         /// <summary>B57a：同一请求改投指定火堆（火堆键）。</summary>
         public InstantRequest AtFire(string? fireKey) { FireId = fireKey; return this; }

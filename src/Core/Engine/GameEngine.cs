@@ -510,19 +510,15 @@ namespace Survival.Core.Engine
                         }
                         plan.Catalysts.Add(cat);
                     }
-                    // Q112：原料与燃料按同一实际库存合计校验（同一份炭不能既算原料又算燃料）；不够时整批拒绝、不先扣，原因里写分账与缺几个
-                    foreach (var kv in rc.AllInputs)
+                    // B35a2a（S14 Q799，取代 Q112／Q400 原料与燃料合计）：原料只从随身＋当前地面取；燃料只认本座设施库存的未预留部分，
+                    // 不足「燃料不足，先添加{燃料名}。」（Q905 B／Q940 A 燃料独立拦开工），不从随身／地面暗补
+                    foreach (var kv in rc.Inputs)
                     {
                         var have = AvailableCount(s, kv.Key, true);
                         var need = kv.Value * batch;
-                        if (have >= need) continue;
-                        if (!rc.Fuel.ContainsKey(kv.Key)) return $"缺少{ItemName(kv.Key)}（{have}/{need}）";
-                        var (ing, fuel, _) = RecipeItemSplit(rc, kv.Key, batch);
-                        var name = ItemName(kv.Key);
-                        return ing > 0
-                            ? $"缺少{name}（现有{have}/需{need}：原料{name}{ing}＋燃料{name}{fuel}，缺{need - have}；{RecipeFuelRule(rc)}）"
-                            : $"缺少燃料{name}（现有{have}/需{need}，缺{need - have}；{RecipeFuelRule(rc)}）";
+                        if (have < need) return $"缺少{ItemName(kv.Key)}（{have}/{need}）";
                     }
+                    if (StationFuelShort(s, rc, batch) is string fuelLack) return fuelLack;
                     // BM5b2（S06／S08 Q606）：取消手工指定材料批次，旧请求里的 PreferredInstanceIds 一律忽略，按同一合格来源级内早到期自动配够
                     foreach (var kv in rc.Outputs) plan.Outputs.Add(Line(kv.Key, kv.Value * batch));
                     // Q57 选 B：取消制造等级工作量倍率 1/(1+0.025L)，制造/建造/维修/拆解只用配方基础工作量（再乘装备与节点效果）；
@@ -953,8 +949,11 @@ namespace Survival.Core.Engine
                     // B57b（S09 Q935 B）：工地建造不从随身／地面预留，改为按本行动预留本工地已投材料（owner 仍是工地）
                     if (p.Site != null) BindSiteOnStart(s, a, p.Site, s.Ground);
                     else
-                        foreach (var kv in rc.AllInputs)
+                    {
+                        foreach (var kv in rc.Inputs)
                             a.ReservedItemIds.AddRange(Reserve(s, kv.Key, kv.Value * p.Batch, a.ActionId));
+                        HoldStationFuel(s, rc, p.Batch, a.ActionId);   // B35a2a（Q799）：本座燃料库存按本行动预留，完成一次核销、退出只解锁
+                    }
                     foreach (var c in p.Catalysts) a.LockedItemIds.Add(c.InstanceId);
                     if ((rc.IsRepair || rc.IsSalvage) && p.Tool != null)
                     {
@@ -1199,6 +1198,7 @@ namespace Survival.Core.Engine
         private void Release(GameState s, ActionState a, string groundLocation, bool bySource = true)
         {
             RestoreCarry(s, a);   // Q61：取消/中断/死亡退回原锁余额，本次不结新余额
+            ReleaseStationFuelHolds(s, a.ActionId);   // B35a2a（Q906 B）：锻炉制作退出／中止／失败只解锁本座燃料预留，燃料留在本座
             KeepStagedClaim(s, a);   // B23（EXQ-A05）：可选地牢记录保留已提交的整段
             if (a.Type == ActionType.Gather && a.ReservedResourceUnits > 0)
             {

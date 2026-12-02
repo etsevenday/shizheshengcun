@@ -158,9 +158,14 @@ public class B14bCityQTests : TestBase
 
         E.CreateItems(s, "iron_ore", 6, "h03_workshop");
         E.CreateItems(s, "charcoal", 4, "h03_workshop");
+        // B35a2a 改（S14／S08 Q992 A，取代 Q141 公共站燃料从随身／地面直接取）：营区公共锻炉有本座燃料库存，须先手动添加；包地木炭不自动开工（B35A2-Q992-02）
+        Assert.That(E.CanStart(s, Craft("make_steel", 2)), Is.EqualTo("燃料不足，先添加木炭。"));
+        Assert.That(E.DoInstant(s, InstantRequest.StationFuel("public:h03_workshop:forge", "charcoal", 2)).Ok, Is.True, "添加0分钟");
+        Assert.That(E.StationFuelTotal(s, "h03_workshop", "public:h03_workshop:forge", "charcoal"), Is.EqualTo(2));
         Start(s, Craft("make_steel", 2));
         Run(s);
-        Assert.That(Count(s, "charcoal") + Count(s, "iron_ore"), Is.EqualTo(0), "原料炭2＋燃料炭2、矿6全扣");
+        Assert.That(Count(s, "charcoal") + Count(s, "iron_ore"), Is.EqualTo(0), "原料炭2（地面）＋燃料炭2（本座库存）、矿6全扣");
+        Assert.That(E.StationFuelTotal(s, "h03_workshop", "public:h03_workshop:forge", "charcoal"), Is.EqualTo(0));
         Assert.That(Count(s, "steel"), Is.EqualTo(4));
         Assert.That(s.Locations["h03_workshop"].Facility.Workshops, Is.Empty, "公共站不是私人建造，不占私人限额");
 

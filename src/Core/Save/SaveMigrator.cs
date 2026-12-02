@@ -96,6 +96,7 @@ namespace Survival.Core.Save
         public const string Schema57 = "57";
         public const string Schema58 = "58";
         public const string Schema59 = "59";
+        public const string Schema60 = "60";
         /// <summary>schema 11 以前（B6 之前）的单场敌人上限 3：迁移进行中的旧战斗时作为它锁存的容量 C（Q62：旧战斗保持到结束）。</summary>
         public const int LegacyBattleCapacity = 3;
 
@@ -170,6 +171,7 @@ namespace Survival.Core.Save
             if (s.SchemaVersion == Schema57) From57To58(s, config);
             if (s.SchemaVersion == Schema58) From58To59(s);
             if (s.SchemaVersion == Schema59) From59To60(s, config);
+            if (s.SchemaVersion == Schema60) From60To61(s, config);
             RejudgeGates(s, config);
             AdoptEnemyCards(s, config);
             PurgeSafePlaceEnemies(s, config);   // B48（R05 Q636）：迁移完成后、呈现敌踪与接敌检查前清岗位安全地点残留敌人
@@ -1703,7 +1705,7 @@ namespace Survival.Core.Save
         /// </summary>
         private static void From59To60(GameState s, GameConfig config)
         {
-            s.SchemaVersion = GameState.CurrentSchema;
+            s.SchemaVersion = Schema60;
             foreach (var a in s.MainWorks().ToList())
             {
                 if (a.Type != ActionType.Build || a.SiteId != null) continue;
@@ -1730,6 +1732,78 @@ namespace Survival.Core.Save
                     }
                 a.SiteId = site.Id;
                 a.SiteWorkFrom = 0;
+            }
+        }
+
+        /// <summary>
+        /// 60 → 61（B35a2a 设施燃料库存，S14 Q799／Q906 B／Q921／Q992；04 文档“旧档问题暂缓”，开发方合理迁移，见开发记录 B35a2a 开发假设）：静默。
+        /// <para>① 陶窑等在办批（非余料）在设施所在区地面按本批预留的燃料（配方 Fuel 物品、ReservedBy＝批次 ID）移进这座设施的燃料库存并按本批预留，地面实物删去。</para>
+        /// <para>② 进行中（含暂停、保留）的非工地制作行动：配方有燃料时，从本行动预留里取出燃料份额（燃料×份数，同名物先取），移进开工所在区这座设施
+        /// （本区已建该工坊；否则该地点外部区的同类公共站）的燃料库存并按本行动预留；找不到设施的照旧留在行动预留里（完成时随原料一起核销）。</para>
+        /// 没有这些时只改版本号。
+        /// </summary>
+        private static void From60To61(GameState s, GameConfig config)
+        {
+            s.SchemaVersion = GameState.CurrentSchema;
+            StationFuelStock Stock(FacilityState fac, string key, string itemId)
+            {
+                var st = fac.FuelStocks.FirstOrDefault(x => x.Key == key && x.ItemId == itemId);
+                if (st == null) fac.FuelStocks.Add(st = new StationFuelStock { Key = key, ItemId = itemId });
+                return st;
+            }
+            foreach (var kv in s.Locations)
+            {
+                var places = new List<(string Place, FacilityState Fac)> { (kv.Key, kv.Value.Facility) };
+                if (kv.Value.Safehouse != null) places.Add((Engine.GameEngine.ZonePlace(kv.Key, Engine.GameEngine.SafehouseZone), kv.Value.Safehouse.Interior));
+                foreach (var (_, fac) in places)
+                    foreach (var b in fac.StationBatches.Where(b => !b.Residual))
+                    {
+                        var rc = config.Recipes.FirstOrDefault(r => r.Id == b.RecipeId);
+                        if (rc == null) continue;
+                        foreach (var f in rc.Fuel.Keys)
+                        {
+                            var held = s.Items.Where(i => i.ReservedBy == b.BatchId && i.ItemId == f).ToList();
+                            var n = held.Sum(i => i.Count);
+                            if (n <= 0) continue;
+                            foreach (var it in held) s.Items.Remove(it);
+                            b.InputInstanceIds.RemoveAll(id => held.Any(i => i.InstanceId == id));
+                            var st = Stock(fac, b.StationId, f);
+                            st.Count += n;
+                            st.Holds.Add(new StationFuelHold { HolderId = b.BatchId, Count = n });
+                        }
+                    }
+            }
+            foreach (var a in s.MainWorks().ToList())
+            {
+                if (a.Type != ActionType.Craft || a.SiteId != null) continue;
+                var rc = config.Recipes.FirstOrDefault(r => r.Id == a.TargetId);
+                if (rc == null || rc.Fuel.Count == 0 || !s.Locations.TryGetValue(a.SourceLocation, out var ls)) continue;
+                var zone = a.StartZone ?? GameState.ExteriorZone;
+                var fac = zone == GameState.SafehouseZone ? ls.Safehouse?.Interior : ls.Facility;
+                string? key = fac != null && fac.Workshops.Contains(rc.Station) ? rc.Station : null;
+                if (key == null && zone == GameState.ExteriorZone)
+                {
+                    fac = ls.Facility;
+                    key = config.City.PublicStations.FirstOrDefault(p => p.LocationId == a.SourceLocation && p.StationId == rc.Station)?.Id;
+                }
+                if (key == null || fac == null) continue;
+                foreach (var f in rc.Fuel)
+                {
+                    var want = f.Value * Math.Max(1, a.BatchCount);
+                    var got = 0;
+                    foreach (var it in a.ReservedItemIds.Select(id => s.Items.FirstOrDefault(i => i.InstanceId == id)).Where(i => i != null && i.ItemId == f.Key && i.ReservedBy == a.ActionId).ToList())
+                    {
+                        if (got >= want) break;
+                        var take = Math.Min(want - got, it!.Count);
+                        it.Count -= take;
+                        got += take;
+                        if (it.Count <= 0) { s.Items.Remove(it); a.ReservedItemIds.Remove(it.InstanceId); }
+                    }
+                    if (got <= 0) continue;
+                    var st = Stock(fac, key, f.Key);
+                    st.Count += got;
+                    st.Holds.Add(new StationFuelHold { HolderId = a.ActionId, Count = got });
+                }
             }
         }
 

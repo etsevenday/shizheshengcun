@@ -84,8 +84,11 @@ namespace Survival.Core.State
         /// 水煮／复煮旧 500 毫升预留清零待读档后按 1000 毫升重新预留（静默）。
         /// "59" 起晾制位留位原料（余料、新投未齐、停止位）与烹饪中原料冻结真实剩余保鲜量（ItemInstance.ShelfPausedMinutes；S11 §Q769、§Q1036，开发记录 B59b）：
         /// 58→59 按升级时刻剩余量冻结（静默），升级时已越过原截止的不冻结。
+        /// "60" 起未完工的玩家现场建造是持久工地（B57b，S09 文首 Q935 B）。
+        /// "61" 起锻炉、陶窑与营区公共锻炉各自持有本座燃料库存（B35a2a，S14 Q799／Q906／Q992，FacilityState.FuelStocks）：配方燃料从本座库存预留、完成核销、取出／退出只解锁；
+        /// 60→61 把陶窑在办批仍在地面按批预留的燃料、进行中锻炉制作预留里的燃料份额移进对应设施库存并按原批／原行动预留（静默）。
         /// </summary>
-        public const string CurrentSchema = "60";
+        public const string CurrentSchema = "61";
 
         /// <summary>主角的 actorId（R08 §5：旧档主角创建 actorId 一次）。</summary>
         public const string PlayerId = "p0";
@@ -565,9 +568,17 @@ namespace Survival.Core.State
         /// </summary>
         public List<ConstructionSite> Sites { get; set; } = new List<ConstructionSite>();
 
+        /// <summary>
+        /// B35a2a（S14 Q799、Q906 B、Q945 A、Q992 A，存档 61）：本区按座存放的配方燃料库存（锻炉、陶窑；h03 营区工坊公共锻炉存在其地点外部区）。
+        /// 每座每种燃料一条（Key：自建工坊为工坊类别 ID，公共设施为公共站配置 Id）；Count 为本座未消耗总份数（含已预留），预留在 Holds。
+        /// 投入后不能取回，只供本座配方消耗。旧档缺省为空。
+        /// </summary>
+        public List<StationFuelStock> FuelStocks { get; set; } = new List<StationFuelStock>();
+
         public FacilityState Clone()
         {
             var c = (FacilityState)MemberwiseClone();
+            c.FuelStocks = FuelStocks.Select(x => x.Clone()).ToList();
             c.ProcessingSlots = new List<int?>(ProcessingSlots);
             c.Workshops = new List<string>(Workshops);
             c.Processes = Processes.Select(p => p.Clone()).ToList();
@@ -578,6 +589,32 @@ namespace Survival.Core.State
             c.Sites = Sites.Select(x => x.Clone()).ToList();
             return c;
         }
+    }
+
+    /// <summary>B35a2a（S14 Q799／Q945）：一座设施的一种燃料库存。0 ≤ 预留合计 ≤ Count；可用 = Count − 预留。</summary>
+    public sealed class StationFuelStock
+    {
+        /// <summary>设施键：自建工坊为工坊类别 ID（forge、kiln），公共设施为公共站配置 Id（如 public:h03_workshop:forge）。</summary>
+        public string Key { get; set; } = "";
+        public string ItemId { get; set; } = "";
+        /// <summary>本座未消耗总份数（含已预留未消耗部分）。</summary>
+        public int Count { get; set; }
+        /// <summary>按批／行动的预留（HolderId 为陶窑批次 ID 或锻炉制作行动 ID，两者同一流水号）。</summary>
+        public List<StationFuelHold> Holds { get; set; } = new List<StationFuelHold>();
+
+        public StationFuelStock Clone()
+        {
+            var c = (StationFuelStock)MemberwiseClone();
+            c.Holds = Holds.Select(h => h.Clone()).ToList();
+            return c;
+        }
+    }
+
+    public sealed class StationFuelHold
+    {
+        public int HolderId { get; set; }
+        public int Count { get; set; }
+        public StationFuelHold Clone() => (StationFuelHold)MemberwiseClone();
     }
 
     /// <summary>

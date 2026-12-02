@@ -59,7 +59,7 @@ public class B32eStationQueueTests : TestBase
     private void KilnInputs(GameState s, int batches)
     {
         E.CreateItems(s, "clay", 2 * batches, s.Ground);
-        E.CreateItems(s, "charcoal", batches, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", batches);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
     }
 
     private static string RazorOf(string name)
@@ -120,11 +120,12 @@ public class B32eStationQueueTests : TestBase
         KilnInputs(s, 3);
         var t0 = s.GameMinute;
         Ok(E.StartStationBatch(s, Kiln, "a01k", 3));
-        Assert.That((Reserved(s, "clay"), Reserved(s, "charcoal")), Is.EqualTo((6, 3)), "原料黏土 2×3、燃料木炭 1×3");
+        // B35a2a 改期望（S14 Q799：燃料从陶窑本座库存按批预留）：原为地面木炭预留3
+        Assert.That((Reserved(s, "clay"), E.StationFuelReserved(s, s.Ground, "kiln", "charcoal")), Is.EqualTo((6, 3)), "原料黏土 2×3、燃料木炭 1×3（本座库存）");
         AdvanceTo(s, t0 + 55);
         Assert.That(Sum(s, "ceramic_shell"), Is.EqualTo(0));
         AdvanceTo(s, t0 + 60);
-        Assert.That((Sum(s, "ceramic_shell"), Sum(s, "clay"), Sum(s, "charcoal")), Is.EqualTo((6, 0, 0)));
+        Assert.That((Sum(s, "ceramic_shell"), Sum(s, "clay"), Sum(s, "charcoal"), E.StationFuelTotal(s, s.Ground, "kiln", "charcoal")), Is.EqualTo((6, 0, 0, 0)));
     }
 
     // ───────────── Q380-A02／Q701-A04 ─────────────
@@ -271,7 +272,8 @@ public class B32eStationQueueTests : TestBase
         Assert.That(old.SchemaVersion, Is.EqualTo(GameState.CurrentSchema));
         var legacy = E.StationBatchesHere(old, "kiln").Single();
         Assert.That((legacy.Queued, legacy.DoneMinutes, legacy.XpSnapshot), Is.EqualTo((false, 25, 6)), "原进度、经验快照原样接入");
-        Assert.That(BatchBound(old, legacy.BatchId).Sum(i => i.Count), Is.EqualTo(3), "原料与燃料仍归本批");   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批、燃料仍地面预留 Q921）：原按 ReservedBy 认批
+        // B35a2a 改期望（S14 Q799／Q921：60→61 把本批地面预留燃料移进陶窑库存按本批预留）：原为原料与燃料实物共3仍归本批
+        Assert.That((BatchBound(old, legacy.BatchId).Sum(i => i.Count), E.StationFuelReserved(old, old.Ground, "kiln", "charcoal")), Is.EqualTo((2, 1)), "原料2归本批、燃料1在本座库存按本批预留");   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批、燃料仍地面预留 Q921）：原按 ReservedBy 认批
         Assert.That(old.Items.Where(i => i.Owner == ItemInstance.StationOwner(old.Ground, legacy.BatchId)).Sum(i => i.Count), Is.EqualTo(2), "56→57：黏土2移进陶窑该批（S11 Q872 选 B）");
         AdvanceTo(old, t0 + 55);
         Assert.That(Sum(old, "ceramic_shell"), Is.EqualTo(0));
@@ -381,9 +383,8 @@ public class B32eStationQueueTests : TestBase
     [Test]
     public void Q398_A01_FuelBlockBatchWord()
     {
-        var razor = RazorOf(Path.Combine("Components", "CraftOverlay.razor"));
-        Assert.That(razor, Does.Contain("<span>@(stationRecipe ? \"批数\" : \"份数\")<b>@batch</b></span>"));
-        Assert.That(razor, Does.Not.Contain("<span>份数<b>@batch</b></span>"));
+        // B35a2a 删源码断言（S14 Q905 B：材料表删「份数／成品／原料炭／燃料炭／总炭／现有」混算分账条，“批数／份数”字段随之撤下；
+        // 已撤的显示改由 bUnit B35a2aStationFuelUiTests.Q905_MaterialTable_NoFuelRowNoSplitBar 验）：原断言分账块写「@(stationRecipe ? "批数" : "份数")」
         Assert.That(E.IsStationBatchRecipe(Cfg.Recipes.Single(r => r.Id == Kiln)), Is.True, "陶窑配方走「批数」");
         var forge = Cfg.Recipes.Where(r => r.Fuel.Count > 0 && r.Station == "forge").ToList();
         Assert.That(forge, Is.Not.Empty);

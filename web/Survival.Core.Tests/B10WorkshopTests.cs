@@ -115,7 +115,11 @@ public class B10WorkshopTests : TestBase
         Assert.That(E.CanStart(s, Craft("knife")), Does.Contain("缺少").Or.Null, "手工配方不看工坊");
     }
 
-    /// <summary>CR02/EQ07：forge 燃料与原料一并预留、完成一并核销；产物一次落当前地面，品质按普通制造。</summary>
+    /// <summary>
+    /// CR02/EQ07：forge 燃料与原料一并预留、完成一并核销；产物一次落当前地面，品质按普通制造。
+    /// B35a2a 改期望（S14 Q799、B35-Q799-01：燃料只从本座锻炉库存取；Q942 B／Q905 B 不足句「燃料不足，先添加{燃料名}。」）：
+    /// 原为缺炭句「缺少燃料木炭…锻炉每份配方另需木炭1」、随身木炭直接预留；现在包里的木炭不算燃料，要先「添加燃料」进锻炉。
+    /// </summary>
     [Test]
     public void B10_ForgeFuelReservedAndConsumed_OutputOnce()
     {
@@ -123,13 +127,17 @@ public class B10WorkshopTests : TestBase
         E.DebugLearnAllKnowledge(s);
         E.DebugBuildAllWorkshops(s);
         s.Skills["crafting"].Level = 7;
+        s.Items.RemoveAll(i => i.ItemId == "charcoal");
         Give(s, ("steel", 2), ("leather", 1), ("fastener", 1));
-        Assert.That(E.CanStart(s, Craft("make_guard_sword")), Does.Contain("缺少燃料木炭").And.Contain("锻炉每份配方另需木炭1"));
+        Assert.That(E.CanStart(s, Craft("make_guard_sword")), Is.EqualTo("燃料不足，先添加木炭。"));
         Give(s, ("charcoal", 1));
+        Assert.That(E.CanStart(s, Craft("make_guard_sword")), Is.EqualTo("燃料不足，先添加木炭。"), "包里有炭、炉内无炭仍不能开工");
+        Assert.That(E.DoInstant(s, InstantRequest.StationFuel("forge", "charcoal", 1)).Ok, Is.True);
         Start(s, Craft("make_guard_sword"));
-        Assert.That(s.Items.Where(i => i.ItemId == "charcoal").All(i => i.ReservedBy != null), Is.True, "木炭已预留");
+        Assert.That(E.StationFuelReserved(s, "camp", "forge", "charcoal"), Is.EqualTo(1), "锻炉燃料1已预留");
         Run(s);
         Assert.That(s.Items.Any(i => i.ItemId == "charcoal" || i.ItemId == "steel"), Is.False);
+        Assert.That(E.StationFuelTotal(s, "camp", "forge", "charcoal"), Is.EqualTo(0), "完成核销锻炉燃料1");
         var swords = s.Items.Where(i => i.ItemId == "guard_sword").ToList();
         Assert.That(swords, Has.Count.EqualTo(1));
         Assert.That(swords[0].Owner, Is.EqualTo("camp"));

@@ -53,7 +53,9 @@ namespace Survival.Core.Engine
                 list.Add(new ItemSourceView
                 {
                     Kind = "recipe", Title = $"配方：{rc.Name}（{StationName(rc.Station)}）",
-                    Detail = $"每份×{rc.Outputs[itemId]} · 原料{string.Join("、", rc.AllInputs.Select(kv => $"{ItemName(kv.Key)}×{kv.Value}"))}" +
+                    // B35a2a（S14 Q944 A）：原料只列真实配方输入（钢材铁矿×3、木炭×1），设施燃料另接现成「{设施名}每份配方另需{燃料名}{数量}」（陶窑「每批」）
+                    Detail = $"每份×{rc.Outputs[itemId]} · 原料{string.Join("、", rc.Inputs.Select(kv => $"{ItemName(kv.Key)}×{kv.Value}"))}" +
+                             (RecipeFuelRule(rc) is string fuelRule ? $" · {fuelRule}" : "") +
                              (rc.BaseMinutes > 0 ? $" · 基础{rc.BaseMinutes}分钟" : ""),
                     Status = locks.Count > 0 ? locks[0] : "已掌握，按原料与工坊条件制作", Usable = locks.Count == 0,
                 });
@@ -186,8 +188,10 @@ namespace Survival.Core.Engine
         /// <summary>
         /// 配方状态逐类（A10 §4“知识未得、熟练不足、设施未到、工具/燃料不足、材料缺口、来源当前不可达/实例已耗尽”）：只读，按当前随身与当地地面。
         /// 材料缺口一项一行，并写这种材料有没有现在可获取的已知来源。
+        /// B35a2a（S14 Q944 A）：燃料不再按随身＋地面算；只有在这座设施的工作区里（fuelKey 为这座设施键）才按本座可用库存列「燃料不足，先添加{燃料名}。」，
+        /// 不在本设施工作区不列燃料缺口行。
         /// </summary>
-        public List<(string Category, string Text, string? ItemId)> RecipeStatus(GameState s, RecipeConfig rc, int batch = 1)
+        public List<(string Category, string Text, string? ItemId)> RecipeStatus(GameState s, RecipeConfig rc, int batch = 1, string? fuelKey = null)
         {
             var list = new List<(string, string, string?)>();
             if (RecipeUnknownReason(s, rc) is string k) list.Add(("知识未得", k, null));
@@ -199,13 +203,16 @@ namespace Survival.Core.Engine
             if (StationBlocked(s, rc) is string st) list.Add(("设施未到", st, null));
             foreach (var tag in rc.Catalysts)
                 if (AccessibleProductionTool(s, tag) == null) list.Add(("工具/燃料不足", $"缺少{Config.Items.FirstOrDefault(i => i.ToolTag == tag)?.Name ?? tag}（随身或当前地面，不消耗）", null));
-            foreach (var kv in rc.AllInputs)
+            if (fuelKey != null && fuelKey == FuelStationKey(s, rc.Station))
+                foreach (var kv in rc.Fuel)
+                    if (StationFuelFree(s, s.Ground, fuelKey, kv.Key) < kv.Value * Math.Max(1, batch))
+                        list.Add(("工具/燃料不足", StationFuelLackText(ItemName(kv.Key)), kv.Key));
+            foreach (var kv in rc.Inputs)
             {
                 var need = kv.Value * Math.Max(1, batch);
                 var have = AvailableCount(s, kv.Key, true);
                 if (have >= need) continue;
-                var cat = rc.Fuel.ContainsKey(kv.Key) && !rc.Inputs.ContainsKey(kv.Key) ? "工具/燃料不足" : "材料缺口";
-                list.Add((cat, $"{ItemName(kv.Key)}缺{need - have}（现有{have}/需{need}）", kv.Key));
+                list.Add(("材料缺口", $"{ItemName(kv.Key)}缺{need - have}（现有{have}/需{need}）", kv.Key));
                 var src = ItemSources(s, kv.Key);
                 if (!src.Any(x => x.Usable))
                     list.Add(("来源当前不可达", src.Any(x => x.Kind == "resource")

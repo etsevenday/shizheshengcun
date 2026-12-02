@@ -38,7 +38,7 @@ namespace Survival.Core.Engine
     /// 落点种类。基础UI修订 v0.7 第 6.2 节取消了左栏“自身”投放卡：不再有 Self 落点，拖到左栏、右栏或人物页签一律无效，
     /// 对自身使用统一走选中物品后的卡下按钮。
     /// </summary>
-    public enum DropTargetKind { Zone, Card, FireFuel, FirePotSlot, FireSlot, FireCard, PotFill, PotFood, Resource, Location, RecipeSlot, DryingSlot, Site }
+    public enum DropTargetKind { Zone, Card, FireFuel, FirePotSlot, FireSlot, FireCard, PotFill, PotFood, Resource, Location, RecipeSlot, DryingSlot, Site, FuelStation }
 
     /// <summary>拖拽落点。Id：区 ID / 卡片键 / 地点 ID / 锅实例 ID / 资源点 ID / 配方 ID；ItemId 只给配方材料槽。</summary>
     public sealed class DropTarget
@@ -83,6 +83,7 @@ namespace Survival.Core.Engine
                 case "dryslot": return new DropTarget { Kind = DropTargetKind.DryingSlot, Id = rest };
                 // B57b（S09 Q935、Q987）：灰工地卡（工地 ID）
                 case "site": return new DropTarget { Kind = DropTargetKind.Site, Id = rest };
+                case "fac": return new DropTarget { Kind = DropTargetKind.FuelStation, Id = rest };   // B35a2a（Q995）：锻炉／陶窑／公共锻炉卡（设施键）
                 case "loc": return new DropTarget { Kind = DropTargetKind.Location, Id = rest };
                 case "slot":
                 {
@@ -99,7 +100,7 @@ namespace Survival.Core.Engine
     /// 拖拽动词。Ignite 是 v0.7 第 4.1 节的点火专用修订：打火器松手即开始点火（不再打开需要再按“开始”的预览），
     /// 其余耗时交互（指定工具采集、配方）仍是预览类。
     /// </summary>
-    public enum DropVerb { None, Reorder, Transfer, AddFuel, Ignite, FillPot, Decant, PutInFire, PutFood, TakeOut, PreviewGatherTool, PreviewRecipe, MoveToPot, LoadDrying, InvestSite }
+    public enum DropVerb { None, Reorder, Transfer, AddFuel, Ignite, FillPot, Decant, PutInFire, PutFood, TakeOut, PreviewGatherTool, PreviewRecipe, MoveToPot, LoadDrying, InvestSite, AddStationFuel }
 
     /// <summary>落点解析结果：即时类带 Instant（壳直接提交），开始类带 Action（壳松手即开始），预览类带 Action 或候选配方（壳打开面板预选）。</summary>
     public sealed class DropIntent
@@ -126,6 +127,8 @@ namespace Survival.Core.Engine
         public bool Silent { get; set; }
         /// <summary>B59a（S11 2026-11-24 §Q1033 A）：普通松手（不按 Shift）提交的份数；0 为原默认 1 份。</summary>
         public int DefaultQuantity { get; set; }
+        /// <summary>B35a2a（S14 Q941 A）：普通松手也先开数量窗（不快投，Shift 不跳过）。</summary>
+        public bool AskQuantity { get; set; }
 
         /// <summary>预览类：只打开面板预选，不提交。B59a（S11 §Q1029 取代 Q926 A）：拖到晾制位不再是预览（原 PreviewDrying 撤下），改为即时投料 LoadDrying。</summary>
         public bool IsPreview => Verb == DropVerb.PreviewGatherTool || Verb == DropVerb.PreviewRecipe;
@@ -223,6 +226,7 @@ namespace Survival.Core.Engine
                 case DropTargetKind.RecipeSlot: intent = DropOnSlot(s, src, head, dst.Id, dst.ItemId); break;
                 case DropTargetKind.DryingSlot: intent = DropOnDryingSlot(s, src, head, dst.Id); break;
                 case DropTargetKind.Site: intent = DropOnSite(s, src, head, dst.Id); break;
+                case DropTargetKind.FuelStation: intent = DropOnFuelStation(s, src, head, dst.Id); break;
                 default: intent = DropIntent.No(Unsupported); break;
             }
             return intent.Ok ? Busy(s, intent) ?? intent : intent;

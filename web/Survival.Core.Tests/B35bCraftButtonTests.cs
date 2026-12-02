@@ -28,6 +28,9 @@ public class B35bCraftButtonTests : TestBase
         var ids = new[] { "charcoal", "iron_ore", "steel", "spring", "leather", "fastener", "clay" };
         s.Items.RemoveAll(i => ids.Contains(i.ItemId));
         foreach (var (id, n) in give) E.CreateItems(s, id, n, s.CurrentLocation);
+        // B35a2a 改起点（S14 Q799：锻炉／陶窑燃料只从本座库存取，不从随身／地面）：本文件测按钮与原因句，燃料先放进两座库存各3
+        E.DebugStationFuel(s, "forge", "charcoal", 3);
+        E.DebugStationFuel(s, "kiln", "charcoal", 3);
         return s;
     }
 

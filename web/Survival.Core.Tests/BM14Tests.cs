@@ -41,7 +41,7 @@ public class BM14Tests : TestBase
     private void KilnBatches(GameState s, int n)
     {
         E.CreateItems(s, "clay", 2 * n, s.Ground);
-        E.CreateItems(s, "charcoal", n, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", n);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(s, Kiln, "k", n));
         Assert.That(Batches(s, "kiln"), Has.Count.EqualTo(n), "起点：陶窑 n 批在办");
     }

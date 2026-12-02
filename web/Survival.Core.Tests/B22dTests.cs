@@ -52,7 +52,7 @@ public class B22dTests : TestBase
     private void Kiln(GameState s)
     {
         E.CreateItems(s, "clay", 2, s.Ground);
-        E.CreateItems(s, "charcoal", 1, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(s, "ex_ceramic_shell"));
     }
 

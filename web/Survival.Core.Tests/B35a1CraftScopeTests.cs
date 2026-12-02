@@ -816,7 +816,7 @@ public class B35a1CraftScopeTests : TestBase
         string Card() => E.FacilityCardsHere(s).Single(c => c.StationId == "kiln").State;
         Assert.That(Card(), Is.EqualTo($"{E.StationName("kiln")} · 空闲"));
         E.CreateItems(s, "clay", 2, s.Ground);
-        E.CreateItems(s, "charcoal", 1, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         var t0 = s.GameMinute;
         Ok(E.StartStationBatch(s, "ex_ceramic_shell"));
         // 陶壳 baseMinutes 60（config.v0.6）；Q727 汇总句

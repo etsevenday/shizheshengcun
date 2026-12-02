@@ -9,9 +9,9 @@ namespace Survival.Core.Engine
     /// <summary>
     /// 陶窑与固定净水台（A07 X1.4、S11 X4、expansion-supply.json facilities/operationalRules.water；开发计划 v0.9 B17 R56）：
     /// 只建在临时营地外部或已完工安全屋屋内（Q107 每区每类一座）。被动批次：在当前区的工坊投料（0 分钟、不占行动），原料从随身/当前地面取、
-    /// B51c2a1（S11 Q872 选 B，存档 57）起原料（配方 Inputs）移进设施该批（owner <see cref="ItemInstance.StationOwner"/>），燃料（配方 Fuel）仍移到该区地面按批预留（Q921，待 B35a2a 燃料库存）；
+    /// B51c2a1（S11 Q872 选 B，存档 57）起原料（配方 Inputs）移进设施该批（owner <see cref="ItemInstance.StationOwner"/>），燃料（配方 Fuel）B35a2a（S14 Q799／Q906 B，存档 61）起从本座燃料库存按批预留（GameEngine.StationFuel.cs）；
     /// 按世界时间推进（陶窑 60 分钟、净水台 30 分钟，不吃熟练/装备/夜间倍率），离开也继续、不能远程投取；
-    /// 完成一次核销原料与燃料（陶窑每批另耗木炭1），产物落该区地面、不自动入包；取出（GameEngine.TakeAll.cs）把原料放回该区地面、燃料只解锁，时间不退、没有产物。
+    /// 完成一次核销原料与本座燃料预留（陶窑每批另耗木炭1），产物落该区地面、不自动入包；取出（GameEngine.TakeAll.cs）把原料放回该区地面、燃料预留只解锁留在本座，时间不退、没有产物。
     /// B22d（Q174 选 B，passiveCraftXp）：每成功整批给首次投料且完成时仍存活的角色制造经验（陶窑 6、净水台 3，投料时快照），
     /// 两类共享每角色每世界日 12（按完成日，剩余不足给剩余，满级 0），与主动制造/建造经验独立，不另给烹饪；取消/原料不全/读档/领取都不给。
     /// B32e（Q380 选 B，S08「2026-11-10 Q380」）原为每座一个加工位＋等待队列；B51b（S08 文首 Q701.2、B51 Q721／Q727，存档 55）起改为每座最多 10 批全部并行：
@@ -48,9 +48,9 @@ namespace Survival.Core.Engine
         private int StationFreeCount(GameState s, string itemId) =>
             UsableBatches(s, itemId, true).Where(i => !IsLocked(s, i)).Sum(i => i.Count);
 
-        /// <summary>材料与燃料足够的完整批数（不看余位）。</summary>
+        /// <summary>原料足够的完整批数（不看余位；B35a2a 起燃料只看本座库存，不在这里算）。</summary>
         public int StationBatchAffordable(GameState s, RecipeConfig rc) =>
-            rc.AllInputs.Count == 0 ? StationParallelCap : rc.AllInputs.Min(kv => StationFreeCount(s, kv.Key) / Math.Max(1, kv.Value));
+            rc.Inputs.Count == 0 ? StationParallelCap : rc.Inputs.Min(kv => StationFreeCount(s, kv.Key) / Math.Max(1, kv.Value));
 
         /// <summary>
         /// 投料批数的可选上限：min(10 − 当前条目数＋可复用余料条目数, 材料与燃料足够的完整批数)。
@@ -83,7 +83,7 @@ namespace Survival.Core.Engine
         private int StationRoomFor(GameState s, RecipeConfig rc) =>
             Math.Max(0, StationRoom(s, rc.Station) + StationReusable(s, rc).Count);
 
-        /// <summary>B51c2b：投 batches 批要从随身与当前地面取的各物品份数（前几批先扣去所复用余料条目里的余料；燃料每批照取）。</summary>
+        /// <summary>B51c2b：投 batches 批要从随身与当前地面取的各原料份数（前几批先扣去所复用余料条目里的余料）。B35a2a（Q799）：燃料不从随身／地面取，另看本座库存。</summary>
         private Dictionary<string, int> StationNeeds(GameState s, RecipeConfig rc, int batches)
         {
             var reuse = StationReusable(s, rc);
@@ -91,16 +91,19 @@ namespace Survival.Core.Engine
             for (var k = 0; k < batches; k++)
             {
                 var res = k < reuse.Count ? StationBatchInputs(s, s.Ground, reuse[k]) : new List<ItemInstance>();
-                foreach (var kv in rc.AllInputs)
+                foreach (var kv in rc.Inputs)
                 {
                     need.TryGetValue(kv.Key, out var n);
-                    need[kv.Key] = n + kv.Value - (rc.Inputs.ContainsKey(kv.Key) ? res.Where(i => i.ItemId == kv.Key).Sum(i => i.Count) : 0);
+                    need[kv.Key] = n + kv.Value - res.Where(i => i.ItemId == kv.Key).Sum(i => i.Count);
                 }
             }
             return need;
         }
 
-        /// <summary>投 batches 批时第一种不够的物品的原拒绝句（沿原「缺少{物}（{有}/{需}，只取随身与当前地面）」）；都够为 null。</summary>
+        /// <summary>
+        /// 投 batches 批时第一种不够的原料的原拒绝句（沿原「缺少{物}（{有}/{需}，只取随身与当前地面）」）；原料都够再看本座燃料（B35a2a Q942／Q944：
+        /// 「燃料不足，先添加{燃料名}。」，只认本座未预留库存）；都够为 null。
+        /// </summary>
         private string? StationShortOf(GameState s, RecipeConfig rc, int batches)
         {
             foreach (var kv in StationNeeds(s, rc, batches))
@@ -108,7 +111,7 @@ namespace Survival.Core.Engine
                 var have = StationFreeCount(s, kv.Key);
                 if (have < kv.Value) return $"缺少{ItemName(kv.Key)}（{have}/{kv.Value}，只取随身与当前地面）";
             }
-            return null;
+            return StationFuelShort(s, rc, batches);
         }
 
         /// <summary>
@@ -326,7 +329,7 @@ namespace Survival.Core.Engine
 
         /// <summary>
         /// 在当前区的陶窑/净水台投 batches 批（0 分钟、不占主行动；S08 Q380、Q701.2）：所有新批的材料与燃料一次校验，逐批分配（每份只归一批），
-        /// 原料移进设施该批（B51c2a1，Q872 B），燃料移到该区地面按批预留（<see cref="ReserveStationFuel"/>，Q921 待 B35a2a），全部成功或全部拒绝。新批都立即从现在开始加工（不等旧批、不补旧进度）；本批实际绑定的有期限输入在同一事务暂停保质（Q701.1）。同一 requestId 只生效一次。
+        /// 原料移进设施该批（B51c2a1，Q872 B），燃料从本座库存按批预留（B35a2a，Q799，<see cref="HoldStationFuel"/>），全部成功或全部拒绝。新批都立即从现在开始加工（不等旧批、不补旧进度）；本批实际绑定的有期限输入在同一事务暂停保质（Q701.1）。同一 requestId 只生效一次。
         /// </summary>
         public ActionResult StartStationBatch(GameState s, string recipeId, string? requestId = null, int batches = 1)
         {
@@ -359,7 +362,7 @@ namespace Survival.Core.Engine
                         locked.Add(moved.InstanceId);
                     }
                 }
-                ReserveStationFuel(s, rc, place, id, locked);
+                HoldStationFuel(s, rc, 1, id);   // B35a2a（Q799）：每批燃料从本座库存预留，不从随身／地面取
                 var batch = new StationBatch
                 {
                     BatchId = id, StationId = rc.Station, RecipeId = rc.Id, InputInstanceIds = locked,
@@ -390,35 +393,8 @@ namespace Survival.Core.Engine
             return list;
         }
 
-        /// <summary>
-        /// 燃料预留（集中一处，B35a2a 改为本座燃料库存时只换这里与 <see cref="ReleaseStationFuel"/>／<see cref="StationFuelOf"/>）：
-        /// Q921 燃料库存未做前，本批燃料（配方 Fuel）沿原样移到设施所在区地面、以批次 ID 预留，暂停保质（无期限不造 R）。
-        /// </summary>
-        private void ReserveStationFuel(GameState s, RecipeConfig rc, string place, int batchId, List<int> bound)
-        {
-            foreach (var kv in rc.Fuel)
-                foreach (var moved in TakeStationSources(s, kv.Key, kv.Value))
-                {
-                    moved.Owner = place;
-                    moved.PlacedOrder = null;
-                    moved.ReservedBy = batchId;
-                    PauseShelf(s, moved);
-                    bound.Add(moved.InstanceId);
-                }
-        }
-
-        /// <summary>这一批在地面预留的燃料（及旧档里仍按本批预留的任何物品）。</summary>
-        private List<ItemInstance> StationFuelOf(GameState s, StationBatch b) => s.Items.Where(i => i.ReservedBy == b.BatchId).ToList();
-
-        /// <summary>燃料释放（集中一处）：只解除本批预留、原地不动，暂停保质的恢复 C＋R（Q921：取出不含燃料、未耗只解锁）。</summary>
-        private void ReleaseStationFuel(GameState s, StationBatch b)
-        {
-            foreach (var it in StationFuelOf(s, b))
-            {
-                it.ReservedBy = null;
-                ResumeReleased(s, it);
-            }
-        }
+        /// <summary>燃料释放（集中一处）：B35a2a（Q906 B／Q921）只解除本批在本座库存的预留，燃料留在本座，不回地面或随身、已耗不退。</summary>
+        private void ReleaseStationFuel(GameState s, StationBatch b) => ReleaseStationFuelHolds(s, b.BatchId);
 
         /// <summary>B51c2a1：这一批在设施内的原料（owner 为 station:{place}#{批次ID}），按实例号。</summary>
         public List<ItemInstance> StationBatchInputs(GameState s, string place, StationBatch b)
@@ -428,7 +404,7 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>
-        /// 取出或失败时释放这一批：设施内原料放回设施所在区地面（Q870 B／Q872 B），燃料只解锁（<see cref="ReleaseStationFuel"/>），暂停保质的恢复 C＋R（Q701.1）。
+        /// 取出或失败时释放这一批：设施内原料放回设施所在区地面（Q870 B／Q872 B），燃料预留只解锁、留在本座（<see cref="ReleaseStationFuel"/>），暂停保质的恢复 C＋R（Q701.1）。
         /// 返回放回地面的原料（调用方合堆、列清单）。
         /// </summary>
         private List<ItemInstance> ReleaseStationBatch(GameState s, string place, StationBatch b)
@@ -449,8 +425,8 @@ namespace Survival.Core.Engine
         public const string StationBattleBlocked = "战斗时不能操作";
 
         /// <summary>
-        /// 每个世界 5 分钟段（Q701.2）：每区每座工坊段首在办的每一批各 +5 分钟（世界只推进一次），达标即重验该批原料（设施内 owner，B51c2a1）与燃料（地面预留）、
-        /// 一次核销、产物落该区地面；原料或燃料不全只终止该批、原料放回该区地面、燃料解锁（暂停保质的恢复 C＋R），没有产物与经验，不影响其他批。同段完成按 StationSettleOrder 逐批结账。读档按存档进度续算，不重复出。
+        /// 每个世界 5 分钟段（Q701.2）：每区每座工坊段首在办的每一批各 +5 分钟（世界只推进一次），达标即重验该批原料（设施内 owner，B51c2a1）与本座燃料预留（B35a2a）、
+        /// 一次核销、产物落该区地面；原料或燃料不全只终止该批、原料放回该区地面、燃料预留解锁留在本座（暂停保质的恢复 C＋R），没有产物与经验，不影响其他批。同段完成按 StationSettleOrder 逐批结账。读档按存档进度续算，不重复出。
         /// </summary>
         private void AdvanceStationBatches(GameState s)
         {
@@ -461,10 +437,9 @@ namespace Survival.Core.Engine
                 fac.StationBatches.Remove(b);
                 var rc = _recipes[b.RecipeId];
                 var inputs = StationBatchInputs(s, place, b);
-                var fuel = StationFuelOf(s, b);
-                var ok = fuel.All(i => i.Owner == place)
-                         && rc.Inputs.All(kv => inputs.Where(i => i.ItemId == kv.Key).Sum(i => i.Count) >= kv.Value)
-                         && rc.Fuel.All(kv => fuel.Where(i => i.ItemId == kv.Key).Sum(i => i.Count) >= kv.Value);
+                var fuel = StationFuelHeld(s, b.BatchId);   // B35a2a：本批在本座库存的燃料预留
+                var ok = rc.Inputs.All(kv => inputs.Where(i => i.ItemId == kv.Key).Sum(i => i.Count) >= kv.Value)
+                         && rc.Fuel.All(kv => (fuel.TryGetValue(kv.Key, out var held) ? held : 0) >= kv.Value);
                 if (!ok)
                 {
                     // BM11（S08 Q882 用户新裁定）：撤 B54（Q791）失败句后的恢复保质短句，原失败句与真实返料不变；
@@ -474,7 +449,8 @@ namespace Survival.Core.Engine
                     Emit(s, GameEventKind.Info, $"{ZoneName(s, place)}{StationName(b.StationId)}：原料不全，这一批没有产物，剩下的原料已解锁。");
                     continue;
                 }
-                foreach (var it in inputs.Concat(fuel)) s.Items.Remove(it);   // 受保护原料直接核销，不返 R
+                foreach (var it in inputs) s.Items.Remove(it);   // 受保护原料直接核销，不返 R
+                ConsumeStationFuelHolds(s, b.BatchId);   // B35a2a（Q799）：本座燃料预留一次核销
                 var made = new List<string>();
                 foreach (var kv in rc.Outputs)
                 {

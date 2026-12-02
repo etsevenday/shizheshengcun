@@ -51,7 +51,7 @@ public class B17StationTests : TestBase
         s.Items.RemoveAll(i => i.ItemId is "clay" or "charcoal" or "ceramic_shell");
         E.CreateItems(s, "clay", 2, ItemInstance.Carried);
         Assert.That(E.StationBatchBlocked(s, Cfg.Recipes.Single(r => r.Id == "ex_ceramic_shell")), Does.Contain("木炭"), "每批另耗木炭1");
-        E.CreateItems(s, "charcoal", 1, "camp");
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         var t0 = s.GameMinute;
         Ok(E.StartStationBatch(s, "ex_ceramic_shell"));
         Assert.That(s.GameMinute, Is.EqualTo(t0), "投料 0 分钟");
@@ -59,7 +59,8 @@ public class B17StationTests : TestBase
         // B51c2a1 改期望（S11 Q872 选 B：原料真实归属本设施该批；Q921：燃料库存未做前仍地面预留）：原为黏土与木炭都在营地地面且预留
         var kb = s.Locations["camp"].Facility.StationBatches.Single().BatchId;
         Assert.That((s.Items.Where(i => i.ItemId == "clay" && i.Owner == ItemInstance.StationOwner("camp", kb) && i.ReservedBy == null).Sum(i => i.Count), Sum(s, "clay")), Is.EqualTo((2, 2)), "黏土2全在陶窑该批内");
-        Assert.That((s.Items.Where(i => i.ItemId == "charcoal" && i.Owner == "camp" && i.ReservedBy == kb).Sum(i => i.Count), Sum(s, "charcoal")), Is.EqualTo((1, 1)), "木炭1仍在营地地面按本批预留");
+        // B35a2a 改期望（S14 Q799／Q921：燃料在陶窑本座库存按本批预留）：原为「木炭1仍在营地地面按本批预留」
+        Assert.That((E.StationFuelTotal(s, "camp", "kiln", "charcoal"), E.StationFuelReserved(s, "camp", "kiln", "charcoal"), Sum(s, "charcoal")), Is.EqualTo((1, 1, 0)), "陶窑库存木炭1按本批预留，地面无木炭");
         // B32e（Q380）：取代「每次只能一批」——工位忙时可加入队尾，这里只因原料已全部预留而拒绝
         Assert.That(E.StartStationBatch(s, "ex_ceramic_shell").Reason, Does.Contain("缺少黏土"));
 
@@ -72,7 +73,7 @@ public class B17StationTests : TestBase
         t.SuppressEnemyApproach = true;   // 读档不带不存档的测试开关（见 TestBase.NoEnemyApproach）
         AdvanceTo(t, t0 + 60);
         Assert.That(Sum(t, "ceramic_shell", "camp"), Is.EqualTo(2), "产物落在陶窑所在区地面");
-        Assert.That(Sum(t, "clay") + Sum(t, "charcoal"), Is.EqualTo(0), "黏土2与燃料木炭1一次核销");
+        Assert.That(Sum(t, "clay") + Sum(t, "charcoal") + E.StationFuelTotal(t, "camp", "kiln", "charcoal"), Is.EqualTo(0), "黏土2与燃料木炭1（陶窑库存）一次核销");
         Assert.That(t.Locations["camp"].Facility.StationBatches, Is.Empty);
         AdvanceTo(t, t0 + 120);
         Assert.That(Sum(t, "ceramic_shell"), Is.EqualTo(2), "不重复出");
@@ -85,7 +86,7 @@ public class B17StationTests : TestBase
         BuildKiln(s);
         s.Items.RemoveAll(i => i.ItemId is "clay" or "charcoal");
         E.CreateItems(s, "clay", 2, ItemInstance.Carried);
-        E.CreateItems(s, "charcoal", 1, ItemInstance.Carried);
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Ok(E.StartStationBatch(s, "ex_ceramic_shell"));
         AdvanceTo(s, s.GameMinute + 30);
         var next = E.AdjacentUnlocked(s).First().Other("camp");
@@ -96,7 +97,9 @@ public class B17StationTests : TestBase
         Assert.That(E.TakeStationBatch(s, "camp", "kiln", bid, E.StationTakeStamp(s, "camp", "kiln", bid)).Ok, Is.False, "不能远程取出");
         E.DebugTeleport(s, "camp");
         Ok(E.TakeStationBatch(s, "camp", "kiln", bid, E.StationTakeStamp(s, "camp", "kiln", bid)));
-        Assert.That((Sum(s, "clay", "camp"), Sum(s, "charcoal", "camp"), Sum(s, "ceramic_shell")), Is.EqualTo((2, 1, 0)));
+        // B35a2a 改期望（S14 Q906 B／Q921：取出只解锁燃料、留在本座，不回地面）：原为木炭1解锁留营地地面 (2, 1, 0)
+        Assert.That((Sum(s, "clay", "camp"), Sum(s, "charcoal", "camp"), Sum(s, "ceramic_shell")), Is.EqualTo((2, 0, 0)));
+        Assert.That((E.StationFuelTotal(s, "camp", "kiln", "charcoal"), E.StationFuelReserved(s, "camp", "kiln", "charcoal")), Is.EqualTo((1, 0)), "木炭1留在陶窑库存、已解锁");
         Assert.That(s.Items.Any(i => i.ReservedBy != null), Is.False);
     }
 

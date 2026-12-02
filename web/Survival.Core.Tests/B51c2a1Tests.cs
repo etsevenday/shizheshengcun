@@ -64,7 +64,7 @@ public class B51c2a1Tests : TestBase
     private void KilnInputs(GameState s, int batches)
     {
         E.CreateItems(s, "clay", 2 * batches, s.Ground);
-        E.CreateItems(s, "charcoal", batches, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", batches);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
     }
 
     private ActionResult TakeBatch(GameState s, StationBatch b, string? req = null) =>
@@ -94,9 +94,9 @@ public class B51c2a1Tests : TestBase
         Assert.That(E.StationBatchInputs(s, s.Ground, b).Select(i => (i.ItemId, i.Count)), Is.EqualTo(new[] { ("clay", 2) }));
         Assert.That(GroundSum(s, "clay"), Is.EqualTo(1), "地面只剩未投入的1份");
         Assert.That(E.AvailableCount(s, "clay", true), Is.EqualTo(1), "设施内黏土不作地面来源");
-        var fuel = s.Items.Where(i => i.ItemId == "charcoal").ToList();
-        Assert.That(fuel, Has.Count.EqualTo(1));
-        Assert.That((fuel[0].Owner, fuel[0].ReservedBy, fuel[0].Count), Is.EqualTo((s.Ground, (int?)b.BatchId, 1)), "燃料木炭1仍在地面、按本批预留（Q921 过渡）");
+        // B35a2a 改期望（S14 Q799／Q921「不以地面预留版宣称完成」）：原为燃料木炭1仍在地面按本批预留；现燃料只在陶窑本座库存按本批预留，地面无木炭实物
+        Assert.That(s.Items.Any(i => i.ItemId == "charcoal"), Is.False);
+        Assert.That((E.StationFuelTotal(s, s.Ground, "kiln", "charcoal"), E.StationFuelReserved(s, s.Ground, "kiln", "charcoal")), Is.EqualTo((1, 1)));
     }
 
     /// <summary>Q1007 A（暂用）：设施批内原料的位置文字「{区域}／{设施名}」，不带批次序号；放回地面后回到地面位置文字。</summary>
@@ -150,7 +150,8 @@ public class B51c2a1Tests : TestBase
     }
 
     /// <summary>
-    /// Q921（燃料仍地面预留，FACF-Q921-01 只部分满足）：陶窑一批取出时黏土回地面并列进清单；木炭只解锁、原地不动（同一实例）、不进清单。
+    /// Q921 → B35a2a 改写（S14 Q906 B「单项／全取不含燃料，未耗仅解锁留设施」、FACF-Q921-01）：陶窑一批取出时黏土回地面并列进清单；
+    /// 燃料在本座库存只解除本批预留、留在陶窑（不回地面、不进清单）。原为木炭实物在地面只解锁。
     /// </summary>
     [Test]
     public void Q921_KilnTake_FuelOnlyUnlocked_NotListed()
@@ -159,13 +160,10 @@ public class B51c2a1Tests : TestBase
         KilnInputs(s, 1);
         Ok(E.StartStationBatch(s, Kiln, "k"));
         var b = Batches(s, "kiln").Single();
-        var fuel = s.Items.Single(i => i.ItemId == "charcoal");
-        Assert.That(fuel.ReservedBy, Is.EqualTo(b.BatchId), "起点：燃料按本批预留");
-        var fuelId = fuel.InstanceId;
+        Assert.That((E.StationFuelTotal(s, s.Ground, "kiln", "charcoal"), E.StationFuelReserved(s, s.Ground, "kiln", "charcoal")), Is.EqualTo((1, 1)), "起点：燃料按本批预留");
         Ok(TakeBatch(s, b));
-        var after = s.Items.Where(i => i.ItemId == "charcoal").ToList();
-        Assert.That(after, Has.Count.EqualTo(1));
-        Assert.That((after[0].InstanceId, after[0].Owner, after[0].ReservedBy, after[0].Count), Is.EqualTo((fuelId, s.Ground, (int?)null, 1)), "燃料只解锁、原地不动");
+        Assert.That(s.Items.Any(i => i.ItemId == "charcoal"), Is.False, "燃料不回地面");
+        Assert.That((E.StationFuelTotal(s, s.Ground, "kiln", "charcoal"), E.StationFuelReserved(s, s.Ground, "kiln", "charcoal")), Is.EqualTo((1, 0)), "燃料只解锁、留在本座");
         Assert.That(GroundSum(s, "clay"), Is.EqualTo(2));
         Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：黏土×2。"), "S11 Q876 B 清单；Q921 燃料不入清单");
     }
@@ -410,16 +408,16 @@ public class B51c2a1Tests : TestBase
         Assert.That((string?)obj["SchemaVersion"], Is.EqualTo("56"));
 
         var m = SaveSerializer.Deserialize(obj.ToString(), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("60"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"
+        Assert.That(m.SchemaVersion, Is.EqualTo("61"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
         var wIn = m.Items.Where(i => i.Owner == ItemInstance.StationOwner(m.Ground, wb.BatchId)).OrderBy(i => i.ItemId).ToList();
         Assert.That(wIn.Select(i => (i.ItemId, i.Count)), Is.EqualTo(new[] { ("dirty_water", 20), ("filter_media", 1) }));   // B56 改期望：旧4份经 57→58 水份数×5（SaveMigrator.From57To58）＝20：原 4
         Assert.That(wIn.All(i => i.ReservedBy == null && i.PlacedOrder == null), Is.True, "预留标记与地面排序清掉");
         Assert.That(wIn.Single(i => i.ItemId == "dirty_water").ShelfPausedMinutes, Is.EqualTo(100), "R 保留");
         var kIn = m.Items.Where(i => i.Owner == ItemInstance.StationOwner(m.Ground, kb.BatchId)).ToList();
         Assert.That(kIn.Select(i => (i.ItemId, i.Count)), Is.EqualTo(new[] { ("clay", 2) }));
-        var fuel = m.Items.Where(i => i.ItemId == "charcoal").ToList();
-        Assert.That(fuel, Has.Count.EqualTo(1));
-        Assert.That((fuel[0].Owner, fuel[0].ReservedBy), Is.EqualTo((m.Ground, (int?)kb.BatchId)), "燃料仍地面预留（Q921）");
+        // B35a2a 改期望（读档链经 60→61，S14 Q799／Q921）：原为燃料仍地面按本批预留；现地面燃料移进陶窑库存、按本批预留
+        Assert.That(m.Items.Any(i => i.ItemId == "charcoal"), Is.False, "地面燃料实物移走");
+        Assert.That((E.StationFuelTotal(m, m.Ground, "kiln", "charcoal"), E.StationFuelReserved(m, m.Ground, "kiln", "charcoal")), Is.EqualTo((1, 1)), "燃料1在陶窑库存按本批预留");
         Assert.That(m.Items.Where(i => i.ItemId == "clay" && i.Owner == m.Ground).Sum(i => i.Count), Is.EqualTo(1), "无关地面黏土不动");
         Assert.That(Batches(m, "water_station").Select(b => (b.BatchId, b.DoneMinutes)), Is.EqualTo(new[] { (wb.BatchId, 10) }), "批次 ID 与进度保留");
 
@@ -545,26 +543,8 @@ public class B51c2a1Tests : TestBase
         Assert.That(ground.Select(i => (i.Count, i.ExpiresAt)), Is.EqualTo(new[] { (15, (int?)null) }), "无期限那堆原样留在地面");   // B56：随造数×5（原 3）
     }
 
-    /// <summary>
-    /// B51b Q701-A02「投料即对本批有期限输入记 R＝E−S」，燃料随批分账（Q921 原 Fuel 分账）：有期限的燃料投料时也暂停保质；
-    /// 取出只解锁、原地不动，在取出时刻 C 恢复 C＋R。
-    /// </summary>
-    [Test]
-    public void MT_KilnFuel_ShelfPaused_ResumedOnTake()
-    {
-        var s = Workshop();
-        KilnInputs(s, 1);
-        var fuel = s.Items.Single(i => i.ItemId == "charcoal");
-        fuel.ExpiresAt = s.GameMinute + 20;   // 起点：测试注入有限期限（现有配置木炭无期限）
-        var t0 = s.GameMinute;
-        Ok(E.StartStationBatch(s, Kiln, "k"));
-        Assert.That(fuel.ShelfPausedMinutes, Is.EqualTo(20), "R＝E−S");
-        AdvanceTo(s, t0 + 25);
-        Assert.That((fuel.ItemId, fuel.Count), Is.EqualTo(("charcoal", 1)), "受保护越过原截止不腐败");
-        var c = s.GameMinute;
-        Ok(TakeBatch(s, Batches(s, "kiln").Single()));
-        Assert.That((fuel.ShelfPausedMinutes, fuel.ExpiresAt, fuel.ReservedBy, fuel.Owner), Is.EqualTo(((int?)null, (int?)(c + 20), (int?)null, s.Ground)));
-    }
+    // B35a2a 删测试 MT_KilnFuel_ShelfPaused_ResumedOnTake（S14 Q799／Q906 B：配方燃料改为本座按份库存，投料不再把燃料实物按批暂停保质、取出也不回地面；
+    // 现有配置木炭无期限）：原测试注入期限的地面燃料按批暂停／取出恢复 C＋R。燃料预留与取出只解锁见 Q921_KilnTake_FuelOnlyUnlocked_NotListed。
 
     /// <summary>配方说明（S11 Q880：原说明只把动词「取消」换成「取出」）：原料、燃料、产物、分钟与落点。</summary>
     [Test]
@@ -659,7 +639,7 @@ public class B51c2a1Tests : TestBase
         // B56 起点：DebugLegacyStation56 已把水按旧每份500毫升还原（SaveMigrator.DebugToLegacyWaterUnits），读档链 57→58 再×5
         q[1].RecipeId = "no_such_recipe";   // 起点：旧档里这一批的配方已从配置删除
         var m = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("60"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"
+        Assert.That(m.SchemaVersion, Is.EqualTo("61"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
         Assert.That(m.Items.Where(i => i.Owner == ItemInstance.StationOwner(m.Ground, q[0].BatchId)).Sum(i => i.Count), Is.EqualTo(21), "配方在的批：脏水20＋滤材1移进设施");   // B56 改期望：旧4份经 57→58 ×5＝20（SaveMigrator.From57To58）：原 5
         var left = m.Items.Where(i => i.ReservedBy == q[1].BatchId).ToList();
         Assert.That(left.Sum(i => i.Count), Is.EqualTo(21));   // B56 改期望：同上，地面预留的旧4份×5＝20＋滤材1：原 5

@@ -369,9 +369,13 @@ public class B53bTests : BattleTestBase
     {
         var s = Kiln();
         E.CreateItems(s, "clay", 2, ItemInstance.Carried);
-        E.CreateItems(s, "charcoal", 1, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Assert.That(E.StartStationBatch(s, "ex_ceramic_shell").Ok, Is.True);
         // B51c2a1 改起点（S11 Q872 选 B：黏土移进陶窑；Q921：木炭仍在地面按本批预留）：原用地面黏土组，改用地面木炭组
+        // B35a2a 改起点（S14 Q799：燃料改在陶窑本座库存）：用一份仍记在本批输入里的地面木炭造“加工中”起点（同 57—60 旧模型）
+        var bound = Give(s, "charcoal", s.Ground, 1);
+        bound.ReservedBy = s.Locations["camp"].Facility.StationBatches.Single().BatchId;
+        s.Locations["camp"].Facility.StationBatches.Single().InputInstanceIds.Add(bound.InstanceId);
         var held = Give(s, "charcoal", s.Ground, 1);
         held.ReservedBy = 5303;
         var v = E.DiscardViewOf(s, DiscardTarget.Group(s.Ground, "charcoal", null));

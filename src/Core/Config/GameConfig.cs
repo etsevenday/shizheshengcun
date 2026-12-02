@@ -807,7 +807,7 @@ namespace Survival.Core.Config
         /// <summary>晾制架晾制（Q170，B22c 果干/肉干）：在晾制架卡上选位投料，被动推进，不在制作面板开工。</summary>
         public bool IsDrying => Kind == "drying";
 
-        /// <summary>原料与燃料合计（每批）：校验与预留都按它。</summary>
+        /// <summary>原料与燃料合计（每批）。B35a2a（S14 Q799）起设施燃料走本座库存，制作校验与预留只按 <see cref="Inputs"/>，燃料按 <see cref="Fuel"/> 从设施库存预留；这里只剩不带燃料的配方（野外火堆）与测试取料用。</summary>
         public Dictionary<string, int> AllInputs
         {
             get

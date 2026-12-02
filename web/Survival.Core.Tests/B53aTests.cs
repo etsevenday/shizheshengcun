@@ -202,7 +202,7 @@ public class B53aTests : TestBase
     public void Schema56_Current()
     {
         // 开发假设：B53a 把存档升到 56（Q764 迁移）；字面量对照，防止版本号被别处挪动
-        Assert.That(GameState.CurrentSchema, Is.EqualTo("60"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"
+        Assert.That(GameState.CurrentSchema, Is.EqualTo("61"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
     }
 
     /// <summary>
@@ -241,7 +241,7 @@ public class B53aTests : TestBase
         var logs = s.Log.Count;
 
         var t = SaveSerializer.Deserialize(AsSchema(s, "55"), Cfg);
-        Assert.That(t.SchemaVersion, Is.EqualTo("60"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"
+        Assert.That(t.SchemaVersion, Is.EqualTo("61"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
         var reasons = DrySlots(t).OrderBy(b => b.Slot).Select(b => b.StopReason).ToList();
         Assert.That(reasons, Is.EqualTo(new[] { "missing", "spoiled", "unknown", "unknown", "missing", "missing" }));
         Assert.That(t.Items.Select(i => (i.InstanceId, i.ItemId, i.Count, i.Owner)), Is.EquivalentTo(items), "只补原因，不改实物");
@@ -1033,11 +1033,15 @@ public class B53aTests : TestBase
     {
         var s = Kiln();
         E.CreateItems(s, "clay", 2, ItemInstance.Carried);
-        E.CreateItems(s, "charcoal", 1, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", 1);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Assert.That(E.DiscardViewOf(s, DiscardTarget.Group(ItemInstance.Carried, "clay", null)).Available, Is.EqualTo(2), "对照：投料前可丢");
         Assert.That(E.StartStationBatch(s, "ex_ceramic_shell").Ok, Is.True);
         // B51c2a1 改起点（S11 Q872 选 B：黏土移进陶窑、不再留在地面；Q921：燃料木炭仍在地面按本批预留）：原用地面上的黏土组，改用仍在地面、绑定本批的木炭组；期望份数 2→1、3→2
         Assert.That(s.Items.Where(i => i.ItemId == "clay" && i.Owner == s.Ground).Sum(i => i.Count), Is.EqualTo(0), "黏土已不在地面");
+        // B35a2a 改起点（S14 Q799：燃料改在陶窑本座库存，地面不再有绑定本批的木炭实物）：用一份仍记在本批输入里的地面木炭造“加工中”起点（同 57—60 旧模型）
+        var bound = Give(s, "charcoal", s.Ground, 1);
+        bound.ReservedBy = s.Locations["camp"].Facility.StationBatches.Single().BatchId;
+        s.Locations["camp"].Facility.StationBatches.Single().InputInstanceIds.Add(bound.InstanceId);
         var t = DiscardTarget.Group(s.Ground, "charcoal", null);
         var v = E.DiscardViewOf(s, t);
         Assert.That((v.Total, v.Available, v.Blocked), Is.EqualTo((1, 0, Processing)));

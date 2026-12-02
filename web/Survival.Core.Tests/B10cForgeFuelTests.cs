@@ -19,8 +19,12 @@ public class B10cForgeFuelTests : TestBase
         return r;
     }
 
-    /// <summary>新局、学会全部蓝图、营地建成全部工坊、制造10级；清掉开局里可能有的相关材料，只放 give 的数量在营地地面。</summary>
-    private GameState Forge(params (string id, int n)[] give)
+
+    /// <summary>
+    /// 新局、学会全部蓝图、营地建成全部工坊、制造10级；清掉开局里可能有的相关材料，只放 give 的数量在营地地面。
+    /// B35a2a（S14 Q799）：fuel 为营地锻炉本座燃料库存（只造起点；玩家实际经“添加燃料”投入，见 B35a2aStationFuelTests）。
+    /// </summary>
+    private GameState Forge(int fuel, params (string id, int n)[] give)
     {
         var s = New();
         E.DebugLearnAllKnowledge(s);
@@ -29,10 +33,14 @@ public class B10cForgeFuelTests : TestBase
         var ids = new[] { "charcoal", "iron_ore", "steel", "spring", "leather", "fastener" };
         s.Items.RemoveAll(i => ids.Contains(i.ItemId));
         foreach (var (id, n) in give) E.CreateItems(s, id, n, s.CurrentLocation);
+        if (fuel > 0) E.DebugStationFuel(s, "forge", "charcoal", fuel);
         return s;
     }
 
     private static int Reserved(GameState s, string itemId) => s.Items.Where(i => i.ItemId == itemId && i.ReservedBy != null).Sum(i => i.Count);
+
+    private int Stock(GameState s) => E.StationFuelTotal(s, "camp", "forge", "charcoal");
+    private int Held(GameState s) => E.StationFuelReserved(s, "camp", "forge", "charcoal");
 
     private static RecipeConfig Rc(string id) => Cfg.Recipes.Single(r => r.Id == id);
 
@@ -49,84 +57,87 @@ public class B10cForgeFuelTests : TestBase
         Assert.That(Cfg.Recipes.Where(r => r.Fuel.Count > 0 && !r.Id.StartsWith("ex_")).Select(r => r.Station).Distinct(), Is.EqualTo(new[] { "forge" }), "B16 陶壳的陶窑燃料另计");
         Assert.That(Cfg.Recipes.Where(r => r.Station == "forge").All(r => r.Fuel.Count == 1 && r.Fuel["charcoal"] == 1), Is.True);
 
-        var s = Forge(("iron_ore", 9), ("charcoal", 6));
+        // B35a2a 改起点（S14 Q799：燃料从本座库存取）：原地面木炭6（原料3＋燃料3）改为地面原料木炭3＋锻炉库存3
+        var s = Forge(3, ("iron_ore", 9), ("charcoal", 3));
         var note = E.Preview(s, Craft("make_steel", 3)).Notes.Single(n => n.StartsWith("执行3份配方"));
         // B35b（S14／S08 2026-11-18 B35b Q946 B）：右栏注记删“原料木炭3＋燃料木炭3＝共6”混算与设施名需求句，只留“每份耗木炭1”；执行份数与成品保留
         Assert.That(note, Is.EqualTo("执行3份配方 · 成品钢材6 · 每份耗木炭1"));
         Assert.That(note, Does.Not.Contain("每批"));
-        var t = Forge(("steel", 3), ("charcoal", 3));
+        var t = Forge(3, ("steel", 3));   // B35a2a 改起点（Q799）：原地面木炭3改为锻炉库存3
         Assert.That(E.Preview(t, Craft("make_spring", 3)).Notes, Has.Some.EqualTo("执行3份配方 · 成品弹簧6 · 每份耗木炭1"), "Q946 B：原“燃料木炭3（原料无木炭）”混算写法撤");
         // B35b（S14 2026-11-14 B35 次要 Q597 A）：份数不再拼进按钮，按钮写“开始制作（{同源预计耗时}）”（完整断言见 B35bCraftButtonTests）
         Assert.That(E.Preview(t, Craft("make_spring", 3)).ConfirmText, Does.StartWith("开始制作（").And.Not.Contain("×3份"));
     }
 
-    /// <summary>WS-Q112-01：单份钢材2要炭2；3份钢材6要矿9、炭6；3份弹簧6要钢3、燃料炭3。完成后正好核销、产物=单份输出×N。</summary>
+    /// <summary>
+    /// WS-Q112-01 → B35a2a 改写（S14 Q799「原Inputs仅从原合法原料来源取；原Fuel仅从本设施已投入、未被其他批预留的库存取」，例 make_steel 铁矿×3＋原料木炭×1，另从锻炉库存预留木炭×1）：
+    /// 原料从地面预留、燃料从锻炉库存按 N 预留；完成正好核销一次，产物=单份输出×N。
+    /// </summary>
     [Test]
     public void WS_Q112_01_SteelAndSpring_ConsumeExactly()
     {
-        var s = Forge(("iron_ore", 3), ("charcoal", 2));
+        var s = Forge(1, ("iron_ore", 3), ("charcoal", 1));
         Start(s, Craft("make_steel"));
-        Assert.That(Reserved(s, "charcoal"), Is.EqualTo(2));
+        Assert.That((Reserved(s, "charcoal"), Held(s), Stock(s)), Is.EqualTo((1, 1, 1)), "地面原料炭1预留；锻炉库存1其中预留1");
         Run(s);
-        Assert.That(Count(s, "charcoal"), Is.EqualTo(0));
-        Assert.That(Count(s, "iron_ore"), Is.EqualTo(0));
-        Assert.That(Count(s, "steel"), Is.EqualTo(2));
+        Assert.That((Count(s, "charcoal"), Count(s, "iron_ore"), Count(s, "steel"), Stock(s), Held(s)), Is.EqualTo((0, 0, 2, 0, 0)));
 
-        s = Forge(("iron_ore", 9), ("charcoal", 6));
+        s = Forge(3, ("iron_ore", 9), ("charcoal", 3));
         Start(s, Craft("make_steel", 3));
         Assert.That(s.Main!.BatchCount, Is.EqualTo(3));
         Assert.That(s.Main.Label, Is.EqualTo("制作钢材×3份"));
-        Assert.That(Reserved(s, "charcoal"), Is.EqualTo(6));
-        Assert.That(Reserved(s, "iron_ore"), Is.EqualTo(9));
+        Assert.That((Reserved(s, "charcoal"), Reserved(s, "iron_ore"), Held(s)), Is.EqualTo((3, 9, 3)));
         Run(s);
-        Assert.That(Count(s, "charcoal") + Count(s, "iron_ore"), Is.EqualTo(0));
+        Assert.That(Count(s, "charcoal") + Count(s, "iron_ore") + Stock(s), Is.EqualTo(0));
         Assert.That(Count(s, "steel"), Is.EqualTo(6), "产物按份数×单份输出，不按产物数反推燃料");
 
-        s = Forge(("steel", 3), ("charcoal", 3));
+        s = Forge(3, ("steel", 3));
         Start(s, Craft("make_spring", 3));
-        Assert.That(Reserved(s, "charcoal"), Is.EqualTo(3));
+        Assert.That((Reserved(s, "charcoal"), Held(s)), Is.EqualTo((0, 3)), "弹簧无原料炭，只预留锻炉库存3");
         Run(s);
-        Assert.That(Count(s, "charcoal") + Count(s, "steel"), Is.EqualTo(0));
+        Assert.That(Count(s, "steel") + Stock(s), Is.EqualTo(0));
         Assert.That(Count(s, "spring"), Is.EqualTo(6));
     }
 
-    /// <summary>WS-Q112-02：按 N 预留/核销，原料炭与燃料炭不共用同份；只够其中一项时整批拒绝，什么都不扣不预留；原因写分账与缺几个。</summary>
+    /// <summary>
+    /// WS-Q112-02 → B35a2a 改写（S14 Q799「只有随身木炭×1、锻炉无库存时，即便原料够仍因本炉燃料不足不能开工」、B35-Q799-01；Q942 B／Q905 B 不足句「燃料不足，先添加{燃料名}。」）：
+    /// 包／地面里的炭不算燃料；库存不够整批拒绝、什么都不扣不预留；多余库存不被占。
+    /// </summary>
     [Test]
     public void WS_Q112_02_CombinedCheck_RejectWhole()
     {
-        // 5 炭：够原料炭3或燃料炭3，但不够合计6
-        var s = Forge(("iron_ore", 9), ("charcoal", 5));
+        var s = Forge(0, ("iron_ore", 9), ("charcoal", 6));
         var before = SaveSerializer.Serialize(s);
-        var why = E.CanStart(s, Craft("make_steel", 3));
-        Assert.That(why, Does.Contain("缺少木炭").And.Contain("现有5/需6").And.Contain("原料木炭3＋燃料木炭3").And.Contain("缺1")
-            .And.Contain("锻炉每份配方另需木炭1"));
+        Assert.That(E.CanStart(s, Craft("make_steel", 3)), Is.EqualTo("燃料不足，先添加木炭。"), "地面木炭6不能当燃料");
         Assert.That(E.Start(s, Craft("make_steel", 3)).Ok, Is.False);
         Assert.That(SaveSerializer.Serialize(s), Is.EqualTo(before), "拒绝时无先扣料、无预留");
 
-        // 只缺燃料（弹簧不用原料炭）
-        var t = Forge(("steel", 3), ("charcoal", 2));
-        Assert.That(E.CanStart(t, Craft("make_spring", 3)), Does.Contain("缺少燃料木炭").And.Contain("现有2/需3").And.Contain("缺1"));
+        // 库存2、做3份：差1仍整批拒绝；做2份可以
+        var t = Forge(2, ("steel", 3));
+        Assert.That(E.CanStart(t, Craft("make_spring", 3)), Is.EqualTo("燃料不足，先添加木炭。"));
         Assert.That(E.CanStart(t, Craft("make_spring", 2)), Is.Null);
 
-        // 炭够、矿不够：同样整批拒绝
-        var u = Forge(("iron_ore", 8), ("charcoal", 6));
-        Assert.That(E.CanStart(u, Craft("make_steel", 3)), Does.Contain("缺少铁矿石").Or.Contain("（8/9）"));
-        Assert.That(Reserved(u, "charcoal"), Is.EqualTo(0));
+        // 燃料够、矿不够：原料原句
+        var u = Forge(3, ("iron_ore", 8), ("charcoal", 3));
+        Assert.That(E.CanStart(u, Craft("make_steel", 3)), Is.EqualTo("缺少铁矿料（8/9）"));   // 原料原句「缺少{物名}（{有}/{需}）」，物名取配置 iron_ore「铁矿料」
+        Assert.That(Held(u), Is.EqualTo(0));
 
-        // 多余库存不被占：8 炭做 3 份只预留 6，剩 2 份可自由使用
-        var v = Forge(("iron_ore", 9), ("charcoal", 8));
+        // 多余库存不被占：库存5做3份只预留3，可用2
+        var v = Forge(5, ("iron_ore", 9), ("charcoal", 3));
         Start(v, Craft("make_steel", 3));
-        Assert.That(Reserved(v, "charcoal"), Is.EqualTo(6));
-        Assert.That(E.AvailableCount(v, "charcoal", true), Is.EqualTo(2));
+        Assert.That((Stock(v), Held(v), E.StationFuelFree(v, "camp", "forge", "charcoal")), Is.EqualTo((5, 3, 2)));
         Run(v);
-        Assert.That(Count(v, "charcoal"), Is.EqualTo(2));
+        Assert.That((Stock(v), Held(v)), Is.EqualTo((2, 0)));
     }
 
-    /// <summary>WS-Q112-03：预览/改数量/非法 N 不扣；取消整批返原料与燃料一次到当地地面、不退时间、无半成品；重复 requestId 与完成后推进不双扣。</summary>
+    /// <summary>
+    /// WS-Q112-03 → B35a2a 改写（S14 Q906 B「取消／取走原料导致原加工不再继续时，未消耗燃料只解除对应预留，仍留原设施燃料库存」；B35-Q799-02 取消不既退地面又补库存）：
+    /// 预览/改数量/非法 N 不扣；取消原料回当地地面、燃料留在锻炉库存只解锁；重复 requestId 与完成后推进不双扣。
+    /// </summary>
     [Test]
     public void WS_Q112_03_PreviewIllegalCancelIdempotent()
     {
-        var s = Forge(("iron_ore", 9), ("charcoal", 6));
+        var s = Forge(3, ("iron_ore", 9), ("charcoal", 3));
         var before = SaveSerializer.Serialize(s);
         foreach (var n in new[] { 1, 2, 3, 4 }) E.Preview(s, Craft("make_steel", n));
         Assert.That(E.Preview(s, Craft("make_steel", 4)).Ok, Is.False, "超过材料上限拒绝");
@@ -140,10 +151,9 @@ public class B10cForgeFuelTests : TestBase
         // 重复 requestId：第二次不再预留
         Start(s, Craft("make_steel", 3, "q112-r1"));
         Assert.That(E.Start(s, Craft("make_steel", 3, "q112-r1")).Ok, Is.True, "重放视为已受理");
-        Assert.That(Reserved(s, "charcoal"), Is.EqualTo(6));
-        Assert.That(Count(s, "charcoal"), Is.EqualTo(6));
+        Assert.That((Reserved(s, "charcoal"), Held(s)), Is.EqualTo((3, 3)));
 
-        // 推进一段后取消：9 矿 + 6 炭（原料3+燃料3）全部回营地地面、解除预留；时间不退；没有钢材
+        // 推进一段后取消：矿9＋原料炭3回营地地面、解除预留；锻炉燃料3留在库存只解锁（不退地面）；时间不退；没有钢材
         var t0 = s.GameMinute;
         E.Advance(s);
         E.Advance(s);
@@ -152,59 +162,35 @@ public class B10cForgeFuelTests : TestBase
         Assert.That(E.Cancel(s).Ok, Is.True);
         Assert.That(s.Main, Is.Null);
         Assert.That(s.GameMinute, Is.EqualTo(t1), "不返已耗时间");
-        Assert.That(Count(s, "charcoal", "camp"), Is.EqualTo(6));
-        Assert.That(Count(s, "iron_ore", "camp"), Is.EqualTo(9));
+        Assert.That((Count(s, "charcoal", "camp"), Count(s, "iron_ore", "camp"), Stock(s), Held(s)), Is.EqualTo((3, 9, 3, 0)));
         Assert.That(Reserved(s, "charcoal") + Reserved(s, "iron_ore"), Is.EqualTo(0));
         Assert.That(Count(s, "steel"), Is.EqualTo(0), "无半成品");
 
         // 重新开工完成后：只核销一次，继续推进/重放同一完成不再扣
         Start(s, Craft("make_steel", 3, "q112-r2"));
         Run(s);
-        Assert.That(Count(s, "steel"), Is.EqualTo(6));
-        E.CreateItems(s, "charcoal", 4, "camp");
+        Assert.That((Count(s, "steel"), Stock(s)), Is.EqualTo((6, 0)));
+        E.DebugStationFuel(s, "forge", "charcoal", 4);
         Assert.That(E.Start(s, Craft("make_steel", 3, "q112-r2")).Ok, Is.True, "同一请求重放");
         Assert.That(s.Main, Is.Null, "重放不再开工");
         Steps(s, 3);
-        Assert.That(Count(s, "charcoal"), Is.EqualTo(4), "完成重放不双扣炭");
+        Assert.That(Stock(s), Is.EqualTo(4), "完成重放不双扣库存");
         Assert.That(Count(s, "steel"), Is.EqualTo(6), "不双发产物");
     }
 
     /// <summary>
-    /// WS-Q112-04：进行中旧动作按保存时的份数与预留快照完成，不补扣（用“只预留了原料、未预留燃料”的旧在办模拟）；存读档往返不变；
-    /// 火堆煅烧仍按 Q111（不吃锻炉 N 倍规则）；拆解预算按标准配方材料价值、不含燃料炭。
+    /// WS-Q112-04 → B35a2a 改写：进行中制作的燃料预留存读档往返不变、完成只核销一次（原“旧在办只预留原料”的模拟由 60→61 迁移取代，见 B35a2aStationFuelTests）；
+    /// 火堆煅烧仍按 Q111（不吃锻炉规则）；拆解预算按标准配方材料价值、不含燃料炭。
     /// </summary>
     [Test]
     public void WS_Q112_04_LegacySnapshot_FireAndSalvageUnchanged()
     {
-        var s = Forge(("iron_ore", 9), ("charcoal", 6));
+        var s = Forge(3, ("iron_ore", 9), ("charcoal", 3));
         Start(s, Craft("make_steel", 3));
-        // 旧快照：只预留了原料炭 3（把燃料炭 3 份的预留拿掉）
-        var fuelIds = s.Main!.ReservedItemIds.Select(id => s.Items.First(i => i.InstanceId == id)).Where(i => i.ItemId == "charcoal").ToList();
-        var drop = 3;
-        foreach (var inst in fuelIds)
-        {
-            if (drop == 0) break;
-            if (inst.Count > drop)
-            {
-                // 拆出 drop 份不预留的
-                E.CreateItems(s, "charcoal", drop, "camp");
-                inst.Count -= drop;
-                drop = 0;
-            }
-            else
-            {
-                drop -= inst.Count;
-                inst.ReservedBy = null;
-                inst.Owner = "camp";
-                s.Main.ReservedItemIds.Remove(inst.InstanceId);
-            }
-        }
-        Assert.That(Reserved(s, "charcoal"), Is.EqualTo(3));
         var t = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
-        Assert.That(t.Main!.BatchCount, Is.EqualTo(3));
+        Assert.That((t.Main!.BatchCount, Held(t), Stock(t)), Is.EqualTo((3, 3, 3)), "读档后本行动燃料预留仍在");
         Run(t);
-        Assert.That(Count(t, "steel"), Is.EqualTo(6));
-        Assert.That(Count(t, "charcoal"), Is.EqualTo(3), "不按新规则补扣燃料");
+        Assert.That((Count(t, "steel"), Count(t, "charcoal"), Stock(t), Held(t)), Is.EqualTo((6, 0, 0, 0)));
 
         // 火堆煅烧：仍是 fire_charcoal 被动进程（木4→炭3），不是配方、没有锻炉燃料
         Assert.That(Cfg.Recipes.Any(r => r.Outputs.ContainsKey("charcoal")), Is.False);

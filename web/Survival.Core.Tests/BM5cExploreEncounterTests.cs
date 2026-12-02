@@ -281,7 +281,7 @@ public class BM5cExploreEncounterTests : B41bTestBase
         var json = SaveSerializer.Serialize(s).Replace($"\"SchemaVersion\": \"{GameState.CurrentSchema}\"", "\"SchemaVersion\": \"49\"").Replace($"\"SchemaVersion\":\"{GameState.CurrentSchema}\"", "\"SchemaVersion\":\"49\"");   // B56：当前版本 58（M1083 57→58），改它造 49 档；B59b：当前版本 59（58→59），改读 CurrentSchema
         Assert.That(json, Does.Contain("\"49\""));
         var t = SaveSerializer.Deserialize(json, CfgV2);
-        Assert.That(t.SchemaVersion, Is.EqualTo("60"));   // B56 改期望：存档升 58（57→58 水每份100毫升份数×5，SaveMigrator.From57To58，M1083；S10 文首 B53a Q929）；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"
+        Assert.That(t.SchemaVersion, Is.EqualTo("61"));   // B56 改期望：存档升 58（57→58 水每份100毫升份数×5，SaveMigrator.From57To58，M1083；S10 文首 B53a Q929）；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
         Assert.That(t.Main!.EncounterSegment, Is.Null);
         Assert.That(GameEngine.LegacyExploreCheck(t.Main), Is.True, "旧在办探索按原完成边界检查");
         Assert.That(t.ExploreCheckPending, Is.Null);

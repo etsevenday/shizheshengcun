@@ -175,7 +175,7 @@ public class B51bMutationGapTests : TestBase
         Assert.That(E.StationBatchMaxNew(s, water), Is.EqualTo(3), "脏水 100÷20＝5，滤材 3，取 3");
 
         E.CreateItems(s, "clay", 7, s.Ground);
-        E.CreateItems(s, "charcoal", 2, s.Ground);
+        E.DebugStationFuel(s, "kiln", "charcoal", 2);   // B35a2a 改起点（S14 Q799：陶窑燃料先投入本座库存，不从随身／地面取）：原把木炭放到随身或地面
         Assert.That(E.StationBatchMaxNew(s, kiln), Is.EqualTo(2), "黏土 7÷2＝3，燃料木炭 2÷1＝2，取 2");
     }
 
@@ -263,7 +263,7 @@ public class B51bMutationGapTests : TestBase
         var obj = JObject.Parse(SaveSerializer.Serialize(s));
         obj["SchemaVersion"] = "54";
         var old = SaveSerializer.Deserialize(obj.ToString(), Cfg);
-        Assert.That(old.SchemaVersion, Is.EqualTo("60"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"
+        Assert.That(old.SchemaVersion, Is.EqualTo("61"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
         Assert.That(old.GameMinute, Is.EqualTo(t0 + 20));
 
         var b = Batches(old, "water_station").Single();
