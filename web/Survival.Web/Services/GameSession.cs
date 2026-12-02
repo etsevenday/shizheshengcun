@@ -1243,6 +1243,13 @@ public sealed partial class GameSession
 
     public ActionResult TalkNpc(string npcId) => PrologueDo(() => E.TalkNpc(S, npcId), op: ZeroMinuteOp.Talk);
 
+    /// <summary>
+    /// B36b（S14 Q818 A）：岗位事项盘内「交谈」——与人物卡「交谈」同一次原交谈事务（同一内核 TalkNpc、0 分钟、同样的提示清理），
+    /// 只是对白出现时不收起事项盘：对白层盖在盘上（③地面④随身），读完回到同一盘并按真实状态刷新；接取、回看仍按原样收盘（次要细节 9 A）。
+    /// 失败原因为行动占用时与盘内其他按钮同句（Q317 <see cref="GameEngine.CityPanelReason"/>）。
+    /// </summary>
+    public ActionResult TalkNpcInPanel(string npcId) => PrologueDo(() => CityPanelResult(E.TalkNpc(S, npcId)), closePanel: false, op: ZeroMinuteOp.Talk);
+
     /// <summary>B17 安全屋/工坊批次等 0 分钟内核操作：失败写提示，成功存档并刷新（不收起面板）。</summary>
     public ActionResult EngineDo(Func<ActionResult> f) => PrologueDo(f, closePanel: false);
     public ActionResult ReadDocument(string docId, string? choiceId = null) => PrologueDo(() => E.ReadDocument(S, docId, choiceId), op: ZeroMinuteOp.ReadDocument);

@@ -20,6 +20,10 @@
     // B36b（Q957 A、Q826 A）：当班身份与岗位卡同源（在岗原人／代班接续员、真实原岗位名、势力、在岗／代班、离岗句）；换当班后按当前身份刷新
     var duty = e.CityPostIdentity(s, npcId);
     var dutyArt = duty == null ? null : ActorArt.ForNpc(ArtAssets.Catalog, npcId, duty.Substitute);
+    // B36b（Q818 A）：盘内「交谈」与人物卡同一交谈事务；受阻沿 Q317 盘内统一句，会接取时沿 Q312 预告（与卡面同一内核选择）
+    var card = e.NpcsHere(s).FirstOrDefault(n => n.NpcId == npcId && n.Kind == "post");
+    var talkWhy = card == null ? null : G.Running ? GameEngine.CityBusyText : GameEngine.CityPanelReason(card.TalkBlocked);
+    var talkPv = card != null && talkWhy == null ? card.TalkPreview : null;
 }
 
 @* B36b（S14 Q957 A、Q817 A、Q827 A、Q829 A；逐字稿 P07e「岗位事项」「当班人员」「事项」「委托」「当前进度」「交谈」「返回」）：
@@ -42,6 +46,13 @@
                 <b class="post-duty-name" data-pt="post-duty-name">@duty.CardTitle</b>
                 <span class="post-duty-faction" data-pt="post-duty-faction">@duty.FactionName</span>
                 <span class="post-duty-mark @(duty.Substitute ? "sub" : "")" data-pt="post-duty-mark" title="@(duty.Substitute ? duty.AbsentNote : null)">@duty.Mark</span>
+                @if (card != null)
+                {
+                    <GateButton Class="secondary post-talk" Name="交谈" Blocked="@talkWhy" Title="交谈（0分钟）" DescribedBy="@(talkPv != null ? "post-talk-pv" : null)" data-pt="post-talk"
+                                OnClick="() => G.TalkNpcInPanel(npcId)">交谈</GateButton>
+                    @if (talkPv != null) { <span class="post-talk-pv small" id="post-talk-pv">@talkPv</span> }
+                    @if (talkWhy != null) { <span class="muted small">@talkWhy</span> }
+                }
             </aside>
         }
         <div class="post-main" data-wheel="y">
