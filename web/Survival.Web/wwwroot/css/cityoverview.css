@@ -24,7 +24,8 @@
 .road-tag.locked { color: #f0b3a5; border-color: #c46b5a; border-style: dashed; }
 /* ───── B36b（Q809 A、R117）：彩绘底图＋建筑轮廓热区。绘图区按 1065×583（a9b93f0 底图框）等比居中缩放，整框不裁切，楼栋都在框内 ───── */
 .city-plot { container-type: size; }
-.city-stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+/* 试玩修复（M1212）：框名不用 city-stage——地图浮窗的 .map-stage 在城市层时已带 city-stage 类，同名规则会把整张地图舞台改成绝对定位、按 1065:583 重算宽高，挤掉城市层右列并裁掉底图 */
+.city-plot > .city-frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: min(100cqw, calc(100cqh * 1065 / 583)); aspect-ratio: 1065 / 583; }
 .city-base { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .city-base .city-scene { opacity: .8; }
@@ -102,7 +103,7 @@
 @media (max-height: 800px) {
   .city-body { padding: 4px 10px 6px; }
   .city-bldg .bldg-name { font-size: var(--fs-aux); }
-  .city-side .ci-emblem { height: 56px; }
+  .city-side .ci-emblem { display: none; }   /* 试玩修复（M1212）：1280 档右列装不下徽记，装饰图让位给「出发」「选中下一段」等动作 */
   .city-info { font-size: var(--fs-aux); min-width: 200px; }
   .city-legend { font-size: var(--fs-aux); gap: 2px 10px; }
 }

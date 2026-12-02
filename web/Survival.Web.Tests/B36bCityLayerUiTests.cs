@@ -54,7 +54,7 @@ public class B36bCityLayerUiTests : WebTestBase
     public void Q809_Hub_BaseImageIsScene01()
     {
         var cut = Hub();
-        var img = cut.FindAll("[data-pt=city-stage] svg.city-base image.city-scene");
+        var img = cut.FindAll("[data-pt=city-frame] svg.city-base image.city-scene");
         Assert.That(img.Count, Is.EqualTo(1));
         Assert.That(img[0].GetAttribute("href"), Is.EqualTo("art/ink-v2/scene-01-幸存者营区.webp"));
         Assert.That(img[0].GetAttribute("preserveAspectRatio"), Is.EqualTo("xMidYMid slice"), "a9b93f0 稿 472 行");

@@ -26,6 +26,39 @@ public class B36bSourceTests
     }
 
     /// <summary>
+    /// B36b 试玩修复（M1212；场景 b35c-map-city 第 38 步、bm12-minor 三档失败：右列被挤到约 90px、「出发」落到右侧详情栏下、底图被裁）：
+    /// 城市层底图框不得与地图浮窗舞台同名——MapOverlay 在城市层给 .map-stage 加 city-stage 类（B35c），底图框规则只认 .city-plot 下的 .city-frame。
+    /// 配对：MapOverlay 仍给舞台加 city-stage（B35c 原有，不改）。
+    /// </summary>
+    [Test]
+    public void PlayFix_FrameClassNotMapStage()
+    {
+        Assert.That(SourceText.Web("Components/MapOverlay.razor"), Does.Contain("<div class=\"map-stage @(cityLayer != null ? \"city-stage\" : \"\")\">"));
+        var css = SourceText.Web("wwwroot/css/cityoverview.css");
+        Assert.That(css, Does.Contain(".city-plot > .city-frame { position: absolute; left: 50%; top: 50%;"));
+        Assert.That(System.Text.RegularExpressions.Regex.IsMatch(css, @"(^|\n)\.city-stage\b"), Is.False, "没有裸 .city-stage 规则");
+        Assert.That(css, Does.Contain(".map-stage.city-stage .map-view { display: flex; }"), "B35c 原规则保留");
+        var razor = SourceText.Web("Components/CityOverview.razor");
+        Assert.That(razor, Does.Contain("<div class=\"city-frame\" data-pt=\"city-frame\">"));
+        Assert.That(razor, Does.Not.Contain("class=\"city-stage\""));
+    }
+
+    /// <summary>
+    /// B36b 试玩修复（M1212；bm12-minor@1280x720 第 34 步「选中下一段」被挤出右列可见区）：屏高 ≤800 时右列不放势力徽记（装饰图，次要细节 7 A），
+    /// 配对：屏高 &gt;800 仍是 72px 徽记。
+    /// </summary>
+    [Test]
+    public void PlayFix_EmblemHiddenOnShortScreens()
+    {
+        var css = SourceText.Web("wwwroot/css/cityoverview.css");
+        Assert.That(css, Does.Contain(".city-side .ci-emblem { flex: 0 0 auto; height: 72px;"));
+        var i = css.IndexOf("@media (max-height: 800px) {\n  .city-body { padding: 4px 10px 6px; }", StringComparison.Ordinal);
+        Assert.That(i, Is.GreaterThan(0));
+        Assert.That(css.Substring(i, css.IndexOf('}', css.IndexOf(".ci-emblem", i, StringComparison.Ordinal)) - i + 1),
+            Does.Contain(".city-side .ci-emblem { display: none; }"));
+    }
+
+    /// <summary>
     /// 合同 12 条验收都有对应测试（对照表在 doc/开发记录/B36b 岗位与人物、城市底图轮廓.md「合同验收对照」）：合同新增或改号时这里先红，提醒补测试。
     /// </summary>
     [Test]
