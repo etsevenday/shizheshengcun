@@ -570,14 +570,15 @@ namespace Survival.Core.Engine
                     return null;
 
                 case ActionType.Rest:
-                    if (!Config.Actions.RestMinutes.Contains(r.Minutes)) return "休息时长无效";
+                    // B71（S13 D39）：提交前按实际所在区有无可用床位重验档位（有床 / 无床两张表）
+                    if (!RestTierValid(s, ActionType.Rest, r.Minutes)) return "休息时长无效";
                     plan.Planned = r.Minutes;
                     plan.Label = $"休息{Clock.Duration(r.Minutes)}";
                     return null;
 
                 case ActionType.Sleep:
                     if (plan.IsSub) return "暂停中只能补给、休息或点火维护";
-                    if (!Config.Actions.SleepMinutes.Contains(r.Minutes)) return "睡眠时长无效";
+                    if (!RestTierValid(s, ActionType.Sleep, r.Minutes)) return "睡眠时长无效";
                     plan.Planned = r.Minutes;
                     plan.Label = $"睡眠{Clock.Duration(r.Minutes)}";
                     return null;

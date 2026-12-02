@@ -312,7 +312,7 @@ public sealed class Comp20Driver
         FeedCompanions();
         if (S.Stats.Wakefulness < 25 || S.Stats.Energy < 0.25 * S.Stats.EnergyMax)
         {
-            var mins = E.Config.Actions.SleepMinutes.Max();
+            var mins = E.RestTierMinutes(S, ActionType.Sleep).Max();   // B71（S13 D39）：按当前环境的档位表取最长睡眠
             if (!Do(ActionRequest.Sleep(mins)))
                 Do(ActionRequest.Rest(60));
         }
@@ -688,7 +688,7 @@ public sealed class Comp20Driver
             }
             if (S.Stats.Wakefulness < 70 || S.Stats.Energy < 0.6 * S.Stats.EnergyMax)
             {
-                if (Do(ActionRequest.Sleep(E.Config.Actions.SleepMinutes.Max()))) continue;
+                if (Do(ActionRequest.Sleep(E.RestTierMinutes(S, ActionType.Sleep).Max()))) continue;   // B71（S13 D39）：按当前环境档位表
             }
             if (!Do(ActionRequest.Rest(60))) throw Stuck($"休息被拒：{E.CanStart(S, ActionRequest.Rest(60))}");
         }

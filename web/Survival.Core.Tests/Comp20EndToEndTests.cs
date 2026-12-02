@@ -294,7 +294,8 @@ public class Comp20EndToEndTests : TestBase
         Assert.That(E.SafehouseBuilt(s, "h05_homestead"), Is.True);
         Ok(E.EnterSafehouse(s), "进屋");
         var st0 = s.Stats.Clone();
-        d.Leg("安全屋内睡眠", () => d.Do(ActionRequest.Sleep(E.Config.Actions.SleepMinutes.Max()), required: true));
+        // B71（S13 D39 档位表）：屋内无床垫时睡眠档位为无床表（最长 240 分钟），按当前环境取最长一档
+        d.Leg("安全屋内睡眠", () => d.Do(ActionRequest.Sleep(E.RestTierMinutes(s, ActionType.Sleep).Max()), required: true));
         Assert.That(s.Stats.Wakefulness, Is.GreaterThan(st0.Wakefulness));
         Assert.That(s.Stats.Health, Is.GreaterThanOrEqualTo(st0.Health), "屋内遮蔽睡眠不掉血");
         d.Note($"屋内睡眠前后：H{st0.Health:0.0}→{s.Stats.Health:0.0} E{st0.Energy:0.0}→{s.Stats.Energy:0.0} S{st0.Wakefulness:0}→{s.Stats.Wakefulness:0}");

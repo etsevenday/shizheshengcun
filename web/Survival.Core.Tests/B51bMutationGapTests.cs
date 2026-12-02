@@ -99,6 +99,8 @@ public class B51bMutationGapTests : TestBase
     {
         var s = New();
         s.Locations["camp"].Facility.ShelterBuilt = true;
+        // B71（S13 D39 档位表）：休息 120 分钟只在有可用床位时可选（无床休息 15／30／60）；床垫不改休息费率，只为让本例的 120 分钟档合法
+        s.Locations["camp"].Facility.BedBuilt = true;
         SetStats(s, 4.99, 80, 80, 18, 2, 60);
         var p = E.Preview(s, ActionRequest.Rest(120));
         Assert.That(p.Ok, Is.True, p.Reason);

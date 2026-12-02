@@ -444,7 +444,7 @@ public sealed class SurvivalBot
         {
             if (Here != Camp) { ReturnToCamp(); return; }
             if (CampWork()) return;
-            if (S.Stats.Wakefulness < 80) Do(ActionRequest.Sleep(480));
+            if (S.Stats.Wakefulness < 80) Do(ActionRequest.Sleep(E.RestTierMinutes(S, ActionType.Sleep).Max()));   // B71（S13 D39）：按当前环境档位表取最长睡眠（无床 240、有床 480 分钟）
             else Do(ActionRequest.Wait(60));
             return;
         }

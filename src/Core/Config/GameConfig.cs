@@ -243,6 +243,10 @@ namespace Survival.Core.Config
         public List<int> WaitMinutes { get; set; } = new List<int>();
         public List<int> RestMinutes { get; set; } = new List<int>();
         public List<int> SleepMinutes { get; set; } = new List<int>();
+        /// <summary>B71（S13 D39）：当前区没有可用床位时的休息档位（分钟）；RestMinutes／SleepMinutes 为有可用床位时的档位。</summary>
+        public List<int> RestMinutesNoBed { get; set; } = new List<int>();
+        /// <summary>B71（S13 D39）：当前区没有可用床位时的睡眠档位（分钟）。</summary>
+        public List<int> SleepMinutesNoBed { get; set; } = new List<int>();
         public int ExploreMinutes { get; set; } = 30;
         public int ExploreProgress { get; set; } = 25;
         public int ClearMinutes { get; set; } = 20;

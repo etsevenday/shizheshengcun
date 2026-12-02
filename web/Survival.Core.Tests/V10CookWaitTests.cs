@@ -225,7 +225,8 @@ public class V10CookWaitTests : BattleTestBase
         Assert.That(E.RequestExit(s).Ok, Is.True, "暂停时也能退出");
         Assert.That(s.Main, Is.Null);
 
-        foreach (var req in new[] { ActionRequest.Rest(120), ActionRequest.Sleep(480), ActionRequest.Wait(60) })
+        // B71（S13 D39 档位表）：营地无床，休息、睡眠取无床表的最长档（60、240 分钟；原 120、480 分钟只在有可用床位时可选）
+        foreach (var req in new[] { ActionRequest.Rest(60), ActionRequest.Sleep(240), ActionRequest.Wait(60) })
         {
             var t = New();
             SetStats(t, 20, 80, 80, 5, 50, 60);

@@ -17,6 +17,17 @@ public class B36aRestUiTests : WebTestBase
         return Ctx.RenderComponent<RestOverlay>();
     }
 
+    /// <summary>
+    /// B71（S13 D39 档位表）：休息0.5／1／2小时、睡眠2／4／8小时自 D39 起是「有可用床位」那张表（无床为 0.25／0.5／1、1／2／4 小时，见 B71BedUiTests）。
+    /// 断这张表或用到 8 小时档的测试，起点在营地建好遮蔽棚与床垫（只造起点）。
+    /// </summary>
+    private void BedAtCamp()
+    {
+        S.Locations["camp"].Facility.ShelterBuilt = true;
+        S.Locations["camp"].Facility.BedBuilt = true;
+        G.Notify();
+    }
+
     /// <summary>按钮自身文字（去掉键帽 kbd 里的提示）。</summary>
     private static string Own(AngleSharp.Dom.IElement b) => string.Concat(b.ChildNodes.OfType<AngleSharp.Dom.IText>().Select(t => t.Data)).Trim();
 
@@ -35,6 +46,7 @@ public class B36aRestUiTests : WebTestBase
     public void NewOpen_TwoHourRows_NoPreselect_StartDisabledWithReason()
     {
         S.Stats.Wakefulness = 10;   // 起点：困（旧规则会预选睡眠8小时）
+        BedAtCamp();
         var cut = Open();
         var rail = Ctx.RenderComponent<DetailPanel>();
 
@@ -79,6 +91,7 @@ public class B36aRestUiTests : WebTestBase
     [Test]
     public void ClickPick_StartEnabledWithHours_HoverOtherThenBackToPicked()
     {
+        BedAtCamp();
         var cut = Open();
         var rail = Ctx.RenderComponent<DetailPanel>();
         Pick(cut, "rest", 30).Click();

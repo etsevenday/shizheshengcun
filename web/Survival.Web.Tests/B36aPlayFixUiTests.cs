@@ -27,6 +27,9 @@ public class B36aPlayFixUiTests : WebTestBase
     [Test]
     public void RestRail_NameInHours()
     {
+        // B71（S13 D39 档位表）：睡眠8小时只在有可用床位时可选——起点在营地建好遮蔽棚与床垫（只造起点）
+        S.Locations["camp"].Facility.ShelterBuilt = true;
+        S.Locations["camp"].Facility.BedBuilt = true;
         var cut = OpenRest();
         var rail = Ctx.RenderComponent<DetailPanel>();
         cut.Find("[data-pt=rest-pick][data-kind=rest][data-min='30']").Click();

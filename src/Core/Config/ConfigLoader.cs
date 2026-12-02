@@ -184,8 +184,13 @@ namespace Survival.Core.Config
             foreach (var k in new[] { "satiety", "hydration", "wakefulness", "energy", "morale", "health" })
                 if (!c.Thresholds.ContainsKey(k)) e.Add($"缺少阈值 {k}");
 
-            foreach (var m in c.Actions.WaitMinutes.Concat(c.Actions.RestMinutes).Concat(c.Actions.SleepMinutes))
+            foreach (var m in c.Actions.WaitMinutes.Concat(c.Actions.RestMinutes).Concat(c.Actions.SleepMinutes)
+                         .Concat(c.Actions.RestMinutesNoBed).Concat(c.Actions.SleepMinutesNoBed))
                 if (m <= 0 || m % tick != 0) e.Add($"行动时长 {m} 须为{tick}的正倍数");
+            // B71（S13 D39）：有床／无床两张休息与睡眠档位表都要有
+            if (c.Actions.RestMinutes.Count == 0 || c.Actions.SleepMinutes.Count == 0
+                || c.Actions.RestMinutesNoBed.Count == 0 || c.Actions.SleepMinutesNoBed.Count == 0)
+                e.Add("休息与睡眠须有有床、无床两张档位表");
 
             if (c.Locations.Count(l => l.InitiallyVisited) != 1) e.Add("必须恰好有一个开局所在地点");
             if (c.Actions.ClearMinutes <= 0 || c.Actions.ClearMinutes % tick != 0) e.Add($"清理时长须为{tick}的正倍数");

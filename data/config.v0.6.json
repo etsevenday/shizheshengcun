@@ -44,6 +44,16 @@
       240,
       480
     ],
+    "restMinutesNoBed": [
+      15,
+      30,
+      60
+    ],
+    "sleepMinutesNoBed": [
+      60,
+      120,
+      240
+    ],
     "exploreMinutes": 30,
     "exploreProgress": 25,
     "clearMinutes": 20,

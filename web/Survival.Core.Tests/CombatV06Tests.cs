@@ -33,16 +33,24 @@ public class CombatV06Tests : BattleTestBase
         Assert.That(food, Is.EqualTo(31.5).Within(1e-9), "饱食自然消耗31.5（原39.375×0.8）");
 
         // 引擎实跑：遮蔽睡眠5小时由0回20；露天睡眠约6小时40分由0回20
+        // B71（S13 D39 档位表）：无床时睡眠最长 240 分钟（原 480 分钟只在有可用床位时可选，床垫另加体力不能用来测本例），
+        // 改为先睡满一档 240 分钟（48 段）再接着睡 240 分钟；累计段数（60、79＋1）与期望值不变
         var s = New();
         s.Locations["camp"].Facility.ShelterBuilt = true;
         SetStats(s, 20, 80, 80, 0, 30, 60);
-        Start(s, ActionRequest.Sleep(480));
-        Steps(s, 60);
+        Start(s, ActionRequest.Sleep(240));
+        Steps(s, 48);
+        Assert.That(s.Main, Is.Null, "起点核对：第一档 240 分钟已睡完");
+        Start(s, ActionRequest.Sleep(240));
+        Steps(s, 12);
         Assert.That(s.Stats.Energy, Is.EqualTo(20).Within(1e-9), "遮蔽睡眠5小时可由0回20");
         var t = New();
         SetStats(t, 20, 80, 80, 0, 30, 60);
-        Start(t, ActionRequest.Sleep(480));
-        Steps(t, 79);
+        Start(t, ActionRequest.Sleep(240));
+        Steps(t, 48);
+        Assert.That(t.Main, Is.Null, "起点核对：第一档 240 分钟已睡完");
+        Start(t, ActionRequest.Sleep(240));
+        Steps(t, 31);
         Assert.That(t.Stats.Energy, Is.LessThan(20), "露天睡眠6小时35分仍未满");
         Steps(t, 1);
         Assert.That(t.Stats.Energy, Is.EqualTo(20).Within(1e-9), "露天睡眠6小时40分回满");
