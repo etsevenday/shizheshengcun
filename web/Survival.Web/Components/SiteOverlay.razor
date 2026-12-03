@@ -45,6 +45,11 @@ else if (Part == "center")
                     <div class="site-mat @(m.Full ? "full" : "")" data-pt="site-mat" data-item="@item">
                         <span class="ir-icon">@Icons.Markup(item)</span>
                         <b data-pt="site-mat-line">@m.Line</b>
+                        @* B35a2b 试玩修复（S14 Q596“勾选时材料行补充‘同伴可用{数量}’”，Q1016 按 Q596）：已勾选且显示复选框时，尚缺材料行补同伴可用数 *@
+                        @if (!m.Full && e.SiteCompanionAvail(s, v.Id, item, G.CompanionSupply) is int coN && coN > 0)
+                        {
+                            <small class="site-mat-co" data-pt="site-mat-co">@GameEngine.CompanionAvailText(coN)</small>
+                        }
                         <button type="button" class="secondary" data-pt="site-invest" data-item="@item" disabled="@(why != null || G.Running)" title="@why"
                                 @onclick="() => G.AskSiteInvest(item)">@GameEngine.SiteInvestLabel</button>
                         @if (why != null) { <small class="muted" data-pt="site-invest-why">@why</small> }
@@ -79,6 +84,14 @@ else if (Part == "center")
                     <button type="button" class="tbar-max" data-pt="site-qty-max" @onclick="() => _qty = max.ToString()">最多@(max)</button>
                 </div>
                 @if (invalid) { <div class="tbar-note bad">请输入 1 到 @max 之间的数字</div> }
+                else
+                {
+                    @* B35a2b 试玩修复（Q596 本次实际分配分句）：这次数量里由同伴补的部分逐人写“取用{姓名}的{材料名}×{数量}”，不混称本人随身 *@
+                    @foreach (var coText in e.SiteCompanionTakeTexts(s, v.Id, qi, n, G.CompanionSupply))
+                    {
+                        <div class="tbar-note" data-pt="site-qty-co-take">@coText</div>
+                    }
+                }
                 <div class="btn-row">
                     @* B57b 试玩修复 3（S14 Q660 情境表，同拖放数量框）：焦点在窗内、不在输入框时空格／Enter 都确认，提示「[空格]」；正在编辑数量时空格归输入框、只 Enter 确认，提示隐藏 *@
                     <button class="primary" data-enter data-pt="site-qty-ok" aria-keyshortcuts="@(invalid ? null : _qtyEditing ? "Enter" : "Space Enter")" disabled="@invalid" @onclick="() => Confirm(n)">@(invalid ? "确认" : GameEngine.SiteInvestConfirm(n))<EnterCap On="@(!invalid)" Edit="@_qtyEditing" /></button>

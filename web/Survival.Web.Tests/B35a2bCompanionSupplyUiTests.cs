@@ -187,7 +187,7 @@ public class B35a2bCompanionSupplyUiTests : WebTestBase
 
     /// <summary>
     /// Q1016-01（网页壳）：遮蔽棚木材缺4，随身1、林昭2——工地材料列表上方出复选框（文字同合同 consentLabel）；未勾选投入上限“最多1”，
-    /// 勾选后“最多3”，填3确认：林昭随身0、行写“木材 3/4”。
+    /// 勾选后材料行补“同伴可用2”、“最多3”，填3时数量窗写“取用{林昭}的木材×2”（填1不写）；确认：林昭随身0、行写“木材 3/4”。
     /// </summary>
     [Test]
     public void Site_CheckboxAboveMaterials_RaisesMax_InvestTakesCompanion()
@@ -203,15 +203,44 @@ public class B35a2bCompanionSupplyUiTests : WebTestBase
         var box = Box(cut);
         Assert.That(box.TextContent.Trim(), Is.EqualTo(Q1016("siteInput.consentLabel")));
         Assert.That(box.NextElementSibling!.ClassList, Does.Contain("site-mats"), "在工地材料列表上方");
+        Assert.That(cut.FindAll("[data-pt=site-mat-co]"), Is.Empty, "未勾选材料行不补同伴可用");
         cut.Find("[data-pt=site-invest][data-item=wood]").Click();
         Assert.That(cut.Find("[data-pt=site-qty-max]").TextContent, Is.EqualTo("最多1"), "未勾选只计本人");
+        Assert.That(cut.FindAll("[data-pt=site-qty-co-take]"), Is.Empty);
 
         Check(cut).Change(true);
+        // B35a2b 试玩修复（S14 Q596“勾选时材料行补充‘同伴可用{数量}’，本次实际分配分句‘取用{姓名}的{材料名}×{数量}’……不混称本人随身”；Q1016 按 Q596）
+        Assert.That(cut.FindAll("[data-pt=site-mat][data-item=wood] [data-pt=site-mat-co]").Select(x => x.TextContent), Is.EqualTo(new[] { "同伴可用2" }));
+        Assert.That(cut.FindAll("[data-pt=site-mat][data-item=fiber] [data-pt=site-mat-co]"), Is.Empty, "林昭没有纤维");
         Assert.That(cut.Find("[data-pt=site-qty-max]").TextContent, Is.EqualTo("最多3"), "勾选后加同伴");
+        Assert.That(cut.FindAll("[data-pt=site-qty-co-take]"), Is.Empty, "投1份只用本人随身");
         cut.Find("[data-pt=site-qty-input]").Input("3");
+        Assert.That(cut.FindAll("[data-pt=site-qty-co-take]").Select(x => x.TextContent),
+            Is.EqualTo(new[] { Fill(Q993("snippets.companionSupply"), ("姓名", LinName), ("材料名", "木材"), ("数量", 2)) }), "同伴补的2份");
         cut.Find("[data-pt=site-qty-ok]").Click();
         Assert.That(cut.FindAll("[data-pt=site-mat-line]").Select(x => x.TextContent), Has.Member("木材 3/4"));
         Assert.That(Count("wood", Bag), Is.EqualTo(0));
+    }
+
+    /// <summary>
+    /// B35a2b 试玩修复（S14 Q596“勾选时材料行补充‘同伴可用{数量}’”，Q1016 只看尚缺材料）：木材已投满、林昭还有木材1与纤维1——
+    /// 勾选后只有尚缺的纤维行写“同伴可用1”，已满的木材行不写。
+    /// </summary>
+    [Test]
+    public void Site_CompanionAvail_OnlyOnShortRows()
+    {
+        WithLin();
+        E.CreateItems(S, "wood", 4, ItemInstance.Carried);
+        E.CreateItems(S, "wood", 1, Bag);
+        E.CreateItems(S, "fiber", 1, Bag);
+        var site = E.PlaceSite(S, "shelter");
+        Assert.That(site.Ok, Is.True, site.Reason);
+        Assert.That(E.InvestSite(S, site.ActionId!.Value, "wood", 4).Ok, Is.True);
+        G.OpenSite(site.ActionId!.Value);
+        var cut = Ctx.RenderComponent<GameScreen>();
+        Check(cut).Change(true);
+        Assert.That(cut.FindAll("[data-pt=site-mat][data-item=wood] [data-pt=site-mat-co]"), Is.Empty, "木材已满");
+        Assert.That(cut.FindAll("[data-pt=site-mat][data-item=fiber] [data-pt=site-mat-co]").Select(x => x.TextContent), Is.EqualTo(new[] { "同伴可用1" }));
     }
 
     // ───────────── Q794／Q800 晾架 ─────────────

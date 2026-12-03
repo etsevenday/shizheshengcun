@@ -189,7 +189,9 @@
                 }
                 else
                 {
-                    <div class="panel craft-mats@(stationRecipe ? " station-mats" : "")">
+                    @* B35a2b 试玩修复：现场修补整张配方卡一起纵滚（patch-mats），选包区不再单独挤成一小块滚动区 *@
+                    var matsCss = "panel craft-mats" + (stationRecipe ? " station-mats" : "") + PatchMatsCss(rc);
+                    <div class="@matsCss" data-wheel="@PatchMatsWheel(rc)">
                         @* B51b 试玩修复 M972：配方说明到产物包一层 .cm-body——一般配方 display:contents 照旧；
                            陶窑／净水台这一层自成滚动区，逐批列表移到它下面单独滚动，投料批数移进卡底投料栏 *@
                         <div class="cm-body" data-wheel="y">
@@ -677,6 +679,10 @@ else
         if (!StationClickAccepted(ev)) return;
         HoldStation(G.EngineDo(() => G.E.TakeAll(G.S, place, stationId, stamp, requestKey)));
     }
+
+    /// <summary>B35a2b 试玩修复：现场修补配方卡整张纵滚的样式类与滚轮标记（其余配方为空／不加）。</summary>
+    private static string PatchMatsCss(RecipeConfig rc) => GameEngine.IsFieldPatchRecipe(rc) ? " patch-mats" : "";
+    private static string? PatchMatsWheel(RecipeConfig rc) => GameEngine.IsFieldPatchRecipe(rc) ? "y" : null;
 
     /// <summary>投料：所选批数整次提交，成功后批数回到默认 1（失败保留所选，不自动缩批）。</summary>
     private void LoadStation(string recipeId, int batches, string requestKey, MouseEventArgs ev, string? supplyKey = null)

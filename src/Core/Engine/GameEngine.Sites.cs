@@ -335,6 +335,17 @@ namespace Survival.Core.Engine
             companions && SiteCompanionShown(s, siteId) ? CompanionCount(s, itemId) : 0;
 
         /// <summary>
+        /// B35a2b 试玩修复（S14 Q596“本次实际分配分句‘取用{姓名}的{材料名}×{数量}’……不混称本人随身”，Q1016 按 Q596）：工地按钮路径投 count 份时，
+        /// 本人随身与当前地面之后由同伴补的那部分的分配句（同投入时的真实顺序：同伴最临期批次在前）；未授权、不显示复选框或本人够时为空。只读。
+        /// </summary>
+        public List<string> SiteCompanionTakeTexts(GameState s, int siteId, string itemId, int count, bool companions)
+        {
+            if (!companions || !SiteCompanionShown(s, siteId)) return new List<string>();
+            var fromCompanions = count - SiteSourceStacks(s, itemId).Sum(i => i.Count);
+            return fromCompanions > 0 ? CompanionTakeTexts(PlanCompanionTakes(s, itemId, fromCompanions)) : new List<string>();
+        }
+
+        /// <summary>
         /// 工地页“投入材料”（按钮路径，0 世界分钟、0 AP、无经验、不开工）：从随身、再当前地面按配批顺序取 count 份移进本工地。
         /// 提交时整笔重验：工地在当前区、材料属本配方、缺口、来源余量、空闲；超出缺口整笔拒“最多可投{n}份。”（Q1015②），已投齐“已满”，失败不部分搬入。
         /// 同一 requestId 只生效一次。B62 自动填充／材料槽拖放与 B35a2b 同伴补料可从 <see cref="InvestSiteCore"/> 接入。

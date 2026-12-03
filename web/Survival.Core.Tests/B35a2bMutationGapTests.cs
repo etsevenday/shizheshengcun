@@ -517,6 +517,30 @@ public class B35a2bMutationGapTests : TestBase
         Assert.That(E.SiteCompanionAvail(s, site, "wood", true), Is.EqualTo(0));
     }
 
+    /// <summary>
+    /// B35a2b 试玩修复（S14 Q596“本次实际分配分句……不混称本人随身”、Q1016 buttonOrder 随身→地面→同伴最临期批次）：遮蔽棚木材缺4，随身1、林昭1、唐黎1（更临期）——
+    /// 投1份不写同伴；投2份“取用{唐黎}的木材×1”；投3份唐黎、林昭各一句；未勾选或已不显示复选框时不写。
+    /// </summary>
+    [Test]
+    public void Site_CompanionTakeTexts_ForCount()
+    {
+        var s = Party();
+        var r = E.PlaceSite(s, "shelter");
+        Ok(r);
+        var site = r.ActionId!.Value;
+        Pile(s, "wood", ItemInstance.Carried);
+        Pile(s, "wood", Bag(Lin));
+        Pile(s, "wood", Bag(Tang), 1, s.GameMinute + 600);
+        string T(string a, int n) => GameEngine.CompanionTakeText(Name(s, a), "木材", n);
+        Assert.That(E.SiteCompanionTakeTexts(s, site, "wood", 1, true), Is.Empty);
+        Assert.That(E.SiteCompanionTakeTexts(s, site, "wood", 2, true), Is.EqualTo(new[] { T(Tang, 1) }));
+        Assert.That(E.SiteCompanionTakeTexts(s, site, "wood", 3, true), Is.EqualTo(new[] { T(Tang, 1), T(Lin, 1) }));
+        Assert.That(E.SiteCompanionTakeTexts(s, site, "wood", 3, false), Is.Empty, "未勾选");
+        E.CreateItems(s, "wood", 3, s.Ground);
+        Ok(E.InvestSite(s, site, "wood", 4));
+        Assert.That(E.SiteCompanionTakeTexts(s, site, "wood", 3, true), Is.Empty, "木材已满、不显示复选框");
+    }
+
     // ───────────── 陶窑／净水台（Q596、Q940） ─────────────
 
     private GameState Kiln()
