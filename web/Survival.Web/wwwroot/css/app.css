@@ -2017,3 +2017,17 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
 .site-body > .site-go { position: static; flex: 0 0 auto; margin: 8px -14px 0; }
 /* 右栏标题：设施名与角标之间留空（原来连成「遮蔽棚未完工」） */
 .site-detail .op-head h2 > small { margin-left: .5em; }
+
+/* B62（S09 D26）：工地页每种材料一个卡片槽（未投满灰色虚线框、图灰；投满实线、彩色图）；点未满槽在槽下展开「材料来源」；材料列表下方「自动填充」操作区 */
+.site-body > .site-mats { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 8px; }
+.site-slot-wrap { flex: 0 0 176px; display: flex; flex-direction: column; gap: 4px; }
+.site-mat.site-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border: 2px solid var(--line); border-radius: 6px; text-align: center; }
+.site-mat.site-slot.short { border-style: dashed; border-color: var(--muted); cursor: pointer; }
+.site-mat.site-slot.short.open { border-color: var(--accent, #c9823a); }
+.site-mat.site-slot .site-slot-art { width: 48px; height: 48px; }
+.site-mat.site-slot .site-slot-art svg { width: 44px; height: 44px; }
+.site-mat.site-slot.short .site-slot-art { filter: grayscale(1); opacity: .55; }
+.site-mat.site-slot .site-mat-co { margin: 0; }
+.site-src { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; font-size: var(--fs-aux); border-left: 2px solid var(--line); }
+.site-src .site-src-title { font-weight: 600; }
+.site-fill { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-top: 8px; }

@@ -39,6 +39,7 @@ public partial class GameSession
         SiteAt = siteId;
         SiteQtyItem = null;
         SitePickRecipe = null;
+        SiteSourceOpen.Clear();
         OpenPanel(SitePanel);
     }
 
@@ -92,6 +93,28 @@ public partial class GameSession
         SiteQtyItem = null;
         // B35a2b（Q1016）：按本机偏好授权（内核只在该工地显示复选框时才动同伴物）
         return EngineDo(() => E.InvestSite(S, v.Id, item, count, Guid.NewGuid().ToString("N"), CompanionSupply));
+    }
+
+    /// <summary>
+    /// B62（S09 D26，次要 ① 按 A）：工地页里展开了「材料来源」的材料槽（物品 ID）；点未满的槽展开／收起，内容在槽下方。换工地时清空。
+    /// </summary>
+    public HashSet<string> SiteSourceOpen { get; } = new();
+
+    /// <summary>B62：点未满材料槽展开／收起「材料来源」（已投满的槽不响应）。仅浏览，不投料、不改时钟。</summary>
+    public void ToggleSiteSource(string itemId)
+    {
+        if (SiteViewNow is not { } v || v.Materials.FirstOrDefault(m => m.ItemId == itemId) is not { Full: false }) return;
+        if (!SiteSourceOpen.Remove(itemId)) SiteSourceOpen.Add(itemId);
+        Notify();
+    }
+
+    /// <summary>
+    /// B62（S09 D2／D45）：工地页「自动填充」——按渲染按钮时所见计划签名 key 交内核整笔重验后投入（0 分钟、无确认）；计划变了整笔拒「物品已变，请重选。」。
+    /// </summary>
+    public ActionResult AutoFillSite(string key)
+    {
+        if (SiteViewNow is not { } v) return ActionResult.Fail(GameEngine.SiteMissingText);
+        return EngineDo(() => E.AutoFillSite(S, v.Id, key, Guid.NewGuid().ToString("N")));
     }
 
     /// <summary>「开始建造／继续建造」：带这处工地开工（单人原速度，开工后工地页留在中央进度浮窗下）。</summary>

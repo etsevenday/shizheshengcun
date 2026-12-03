@@ -37,24 +37,56 @@ else if (Part == "center")
             {
                 <CompanionSupplyBox />
             }
+            @* B62（S09 D26、S14 D26-01）：按配方材料顺序每种材料一个卡片槽——槽内材料图与「{材料名} {已投}/{需求}」实际数；未投满灰色虚线框、图保持灰色，投满显示彩色图。
+               槽是材料卡落点 sitemat:{工地}:{物品}（Q1115 A、Q1134：普通松手直接投 min(缺口, 所拖来源)，Shift 开原数量窗；拖错格／格满静默）。
+               点未满的槽展开／收起「材料来源」（次要 ① 按 A，内容在槽下方）：「还缺{n}」「当前可补{n}」与有份额的来源组（自动填充口径，次要 ② 按 A） *@
             <div class="site-mats">
                 @foreach (var m in v.Materials)
                 {
                     var item = m.ItemId;
                     var why = e.SiteInvestBlocked(s, v.Id, item, G.CompanionSupply);
-                    <div class="site-mat @(m.Full ? "full" : "")" data-pt="site-mat" data-item="@item">
-                        <span class="ir-icon">@Icons.Markup(item)</span>
-                        <b data-pt="site-mat-line">@m.Line</b>
-                        @* B35a2b 试玩修复（S14 Q596“勾选时材料行补充‘同伴可用{数量}’”，Q1016 按 Q596）：已勾选且显示复选框时，尚缺材料行补同伴可用数 *@
-                        @if (!m.Full && e.SiteCompanionAvail(s, v.Id, item, G.CompanionSupply) is int coN && coN > 0)
+                    var open = !m.Full && G.SiteSourceOpen.Contains(item);
+                    <div class="site-slot-wrap">
+                        <div class="site-mat site-slot @(m.Full ? "full" : "short") @(open ? "open" : "")" data-pt="site-mat" data-item="@item"
+                             data-drop="@GameEngine.SiteSlotDropKey(v.Id, item)" data-drop-level="card" aria-expanded="@(m.Full ? null : open ? "true" : "false")"
+                             @onclick="() => G.ToggleSiteSource(item)">
+                            <span class="ir-icon site-slot-art" data-pt="site-slot-art">@Icons.Markup(item)</span>
+                            <b data-pt="site-mat-line">@m.Line</b>
+                            @* B35a2b 试玩修复（S14 Q596“勾选时材料行补充‘同伴可用{数量}’”，Q1016 按 Q596）：已勾选且显示复选框时，尚缺材料行补同伴可用数 *@
+                            @if (!m.Full && e.SiteCompanionAvail(s, v.Id, item, G.CompanionSupply) is int coN && coN > 0)
+                            {
+                                <small class="site-mat-co" data-pt="site-mat-co">@GameEngine.CompanionAvailText(coN)</small>
+                            }
+                            <button type="button" class="secondary" data-pt="site-invest" data-item="@item" disabled="@(why != null || G.Running)" title="@why"
+                                    @onclick="() => G.AskSiteInvest(item)" @onclick:stopPropagation="true">@GameEngine.SiteInvestLabel</button>
+                            @if (why != null) { <small class="muted" data-pt="site-invest-why">@why</small> }
+                        </div>
+                        @if (open && e.SiteSourceOf(s, v.Id, item) is SiteSourceView src)
                         {
-                            <small class="site-mat-co" data-pt="site-mat-co">@GameEngine.CompanionAvailText(coN)</small>
+                            <div class="site-src" data-pt="site-src" data-item="@item">
+                                <b class="site-src-title">@GameEngine.SiteSourceTitle</b>
+                                <span data-pt="site-src-short">@src.ShortText</span>
+                                <span data-pt="site-src-fill">@src.FillableText</span>
+                                @foreach (var gr in src.Groups)
+                                {
+                                    <span class="site-src-group" data-pt="site-src-group">@gr.Label</span>
+                                }
+                            </div>
                         }
-                        <button type="button" class="secondary" data-pt="site-invest" data-item="@item" disabled="@(why != null || G.Running)" title="@why"
-                                @onclick="() => G.AskSiteInvest(item)">@GameEngine.SiteInvestLabel</button>
-                        @if (why != null) { <small class="muted" data-pt="site-invest-why">@why</small> }
                     </div>
                 }
+            </div>
+            @* B62（S09 D2／D45、S14 D2-01—04）：材料列表操作区「自动填充」——0 分钟、无确认，按渲染时所见计划提交；置灰时只写一条原因（忙碌→已投齐→没有可投材料，次要 ⑤ 按 A）；
+               旁边「可使用当前同伴的材料。」只在还有缺口且合格同伴材料能补时显示（Q1052 A） *@
+            @{
+                var fillWhy = G.Running && e.SiteAutoFillBlocked(s, v.Id) == null ? GameEngine.SiteBusyText : e.SiteAutoFillBlocked(s, v.Id);
+                var fillKey = e.SiteAutoFillKeyNow(s, v.Id);
+            }
+            <div class="site-fill" data-pt="site-fill">
+                <button type="button" class="secondary" data-pt="site-autofill" disabled="@(fillWhy != null)" title="@fillWhy"
+                        @onclick="() => G.AutoFillSite(fillKey)">@GameEngine.SiteAutoFillLabel</button>
+                @if (fillWhy != null) { <small class="muted" data-pt="site-autofill-why">@fillWhy</small> }
+                @if (e.SiteAutoFillCompanionShown(s, v.Id)) { <small class="muted" data-pt="site-autofill-co">@GameEngine.SiteAutoFillCompanionHint</small> }
             </div>
             <div class="craft-go site-go">
                 <span class="cg-facts">
