@@ -41,6 +41,15 @@
     var request = ActionRequest.Craft(recipeId, rc.NeedsExplicitPot && !other ? G.CraftPot : null, null, batch);
     if (rc.IsRepair) request.InstanceId = other ? null : G.CraftTarget;
     if (GameEngine.IsFieldPatchRecipe(rc)) request.PatchInstanceId = other ? null : G.CraftPatch;   // B22b（Q168）：选用的修补包，空为默认
+    // B35a2b（S14 Q596、Q940 A、Q1019 A）：同伴补料——本人随身＋当前地面仍缺、同伴能补齐全部原料缺口时材料表上方出“允许使用同伴的材料”（本机长期偏好，
+    // 所有工作区共用）；勾选且显示时请求带授权与所见分配签名，开工时内核原子重验。陶窑／净水台按投料批数只看原料缺口（燃料另看本座库存）。
+    // 现场修补：本人与地面对该目标都没有可用修补包、合格同伴有包时才出复选框与同伴的包（开发假设 A2）
+    var coPref = G.CompanionSupply;
+    var coQuote = GameEngine.IsSiteRecipe(rc) || rc.IsDrying || rc.Inputs.Count == 0 ? null
+        : stationRecipe ? e.StationCompanionQuote(s, rc, batch, coPref) : e.CraftCompanionQuote(s, rc, batch, coPref);
+    var coPatch = GameEngine.IsFieldPatchRecipe(rc) && !other && e.CompanionPatchShown(s, G.CraftTarget);
+    if (coQuote is { Active: true }) { request.UseCompanions = true; request.SupplyKey = coQuote.Key; }
+    if (coPatch && coPref) request.UseCompanions = true;
     // B35b（Q597、Q947、Q801、Q873）：“本次制作”区开工按钮全文——内核同一次预估（GameEngine.StartButtonText）；行动进行中等不能开工时只写动作名
     // B57b（S09 Q935 B、Q1014）：14 条现场建造配方在本次制作区只有「放置工地」（新增一张灰工地卡，不跳已有工地）；开工在工地页
     var siteRecipe = GameEngine.IsSiteRecipe(rc);
@@ -219,10 +228,15 @@
                                 }
                                 @if (cands.Count == 0) { <div class="risk none">随身、穿戴中和当前地面都没有可修补的武器、工具或防具。</div> }
                             </div>
-                            @{ var packs = e.FieldPatchPacks(s); }
-                            <div class="tiny muted">选择修补包（随身或当前地面；不选则默认用能恢复最多、消耗最少的一包）</div>
+                            @{ var packs = e.FieldPatchPacks(s); var matePacks = coPatch && coPref ? e.CompanionPatchPacks(s) : new List<ItemInstance>(); }
+                            @* B35a2b（S14 Q1019 A，合同 b35a2-q1017-q1019 snippets.selectPatchKitHint）：选包区提示换本批逐字稿 *@
+                            <div class="tiny muted" data-pt="patch-hint">@GameEngine.PatchKitHintText</div>
+                            @if (coPatch)
+                            {
+                                <CompanionSupplyBox />
+                            }
                             <div class="repair-list" data-patch-picks>
-                                @foreach (var pk in packs)
+                                @foreach (var pk in packs.Concat(matePacks))
                                 {
                                     var pid = pk.InstanceId;
                                     var q = tgt != null ? e.FieldPatchQuote(tgt, pk) : (0, 0);
@@ -233,7 +247,8 @@
                                     <button type="button" class="repair-pick @(G.CraftPatch == pid ? "on" : "") @(pblock ? "missing" : pnote != null ? "warn" : "")" disabled="@pblock"
                                             title="@(pnote ?? (G.CraftPatch == pid ? "再点一次取消指定，改回默认" : "指定用这一包"))" @onclick="() => PickPatch(pid)">
                                         <span class="ir-icon">@Icons.Markup(pk.ItemId)</span>
-                                        <span><b>@e.ItemName(pk.ItemId)@(pk.Count > 1 ? $"×{pk.Count}" : "")</b><small>@e.WherePath(s, pk) · 剩余@(e.PatchRemaining(pk))/@(e.PatchMax(pk))@qText@(pnote != null ? $" · {pnote}" : "")</small></span>
+                                        @* B35a2b（Q1019）：同伴的包排在随身、地面之后，位置小字「{姓名}的随身物品」（姓名取实际持有者） *@
+                                        <span><b>@e.ItemName(pk.ItemId)@(pk.Count > 1 ? $"×{pk.Count}" : "")</b><small data-pt="patch-where">@(e.IsCompanionSupplyOwner(s, pk.Owner, out var pkMate) ? GameEngine.CompanionGroupTitle(e.ActorDisplayName(s, pkMate)) : e.WherePath(s, pk)) · 剩余@(e.PatchRemaining(pk))/@(e.PatchMax(pk))@qText@(pnote != null ? $" · {pnote}" : "")</small></span>
                                     </button>
                                 }
                                 @if (packs.Count == 0) { <div class="risk none">随身和当前地面都没有可用的野外修补包（工作台“远行基础做法”可做白/绿/蓝三品阶）。</div> }
@@ -279,6 +294,11 @@
                         @* B32e 试玩修复 M680 曾把队列区放进原料滚动区顶部；B51b 试玩修复 M972 移出到 .cm-body 下方自成一区（见下） *@
                         @* B35b（逐字稿 P06a「所需材料」）：材料表标题。B35a2a（S14 Q905 B）：材料表只列配方原料，不再列燃料行（燃料看左侧本座库存） *@
                         <div class="tiny muted" data-pt="craft-mats-head">所需材料</div>
+                        @if (coQuote is { Show: true })
+                        {
+                            @* B35a2b（Q596）：复选框在材料列表上方；勾选只更新只读预估，不预留、不转移 *@
+                            <CompanionSupplyBox />
+                        }
                         <div class="mat-grid">
                         @foreach (var kv in rc.Inputs)
                         {
@@ -288,11 +308,14 @@
                             var carried = e.UsableBatches(s, item, false).Sum(i => i.Count);
                             var reserved = s.Items.Where(i => i.ItemId == item && i.ReservedBy != null && (i.IsCarried || i.Owner == s.Ground)).Sum(i => i.Count);
                             var plan = Fill(item, need);
-                            var lack = Math.Max(0, need - have);
+                            // B35a2b（Q596／Q598；开发假设 A3）：已勾选且显示时可选数加同伴可用，材料行补“同伴可用{数量}”，下面列“取用{姓名}的{材料名}×{数量}”；框隐藏时不计同伴
+                            var coLine = coQuote is { Active: true } ? coQuote.Lines.FirstOrDefault(l => l.ItemId == item) : null;
+                            var coTexts = coQuote is { Active: true } ? coQuote.CompanionTakeTextsFor(item) : new List<string>();
+                            var lack = Math.Max(0, need - have - (coLine?.Companion ?? 0));
                             @* B35b（Q598，逐字稿 B35 次要表）：主数量“{可选数量}/{所需数量}”（可选＝当前允许来源中合格、未预留的数量，不封顶），悬停／读屏“可选{可选数量}，需要{所需数量}”；
                                去掉“需／缺少”数量标签，第二行保留现有（随身／地面）与预留明细；缺料仍整行标出、不能开工 *@
-                            <ItemRow Icon="@item" Name="@e.ItemName(item)" Qty="@MatRatio(have, need)" QtyTitle="@MatRatioTitle(have, need)" Missing="@(lack > 0)" CssClass="mat-row"
-                                     Status="@($"现有{have}（随身{carried}／地面{have - carried}）{(reserved > 0 ? $" · 预留{reserved}" : "")}")"
+                            <ItemRow Icon="@item" Name="@e.ItemName(item)" Qty="@MatRatio(have + (coLine?.Companion ?? 0), need)" QtyTitle="@MatRatioTitle(have + (coLine?.Companion ?? 0), need)" Missing="@(lack > 0)" CssClass="mat-row"
+                                     Status="@($"现有{have}（随身{carried}／地面{have - carried}）{(reserved > 0 ? $" · 预留{reserved}" : "")}{(coLine != null && coLine.Companion > 0 ? " · " + GameEngine.CompanionAvailText(coLine.Companion) : "")}")"
                                      DataDrop="@($"slot:{recipeId}:{item}")">
                                 @if (lack > 0)
                                 {
@@ -304,6 +327,10 @@
                                     @foreach (var (b, n) in plan)
                                     {
                                         <span class="batch-chip">@BatchText(b, n)</span>
+                                    }
+                                    @foreach (var ct in coTexts)
+                                    {
+                                        <span class="batch-chip co" data-pt="craft-co-take">@ct</span>
                                     }
                                 </span>
                             </ItemRow>
@@ -411,9 +438,9 @@
                         @* B17（A07 X1.4）：陶窑/固定净水台是被动批次：投料0分钟、不占行动，离开也继续；B51c2a1（Q872 B）起原料移进设施该批、燃料仍地面预留。
                            B32e（Q380）原为每座一个加工位＋等待队列；B51b（Q701.2）起每座最多10批同时加工，面板逐批列出，B51c2a1 起每批「取出」、操作区「全部取出」。
                            B35b（Q597、Q947 A）：投料按钮“投料（{批数}批 · {时长}）”，{时长}是原固定配方时长，受阻时也照写；可在加工中继续投新批（新批从投料时刻开始） *@
-                        var sbWhy = busy ? "行动进行中" : e.StationBatchBlocked(s, rc, batch);
+                        var sbWhy = busy ? "行动进行中" : e.StationBatchBlocked(s, rc, batch, coQuote is { Active: true });
                         var loadKey = $"station-load:{s.Ground}:{rc.Station}:{s.NextActionId}:{batch}";
-                        var stMax = e.StationBatchMaxNew(s, rc);
+                        var stMax = e.StationBatchMaxNew(s, rc, coPref);   // B35a2b（Q596）：已勾选时同伴能补齐的批数也可选
                         // B51c2a1（Q778／Q923 B）：操作区常驻「全部取出」；空设施置灰、悬停「没有可取出的物品。」，被挡时悬停真实原因（Q879 不加别的悬停）
                         var allPlace = s.Ground;
                         var allStation = rc.Station;
@@ -443,7 +470,7 @@
                                     <button type="button" class="tbar-step" aria-label="增加批数" disabled="@(batch >= stMax)" @onclick="() => SetBatch(batch + 1)">+</button>
                                 </div>
                                 <button type="button" data-pt="station-load" class="primary cg-start" disabled="@(sbWhy != null || StationHeld)" title="@(sbWhy ?? e.StationBatchSummary(rc) + "；" + e.StationBatchXpPreview(s, rc, batch))"
-                                        data-enter @onclick="(MouseEventArgs ev) => LoadStation(rc.Id, batch, loadKey, ev)">@runLabel<EnterCap On="@(sbWhy == null && !StationHeld)" /></button>
+                                        data-enter @onclick="(MouseEventArgs ev) => LoadStation(rc.Id, batch, loadKey, ev, coQuote is { Active: true } ? coQuote.Key : null)">@runLabel<EnterCap On="@(sbWhy == null && !StationHeld)" /></button>
                                 <button type="button" class="secondary cg-start" data-station-take-all title="@allWhy" disabled="@(allWhy != null || StationHeld)"
                                         @onclick="(MouseEventArgs ev) => TakeAllStation(allPlace, allStation, allStamp, allKey, ev)">@GameEngine.TakeAllLabel</button>
                             </div>
@@ -477,6 +504,8 @@
                         {
                             @* B35a2a（Q799／Q905 B）：材料够几份只按原料；本座燃料不足由开工原因「燃料不足，先添加{燃料名}。」独立拦 *@
                             var enough = rc.Inputs.Count == 0 ? 1 : rc.Inputs.Min(kv => e.AvailableCount(s, kv.Key, true) / Math.Max(1, kv.Value));
+                            // B35a2b（Q596：按所选份数，同伴能补齐全部缺口才可开工）：已勾选时同伴能补齐的份数也可选
+                            if (coPref && rc.Inputs.Count > 0) enough = Math.Max(enough, rc.Inputs.Min(kv => (e.AvailableCount(s, kv.Key, true) + e.CompanionCount(s, kv.Key)) / Math.Max(1, kv.Value)));
                             var maxBatch = Math.Max(1, enough);
                             @* Q112（S08/S14 本轮章）：数量是“配方份数”（执行一次配方的输入→输出），不是成品件数；钢材一份产2件 *@
                             <div class="batch-row" data-pt="craft-batch">
@@ -650,12 +679,13 @@ else
     }
 
     /// <summary>投料：所选批数整次提交，成功后批数回到默认 1（失败保留所选，不自动缩批）。</summary>
-    private void LoadStation(string recipeId, int batches, string requestKey, MouseEventArgs ev)
+    private void LoadStation(string recipeId, int batches, string requestKey, MouseEventArgs ev, string? supplyKey = null)
     {
         if (!StationClickAccepted(ev)) return;
         var stationId = G.E.Recipe(recipeId).Station;
         var before = G.E.StationBatchesHere(G.S, stationId).Select(b => b.BatchId).ToHashSet();
-        var res = G.EngineDo(() => G.E.StartStationBatch(G.S, recipeId, requestKey, batches));
+        // B35a2b（Q596）：勾选且显示时带授权与所见分配签名，内核按它原子重验
+        var res = G.EngineDo(() => G.E.StartStationBatch(G.S, recipeId, requestKey, batches, supplyKey != null, supplyKey));
         HoldStation(res);
         if (!res.Ok || res.Duplicate) return;
         SetBatch(1);

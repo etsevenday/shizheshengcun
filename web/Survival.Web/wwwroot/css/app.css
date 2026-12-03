@@ -510,6 +510,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .slot-batches { flex-basis: 100%; display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
 .batch-chip { font-size: var(--fs-aux); padding: 1px 7px; border-radius: 10px; border: 1px solid #5c745d; background: #0e211a; color: #d9e1cf; }
 .batch-chip.on { border-color: var(--accent); color: var(--accent); }
+/* B35a2b（Q596／Q994）：同伴供料分配句小片与「允许使用同伴的材料」复选框 */
+.batch-chip.co { border-style: dashed; }
+.co-supply { display: flex; align-items: center; gap: 6px; font-size: var(--fs-aux); margin: 4px 0; cursor: pointer; }
+.co-supply input { margin: 0; }
 .recipe.missing small { color: var(--warn); }
 .candidates-head { padding: 0 2px 4px; }
 .ignite-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

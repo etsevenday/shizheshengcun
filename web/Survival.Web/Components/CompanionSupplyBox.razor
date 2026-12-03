@@ -1,0 +1,13 @@
+@inherits GameComponent
+
+@* B35a2b（S14 Q596、Q794、Q939 C、Q991 A、Q1016 A、Q1019 A；合同 copy.checkbox／consentLabel）：“允许使用同伴的材料”复选框——
+   放在各入口材料／来源列表上方，是否显示由调用方按该入口规则判定。勾选状态是本机长期偏好（GameSession.CompanionSupply，所有工作区共用），
+   首次未勾选；点了只更新只读预估与候选，不执行、不转物、不推进时间。 *@
+<label class="co-supply" data-pt="co-supply">
+    <input type="checkbox" data-pt="co-supply-check" checked="@G.CompanionSupply" @onchange="Change" />
+    <span>@GameEngine.CompanionSupplyLabel</span>
+</label>
+
+@code {
+    private void Change(ChangeEventArgs ev) => G.SetCompanionSupply(ev.Value is bool b ? b : string.Equals(ev.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase));
+}

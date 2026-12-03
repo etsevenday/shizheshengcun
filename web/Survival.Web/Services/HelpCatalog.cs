@@ -552,6 +552,8 @@ public static class HelpCatalog
                         "制作中途退出：材料全部返还当前地面，已经过去的时间不退。材料在完成前腐败则制作中止。同一配方可以批量制作：数量是“配方份数”（执行几次配方），不是成品件数，例如钢材一份产2件。"
                         // B35a2a（S14／S08 Q943 用户精简 C，Q946 系统说明子项沿用）：撤“合在一起检查够不够；退出时连燃料一起返还”旧说法，换两句精简稿
                         + GameEngine.StationFuelHelp,
+                        // B35a2b（S14 Q596“系统说明新增”原句，Q1018 预览省提醒但系统说明仍说明实际规则）
+                        GameEngine.CompanionSupplyHelpText,
                     },
                 },
                 new HelpEntry

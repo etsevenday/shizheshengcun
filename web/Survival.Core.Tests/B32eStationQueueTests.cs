@@ -419,7 +419,8 @@ public class B32eStationQueueTests : TestBase
         Assert.That(razor, Does.Contain("ev.Detail <= 1 && !StationHeld"), "连击第二下起不提交");
         // B51c2a1 改期望（S11 Q870 B：取消键换成每批「取出」，批号与本批快照戳在渲染时绑定；Q879 被挡时置灰）
         Assert.That(razor, Does.Contain("(MouseEventArgs ev) => TakeStation(zonePlace, stationId, bid, takeStamp, ev)"), "批号与快照戳在渲染时绑定");
-        Assert.That(razor, Does.Contain("(MouseEventArgs ev) => LoadStation(rc.Id, batch, loadKey, ev)"));
+        // B35a2b 改期望（S14 Q596“实际开工／投料时一次原子重验……按同一分配”）：投料另带渲染时所见的同伴分配签名
+        Assert.That(razor, Does.Contain("(MouseEventArgs ev) => LoadStation(rc.Id, batch, loadKey, ev, coQuote is { Active: true } ? coQuote.Key : null)"));
         Assert.That(razor, Does.Contain("disabled=\"@(takeWhy != null || StationHeld)\""), "取出键提交后停用");
         Assert.That(razor, Does.Contain("disabled=\"@(allWhy != null || StationHeld)\""), "全部取出键提交后停用");
         Assert.That(razor, Does.Contain("disabled=\"@(sbWhy != null || StationHeld)\""));
