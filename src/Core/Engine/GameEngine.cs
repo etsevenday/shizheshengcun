@@ -325,6 +325,8 @@ namespace Survival.Core.Engine
             public ConstructionSite? Site;
             /// <summary>B57b（Q980）：建造的失败来自工地开工校验（知识、技能、地点许可、前置），Start 失败句按“{配方名}未完成：{实际原因}。无经验。”。</summary>
             public bool SiteCheck;
+            /// <summary>B35a2b（Q596）：本单已授权的同伴供料分配（只补本人随身与当前地面缺口）；开工时转到当前地面并按本行动预留。</summary>
+            public List<CompanionTake> CompanionTakes = new List<CompanionTake>();
         }
 
         private string? Validate(GameState s, ActionRequest r, out Plan plan)
@@ -448,7 +450,7 @@ namespace Survival.Core.Engine
                     if (rc.IsRepair && IsFieldPatchRecipe(rc))
                     {
                         // B22b（Q168）：品阶野外修补包——目标与包一起校验，包未指定时默认选恢复最多、消耗最少的一包
-                        var why = FieldPatchBlocked(s, r.InstanceId, r.PatchInstanceId, out var target, out var pack, out var quote);
+                        var why = FieldPatchBlocked(s, r.InstanceId, r.PatchInstanceId, r.UseCompanions, out var target, out var pack, out var quote);   // B35a2b（Q1019）
                         if (why != null) return why;
                         plan.Tool = target;
                         plan.Patch = pack;
@@ -480,7 +482,7 @@ namespace Survival.Core.Engine
                     if (IsWildFireRecipe(rc)) { if (WildFireStartBlocked(s, rc) is string wild) return wild; }   // Q173（B22e）：地点、火源与材料一次列全
                     else if (rc.FacilityResult != null && BuildSiteBlocked(s, rc) is string site) return site;
                     if (StationBlocked(s, rc) is string station) return station;
-                    if (IsStationBatchRecipe(rc)) return StationBatchBlocked(s, rc, Math.Max(1, r.BatchCount)) ?? $"{StationName(rc.Station)}是被动加工：在‘本次制作’区点‘{StationLoadText(rc, r.BatchCount)}’开始（0分钟、不占行动）";   // B32e Q380：按所选投料批数整次校验；B35b（Q593、Q597）：位置改“本次制作”区、按钮带时长
+                    if (IsStationBatchRecipe(rc)) return StationBatchBlocked(s, rc, Math.Max(1, r.BatchCount), r.UseCompanions) ?? $"{StationName(rc.Station)}是被动加工：在‘本次制作’区点‘{StationLoadText(rc, r.BatchCount)}’开始（0分钟、不占行动）";   // B32e Q380：按所选投料批数整次校验；B35b（Q593、Q597）：位置改“本次制作”区、按钮带时长
                     if (rc.IsPassive) return $"{StationName(rc.Station)}的被动加工在后续版本开放";
                     if (rc.Requirement != null)
                     {
@@ -514,9 +516,14 @@ namespace Survival.Core.Engine
                     }
                     // B35a2a（S14 Q799，取代 Q112／Q400 原料与燃料合计）：原料只从随身＋当前地面取；燃料只认本座设施库存的未预留部分，
                     // 不足「燃料不足，先添加{燃料名}。」（Q905 B／Q940 A 燃料独立拦开工），不从随身／地面暗补
+                    // B35a2b（S14 Q596）：已授权同伴供料时，本人随身＋当前地面仍缺的部分须由合格同伴补齐全部缺口，签名与所见不同整次拒
+                    // 「材料来源已变化，请重新确认。」；未授权沿原缺料原因
+                    if (CompanionSupplyCheck(s, r.UseCompanions, r.SupplyKey,
+                            rc.Inputs.Select(kv => (kv.Key, kv.Value * batch, AvailableCount(s, kv.Key, true))), out var coTakes) is string coWhy) return coWhy;
+                    plan.CompanionTakes = coTakes;
                     foreach (var kv in rc.Inputs)
                     {
-                        var have = AvailableCount(s, kv.Key, true);
+                        var have = AvailableCount(s, kv.Key, true) + coTakes.Where(t => t.ItemId == kv.Key).Sum(t => t.Count);
                         var need = kv.Value * batch;
                         if (have < need) return $"缺少{ItemName(kv.Key)}（{have}/{need}）";
                     }
@@ -952,8 +959,9 @@ namespace Survival.Core.Engine
                     if (p.Site != null) BindSiteOnStart(s, a, p.Site, s.Ground);
                     else
                     {
+                        // B35a2b（Q596）：先本人随身与当前地面，同伴只补缺口——同伴那份转到本次工作地点及区域的地面并立即按本行动预留
                         foreach (var kv in rc.Inputs)
-                            a.ReservedItemIds.AddRange(Reserve(s, kv.Key, kv.Value * p.Batch, a.ActionId));
+                            a.ReservedItemIds.AddRange(ReserveWithCompanions(s, kv.Key, kv.Value * p.Batch, a.ActionId, p.CompanionTakes));
                         HoldStationFuel(s, rc, p.Batch, a.ActionId);   // B35a2a（Q799）：本座燃料库存按本行动预留，完成一次核销、退出只解锁
                     }
                     foreach (var c in p.Catalysts) a.LockedItemIds.Add(c.InstanceId);
@@ -964,6 +972,9 @@ namespace Survival.Core.Engine
                     }
                     if (p.Patch != null)
                     {
+                        // B35a2b（Q596／Q1019）：同伴的修补包开工时只拆出这一包转到本次工作地点地面再锁定（不进主角背包）；用剩或取消都留在该地面
+                        if (IsCompanionSupplyOwner(s, p.Patch.Owner, out var mate))
+                            p.Patch = ExecuteCompanionTakes(s, new[] { new CompanionTake { ActorId = mate, ItemId = p.Patch.ItemId, InstanceId = p.Patch.InstanceId, Count = 1 } }, s.Ground)[0];
                         // B22b（Q168）：选中的包（整堆）锁到提交，完成时才拆出一包结算；取消只解锁
                         a.PatchInstanceId = p.Patch.InstanceId;
                         a.LockedItemIds.Add(p.Patch.InstanceId);

@@ -24,7 +24,14 @@ namespace Survival.Core.Engine
         /// B13b 试玩修复：原键漏了 BareHands，“改用徒手开始”按钮读到带工具的缓存预估，显示了用工具后的工时。
         /// </summary>
         public string PreviewKey =>
-            $"{Type}|{TargetId}|{InstanceId}|{Minutes}|{ToolInstanceId}|{PotInstanceId}|{BatchCount}|{string.Join(",", PreferredInstanceIds)}|{(BareHands ? "bare" : "")}|{(ConfirmExpedition ? "exp" : "")}|{PatchInstanceId}|{Feeding?.Key}|{WaterUnits}";
+            $"{Type}|{TargetId}|{InstanceId}|{Minutes}|{ToolInstanceId}|{PotInstanceId}|{BatchCount}|{string.Join(",", PreferredInstanceIds)}|{(BareHands ? "bare" : "")}|{(ConfirmExpedition ? "exp" : "")}|{PatchInstanceId}|{Feeding?.Key}|{WaterUnits}|{(UseCompanions ? "co:" + SupplyKey : "")}";
+        /// <summary>
+        /// B35a2b（S14 Q596）：玩家已勾选“允许使用同伴的材料”且该入口此刻显示复选框——本人随身与当前地面仍缺的部分由合格同伴补足（只补缺口）。
+        /// 不带时沿原本人／地面来源。
+        /// </summary>
+        public bool UseCompanions { get; set; }
+        /// <summary>B35a2b（Q596）：玩家看到的同伴分配签名（<see cref="GameEngine.CompanionTakeKey"/>）；开工时重算不同整次拒“材料来源已变化，请重新确认。”。null 不比对。</summary>
+        public string? SupplyKey { get; set; }
         /// <summary>
         /// 移动时确认开始地牢远征（R03 D3，B21）：在入口缓冲 01 第一次走向危险房间必须带它，移动开始时原子提交远征；其他移动忽略。
         /// </summary>
@@ -223,6 +230,13 @@ namespace Survival.Core.Engine
         /// null 为不带快照的调用。设施键放 CardKey、燃料物品放 ExpectItemId。
         /// </summary>
         public int? Expect { get; set; }
+        /// <summary>
+        /// B35a2b（S14 Q939 C、Q991 A、Q1016 A）：玩家已勾选“允许使用同伴的材料”——工地投料按钮可从合格同伴补（本人随身→当前地面→同伴最临期批次）；
+        /// 火堆／柴炉锅食谱与煅烧按 Q596 只补缺口；手动放物允许所选来源组是合格同伴的随身。
+        /// </summary>
+        public bool UseCompanions { get; set; }
+        /// <summary>B35a2b：玩家看到的同伴分配签名；确认时重算不同整次拒“材料来源已变化，请重新确认。”。null 不比对。</summary>
+        public string? SupplyKey { get; set; }
 
         /// <summary>B57b（S09 Q935、Q987）：材料卡拖到灰工地卡投 count 份（只取这一张卡；可堆叠卡另经 AsGroup 按同组配批）。</summary>
         public static InstantRequest SiteInvest(int headInstanceId, int siteId, int count) =>

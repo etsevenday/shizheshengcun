@@ -434,10 +434,20 @@ namespace Survival.Core.Engine
         public int MaxPutInFire(GameState s, ItemInstance inst, out string? reason, int? slot = null, string? fireKey = null) => MaxPutInFireCore(s, inst, out reason, slot, out _, fireKey);
 
         /// <summary>
+        /// B35a2b（S14 Q939 C、Q991 A）：同上，companions 为玩家已勾选“允许使用同伴的材料”——合格同伴随身的合法食材／整锅也可作本次来源
+        /// （只认同地点同行存活同伴的随身根卡，不取穿戴、借用、预留、锁定、腐败；本人也有同种时仍可明确选同伴那件）。
+        /// </summary>
+        public int MaxPutInFire(GameState s, ItemInstance inst, out string? reason, int? slot, string? fireKey, bool companions) => MaxPutInFireCore(s, inst, out reason, slot, out _, fireKey, companions);
+
+        /// <summary>B35a2b（Q991）：这份来源是不是已授权的合格同伴随身物（手动放物）。</summary>
+        private bool CompanionSource(GameState s, ItemInstance inst, bool companions) =>
+            companions && IsCompanionSupplyOwner(s, inst.Owner, out _) && CompanionItemUsable(s, inst);
+
+        /// <summary>
         /// 同 <see cref="MaxPutInFire"/>；quiet 为真表示这条拒绝在拖放上静默（B59a，S11 §Q1028「拖到满位、不接受该物的槽……不高亮、不转移、不追加提示」）：
         /// 加工位已满、明确位被占、火堆已有锅（满位），以及液体、木材、腐败物、不可加工物（这个槽不接受该物）。忙碌、异地、预留、占用、已腐败未转换仍按原句提示。
         /// </summary>
-        private int MaxPutInFireCore(GameState s, ItemInstance inst, out string? reason, int? slot, out bool quiet, string? fireKey = null)
+        private int MaxPutInFireCore(GameState s, ItemInstance inst, out string? reason, int? slot, out bool quiet, string? fireKey = null, bool companions = false)
         {
             quiet = false;
             var here = s.Ground;
@@ -451,7 +461,7 @@ namespace Survival.Core.Engine
             var cfg = _items[inst.ItemId];
             if (IsSpoiledMatter(inst)) { reason = SpoiledMatterRejectText; quiet = true; return 0; }   // BM5b2（Q610）
             if (inst.InFacility) { reason = PlaceOf(s, inst) == here ? $"{cfg.Name}已经在火堆里" : "异地不能操作火堆"; return 0; }
-            if (!(inst.IsCarried || inst.Owner == here))
+            if (!(inst.IsCarried || inst.Owner == here || CompanionSource(s, inst, companions)))
             {
                 reason = inst.InContainer ? $"先把{cfg.Name}从锅里取出来" : "只能放入随身或当前地面的物品";
                 return 0;
@@ -514,7 +524,7 @@ namespace Survival.Core.Engine
                 inst = group.FirstOrDefault();
             }
             if (inst == null) return ActionResult.Fail("物品已不在");
-            var max = MaxPutInFire(s, inst, out var why, r.Slot, r.FireId);
+            var max = MaxPutInFire(s, inst, out var why, r.Slot, r.FireId, r.UseCompanions);   // B35a2b（Q991）：一次只从所选来源组取
             if (why != null) return ActionResult.Fail(why);
             var here = s.Ground;
             var fire = FireAt(s, r.FireId ?? here)!;   // B57a（Q981）：已在 MaxPutInFire 校验为当前区实在的这一座
@@ -560,11 +570,14 @@ namespace Survival.Core.Engine
         /// <summary>BM5b2（Q642／Q606）：available 给出这一组（同来源／物品／卡侧）的可用总数时按组算上限（组首判定资格，份数按组合计）。</summary>
         public int MaxPutFood(GameState s, ItemInstance food, ItemInstance pot, out string? reason, int? available) => MaxPutFoodCore(s, food, pot, out reason, available, out _);
 
+        /// <summary>B35a2b（S14 Q939 C、Q991 A）：同上，companions 为已勾选“允许使用同伴的材料”（合格同伴随身的食材也可作本次来源）。</summary>
+        public int MaxPutFood(GameState s, ItemInstance food, ItemInstance pot, out string? reason, int? available, bool companions) => MaxPutFoodCore(s, food, pot, out reason, available, out _, companions);
+
         /// <summary>
         /// 同 <see cref="MaxPutFood"/>；quiet 为真表示拖放静默（B59a，S11 §Q1028）：锅的食材槽已满（原因为 <see cref="SlotQuietReason"/>），
         /// 以及液体、锅、腐败物、不能放进锅的物品（食材槽不接受该物）。忙碌、异地、预留、占用、已腐败未转换、负重仍按原句提示。
         /// </summary>
-        private int MaxPutFoodCore(GameState s, ItemInstance food, ItemInstance pot, out string? reason, int? available, out bool quiet)
+        private int MaxPutFoodCore(GameState s, ItemInstance food, ItemInstance pot, out string? reason, int? available, out bool quiet, bool companions = false)
         {
             quiet = false;
             reason = PotBlocked(s, pot);
@@ -574,7 +587,7 @@ namespace Survival.Core.Engine
             if (IsLiquid(food)) { reason = $"{fc.Name}请拖到锅的水量条上装入"; quiet = true; return 0; }
             if (IsPot(food)) { reason = "不能锅套锅"; quiet = true; return 0; }
             if (IsSpoiledMatter(food)) { reason = SpoiledMatterRejectText; quiet = true; return 0; }   // BM5b2（Q610）
-            if (!(food.IsCarried || food.Owner == s.Ground))
+            if (!(food.IsCarried || food.Owner == s.Ground || CompanionSource(s, food, companions)))
             {
                 reason = food.InFacility || food.InContainer ? $"先把{fc.Name}取出来再放进锅" : "只能放入随身或当前地面的食材";
                 return 0;
@@ -623,7 +636,7 @@ namespace Survival.Core.Engine
             if (food == null) return ActionResult.Fail("物品已不在");
             if (pot == null || !IsPot(pot)) return ActionResult.Fail("没有这口锅");
             var have = group?.Sum(i => i.Count) ?? food.Count;
-            var max = MaxPutFood(s, food, pot, out var why, have);
+            var max = MaxPutFood(s, food, pot, out var why, have, r.UseCompanions);   // B35a2b（Q991）：一次只从所选来源组取
             if (why != null) return ActionResult.Fail(why);
             if (r.Count < 1 || r.Count > have) return ActionResult.Fail("数量无效", max);
             if (r.Count > max)

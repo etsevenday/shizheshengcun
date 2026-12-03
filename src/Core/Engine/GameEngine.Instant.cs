@@ -150,13 +150,13 @@ namespace Survival.Core.Engine
                 case InstantKind.Reorder:
                     return Reorder(s, r);
                 case InstantKind.LoadCharcoal:
-                    return LoadCharcoal(s, r.CharcoalPlan, r.FireId);
+                    return LoadCharcoal(s, r.CharcoalPlan, r.FireId, r.UseCompanions);
                 case InstantKind.FillCanteen:
                     return FillCanteen(s, r);
                 case InstantKind.PourCanteen:
                     return PourCanteen(s, r);
                 case InstantKind.LoadPotRecipe:
-                    return LoadPotRecipe(s, r.CardKey, r.TargetInstanceId);
+                    return LoadPotRecipe(s, r.CardKey, r.TargetInstanceId, r.UseCompanions, r.SupplyKey);
                 case InstantKind.StoreCabinet:
                     return StoreInCabinet(s, r);
                 case InstantKind.TakeCabinet:

@@ -136,7 +136,26 @@ namespace Survival.Core.Engine
         /// 现场修补能否开工（只读）。目标：本人随身/穿戴或当前地面、未预留未锁定、合法类别、品质已知、缺损至少 0.1。
         /// 包：指定的须可用；未指定时默认选能恢复最多、消耗最少的一包（开发假设 B22b-6）。合法时返回 null 并给出目标、包与报价。
         /// </summary>
-        public string? FieldPatchBlocked(GameState s, int? targetId, int? patchId, out ItemInstance? target, out ItemInstance? pack, out (int restoreTenths, int cost) quote)
+        public string? FieldPatchBlocked(GameState s, int? targetId, int? patchId, out ItemInstance? target, out ItemInstance? pack, out (int restoreTenths, int cost) quote) =>
+            FieldPatchBlocked(s, targetId, patchId, false, out target, out pack, out quote);
+
+        /// <summary>
+        /// B35a2b（S14 Q596、Q1019 A；开发假设 A2）：合格同伴的修补包——只在本人随身与当前地面对这件目标都没有可用包时才作候选（严格按 Q596“只补缺口”），
+        /// 列在随身、地面之后（同伴批次顺序）。不选包时默认规则不变（能恢复最多、消耗最少），只是在同伴候选里挑。
+        /// </summary>
+        public List<ItemInstance> CompanionPatchPacks(GameState s) =>
+            s.Items.Where(i => IsFieldPatch(i) && IsCompanionSupplyOwner(s, i.Owner, out _) && CompanionItemUsable(s, i) && PatchRemaining(i) > 0)
+                .OrderBy(i => FieldPatchOf(i.ItemId)!.Rank).ThenBy(i => CompanionSuppliers(s).IndexOf(TryCarriedActor(i.Owner, out var a) ? a : "")).ThenBy(i => i.InstanceId).ToList();
+
+        /// <summary>B35a2b（开发假设 A2）：本人随身与当前地面对这件目标（未选目标时：对任何目标）有没有能用的修补包。</summary>
+        public bool OwnPatchUsable(GameState s, int? targetId) =>
+            targetId.HasValue ? FieldPatchBlocked(s, targetId, null, false, out _, out var p, out _) == null && p != null : FieldPatchPacks(s).Count > 0;
+
+        /// <summary>B35a2b（Q596／Q1019）：现场修补选包区此刻显示“允许使用同伴的材料”——本人与地面对该目标没有可用包，且合格同伴有修补包。</summary>
+        public bool CompanionPatchShown(GameState s, int? targetId) => !OwnPatchUsable(s, targetId) && CompanionPatchPacks(s).Count > 0;
+
+        /// <summary>同 <see cref="FieldPatchBlocked(GameState,int?,int?,out ItemInstance?,out ItemInstance?,out ValueTuple{int,int})"/>；companions 为已授权同伴供料（Q596／Q1019）。</summary>
+        public string? FieldPatchBlocked(GameState s, int? targetId, int? patchId, bool companions, out ItemInstance? target, out ItemInstance? pack, out (int restoreTenths, int cost) quote)
         {
             target = null;
             pack = null;
@@ -165,7 +184,10 @@ namespace Survival.Core.Engine
             {
                 pack = FindItem(s, patchId.Value);
                 if (pack == null || !IsFieldPatch(pack)) return "选用的修补包已不在，请重新选择";
-                if (!(OnPlayer(pack) || pack.Owner == s.Ground)) return "只能用本人随身或当前地面的修补包";
+                // B35a2b（Q1019）：已授权且本人／地面对该目标无可用包时，可选合格同伴的包；授权或资格已变沿 Q596 重验句
+                var fromCompanion = IsCompanionSupplyOwner(s, pack.Owner, out _);
+                if (fromCompanion && !(companions && !OwnPatchUsable(s, targetId) && CompanionItemUsable(s, pack))) return CompanionSupplyChangedText;
+                if (!fromCompanion && !(OnPlayer(pack) || pack.Owner == s.Ground)) return "只能用本人随身或当前地面的修补包";
                 if (pack.ReservedBy != null || IsLocked(s, pack)) return "行动占用：这包修补包正被使用";
                 if (PatchRemaining(pack) <= 0) return "这包修补包已经用完";
                 quote = FieldPatchQuote(target, pack);
@@ -174,6 +196,8 @@ namespace Survival.Core.Engine
             }
 
             var packs = FieldPatchPacks(s);
+            // B35a2b（开发假设 A2）：本人与地面对该目标没有能用的包、且已授权同伴供料时，默认规则改在合格同伴的包里挑
+            if (companions && !OwnPatchUsable(s, targetId) && CompanionPatchPacks(s) is { Count: > 0 } mates) packs = mates;
             if (packs.Count == 0) return "没有可用的野外修补包（随身或当前地面）";
             var tgt = target;
             var options = packs.Select(p => (pack: p, q: FieldPatchQuote(tgt, p))).Where(x => x.q.restoreTenths >= 1).ToList();

@@ -56,12 +56,22 @@ namespace Survival.Core.Engine
         /// 投料批数的可选上限：min(10 − 当前条目数＋可复用余料条目数, 材料与燃料足够的完整批数)。
         /// B51c2b（S11 §Q924 B）：新批先复用同配方余料条目（余料先用、只补所缺），再按原 10 条上限校验新开条目。
         /// </summary>
-        public int StationBatchMaxNew(GameState s, RecipeConfig rc)
+        public int StationBatchMaxNew(GameState s, RecipeConfig rc) => StationBatchMaxNew(s, rc, false);
+
+        /// <summary>同上；companions 为已勾选“允许使用同伴的材料”（B35a2b Q596／Q940：同伴能补齐全部原料缺口的批数也算可选）。</summary>
+        public int StationBatchMaxNew(GameState s, RecipeConfig rc, bool companions)
         {
             for (var n = StationRoomFor(s, rc); n > 0; n--)
-                if (StationShortOf(s, rc, n) == null) return n;
+                if (StationShortOf(s, rc, n, companions) == null) return n;
             return 0;
         }
+
+        /// <summary>
+        /// B35a2b（S14 Q596、Q940 A）：投 batches 批的原料同伴供料预估——只看原料缺口（燃料另看本座库存、不在此补），
+        /// 本人随身与当前地面仍缺、且合格同伴合计能补齐全部原料缺口时显示复选框；consent 时给出分配。
+        /// </summary>
+        public CompanionSupplyQuote StationCompanionQuote(GameState s, RecipeConfig rc, int batches, bool consent) =>
+            QuoteCompanionSupply(s, StationNeeds(s, rc, Math.Max(1, batches)).Select(kv => (kv.Key, kv.Value, StationFreeCount(s, kv.Key))), consent);
 
         /// <summary>
         /// B51c2b（S11 §Q924 B）：这条在办记录能否被 rc 补投复用——余料条目、同配方，每份余料都是本配方原料、未腐败、份数不超过配方所需
@@ -104,8 +114,10 @@ namespace Survival.Core.Engine
         /// 投 batches 批时第一种不够的原料的原拒绝句（沿原「缺少{物}（{有}/{需}，只取随身与当前地面）」）；原料都够再看本座燃料（B35a2a Q942／Q944：
         /// 「燃料不足，先添加{燃料名}。」，只认本座未预留库存）；都够为 null。
         /// </summary>
-        private string? StationShortOf(GameState s, RecipeConfig rc, int batches)
+        private string? StationShortOf(GameState s, RecipeConfig rc, int batches, bool companions = false)
         {
+            // B35a2b（Q596／Q940 A）：已授权且同伴能补齐全部原料缺口时原料不再缺，接着照验本座燃料（燃料不从同伴补）
+            if (companions && StationCompanionQuote(s, rc, batches, true).Active) return StationFuelShort(s, rc, batches);
             foreach (var kv in StationNeeds(s, rc, batches))
             {
                 var have = StationFreeCount(s, kv.Key);
@@ -134,7 +146,10 @@ namespace Survival.Core.Engine
             string.Join("、", xs.GroupBy(x => x.Name).Select(g => $"{g.Key}×{g.Sum(x => x.Count)}"));
 
         /// <summary>在当前区投 batches 批被动加工现在不能做的原因；能做为 null（整次校验：余位与全部批的材料、燃料）。</summary>
-        public string? StationBatchBlocked(GameState s, RecipeConfig rc, int batches = 1)
+        public string? StationBatchBlocked(GameState s, RecipeConfig rc, int batches = 1) => StationBatchBlocked(s, rc, batches, false);
+
+        /// <summary>同上；companions 为已授权同伴供料（B35a2b Q596）。</summary>
+        public string? StationBatchBlocked(GameState s, RecipeConfig rc, int batches, bool companions)
         {
             if (!IsStationBatchRecipe(rc)) return "这不是固定工坊的被动加工";
             if (s.Progress.Dead) return "本局已结束";
@@ -154,7 +169,7 @@ namespace Survival.Core.Engine
             if (room <= 0) return $"加工批次已满（{StationParallelCap}批）。";
             if (batches < 1) return "投料批数必须是1或更大的整数。";
             if (batches > room) return $"还可同时加工{room}批，请减少投料批数。";
-            return StationShortOf(s, rc, batches);
+            return StationShortOf(s, rc, batches, companions);
         }
 
         /// <summary>某批的预计完成时刻：当前世界时刻 + 本批剩余时长（Q701.2 各批同时加工，不串行相加）。</summary>
@@ -331,11 +346,16 @@ namespace Survival.Core.Engine
         /// 在当前区的陶窑/净水台投 batches 批（0 分钟、不占主行动；S08 Q380、Q701.2）：所有新批的材料与燃料一次校验，逐批分配（每份只归一批），
         /// 原料移进设施该批（B51c2a1，Q872 B），燃料从本座库存按批预留（B35a2a，Q799，<see cref="HoldStationFuel"/>），全部成功或全部拒绝。新批都立即从现在开始加工（不等旧批、不补旧进度）；本批实际绑定的有期限输入在同一事务暂停保质（Q701.1）。同一 requestId 只生效一次。
         /// </summary>
-        public ActionResult StartStationBatch(GameState s, string recipeId, string? requestId = null, int batches = 1)
+        public ActionResult StartStationBatch(GameState s, string recipeId, string? requestId = null, int batches = 1, bool companions = false, string? supplyKey = null)
         {
             if (SeenRequest(s, requestId)) return ActionResult.Repeated();
             if (!_recipes.TryGetValue(recipeId, out var rc)) return ActionResult.Fail("配方不存在");
-            if (StationBatchBlocked(s, rc, batches) is string why) return ActionResult.Fail(why);
+            // B35a2b（Q596）：已授权同伴供料时整单重验——同伴补不齐原料缺口或分配与所见不同整次拒「材料来源已变化，请重新确认。」，什么都不变
+            var co = companions ? StationCompanionQuote(s, rc, batches, true) : null;
+            if (co != null && co.Lines.Any(l => l.Short > 0) && !co.Active) return ActionResult.Fail(CompanionSupplyChangedText);
+            if (co != null && supplyKey != null && supplyKey != co.Key) return ActionResult.Fail(CompanionSupplyChangedText);
+            if (StationBatchBlocked(s, rc, batches, companions) is string why) return ActionResult.Fail(why);
+            var coLeft = (co?.Takes ?? new List<CompanionTake>()).Select(t => new CompanionTake { ActorId = t.ActorId, Name = t.Name, ItemId = t.ItemId, InstanceId = t.InstanceId, Count = t.Count }).ToList();
             var place = s.Ground;
             var fac = FacOf(s, place)!;
             var preview = StationBatchXpPreview(s, rc, batches);
@@ -353,7 +373,7 @@ namespace Survival.Core.Engine
                 {
                     var mine = residual.Where(i => i.ItemId == kv.Key).ToList();
                     // B51c2a1（S11 Q872 选 B）：原料真实归属本设施该批，不留地面预留、不算地面来源
-                    foreach (var moved in mine.Concat(TakeStationSources(s, kv.Key, kv.Value - mine.Sum(i => i.Count))).ToList())
+                    foreach (var moved in mine.Concat(TakeStationSources(s, kv.Key, kv.Value - mine.Sum(i => i.Count), coLeft)).ToList())
                     {
                         moved.Owner = ItemInstance.StationOwner(place, id);
                         moved.PlacedOrder = null;
@@ -380,7 +400,7 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>从随身与当前区地面按 UsableBatches 顺序取够 need 份这种物品（未锁），不足整份时拆堆；返回实际取出的实例（调用方改归属）。</summary>
-        private List<ItemInstance> TakeStationSources(GameState s, string itemId, int need)
+        private List<ItemInstance> TakeStationSources(GameState s, string itemId, int need, List<CompanionTake>? companions = null)
         {
             var list = new List<ItemInstance>();
             foreach (var b in UsableBatches(s, itemId, true).Where(i => !IsLocked(s, i)).ToList())
@@ -388,6 +408,17 @@ namespace Survival.Core.Engine
                 if (need <= 0) break;
                 var take = Math.Min(need, b.Count);
                 list.Add(take < b.Count ? SplitOff(s, b, take) : b);
+                need -= take;
+            }
+            // B35a2b（Q596）：本人随身与当前地面用完仍缺的，按整单分配从同伴那几堆补（同一分配跨批依次用掉）；调用方改归属进本批
+            foreach (var t in companions?.Where(t => t.ItemId == itemId && t.Count > 0) ?? Enumerable.Empty<CompanionTake>())
+            {
+                if (need <= 0) break;
+                var b = FindItem(s, t.InstanceId);
+                if (b == null) break;
+                var take = Math.Min(need, Math.Min(t.Count, b.Count));
+                list.Add(take < b.Count ? SplitOff(s, b, take) : b);
+                t.Count -= take;
                 need -= take;
             }
             return list;

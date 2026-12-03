@@ -288,34 +288,62 @@ namespace Survival.Core.Engine
         /// <summary>
         /// 工地页某项材料“投入材料”此刻不能点的原因（Q986：已投齐“已满”，有缺口没来源“没有可用的{物名}”，行动占用“行动进行中，暂不能整理物品”）；可点为 null。
         /// </summary>
-        public string? SiteInvestBlocked(GameState s, int siteId, string itemId)
+        public string? SiteInvestBlocked(GameState s, int siteId, string itemId) => SiteInvestBlocked(s, siteId, itemId, false);
+
+        /// <summary>同上；companions 为玩家已勾选“允许使用同伴的材料”（B35a2b Q1016：勾选且该工地显示复选框时把合格同伴数量加到对应材料）。</summary>
+        public string? SiteInvestBlocked(GameState s, int siteId, string itemId, bool companions)
         {
             if (SiteHere(s, siteId) is not ConstructionSite site || !_recipes.TryGetValue(site.RecipeId, out var rc)) return SiteMissingText;
             if (!rc.Inputs.TryGetValue(itemId, out var need)) return Unsupported;
             if (SiteInvested(s, s.Ground, site.Id, itemId) >= need) return SiteFullText;
             if (SiteIdleBlocked(s) is string idle) return idle;
-            if (SiteSourceStacks(s, itemId).Sum(i => i.Count) < 1) return SiteNoSourceText(ItemName(itemId));
+            if (SiteInvestSources(s, siteId, itemId, companions).Sum(i => i.Count) < 1) return SiteNoSourceText(ItemName(itemId));
             return null;
         }
 
         /// <summary>按钮路径数量窗上限：min(本项缺口, 随身＋当前地面可投)；不能投为 0。</summary>
-        public int SiteInvestMax(GameState s, int siteId, string itemId)
+        public int SiteInvestMax(GameState s, int siteId, string itemId) => SiteInvestMax(s, siteId, itemId, false);
+
+        /// <summary>B35a2b（Q1016 max）：min(该材料需求−已投, 本人随身＋当前地面＋已授权合格同伴可投)。</summary>
+        public int SiteInvestMax(GameState s, int siteId, string itemId, bool companions)
         {
-            if (SiteInvestBlocked(s, siteId, itemId) != null) return 0;
+            if (SiteInvestBlocked(s, siteId, itemId, companions) != null) return 0;
             var site = SiteHere(s, siteId)!;
             var need = _recipes[site.RecipeId].Inputs[itemId] - SiteInvested(s, s.Ground, site.Id, itemId);
-            return Math.Min(need, SiteSourceStacks(s, itemId).Sum(i => i.Count));
+            return Math.Min(need, SiteInvestSources(s, siteId, itemId, companions).Sum(i => i.Count));
         }
+
+        /// <summary>
+        /// B35a2b（S14 Q1016 A，合同 b35a2b-q1016-site-companion-supply.json siteInput）：工地页材料列表上方显示“允许使用同伴的材料”——
+        /// 该工地任一尚缺材料有至少一份合格同伴来源（不要求凑齐全部缺口）。
+        /// </summary>
+        public bool SiteCompanionShown(GameState s, int siteId) =>
+            SiteViewHere(s, siteId) is SiteView v && v.Materials.Any(m => m.Shortfall > 0 && CompanionCount(s, m.ItemId) > 0);
+
+        /// <summary>
+        /// B35a2b（Q1016 buttonOrder）：按钮路径的真实来源——本人随身 → 当前地面（<see cref="SiteSourceStacks"/>），已授权且显示复选框时再接合格同伴批次（同伴最临期批次在前）。
+        /// </summary>
+        private List<ItemInstance> SiteInvestSources(GameState s, int siteId, string itemId, bool companions)
+        {
+            var list = SiteSourceStacks(s, itemId);
+            if (companions && SiteCompanionShown(s, siteId)) list.AddRange(CompanionBatches(s, itemId));
+            return list;
+        }
+
+        /// <summary>B35a2b（Q1016）：工地页某材料此刻从同伴可投的份数（只在已授权且显示时计）。</summary>
+        public int SiteCompanionAvail(GameState s, int siteId, string itemId, bool companions) =>
+            companions && SiteCompanionShown(s, siteId) ? CompanionCount(s, itemId) : 0;
 
         /// <summary>
         /// 工地页“投入材料”（按钮路径，0 世界分钟、0 AP、无经验、不开工）：从随身、再当前地面按配批顺序取 count 份移进本工地。
         /// 提交时整笔重验：工地在当前区、材料属本配方、缺口、来源余量、空闲；超出缺口整笔拒“最多可投{n}份。”（Q1015②），已投齐“已满”，失败不部分搬入。
         /// 同一 requestId 只生效一次。B62 自动填充／材料槽拖放与 B35a2b 同伴补料可从 <see cref="InvestSiteCore"/> 接入。
         /// </summary>
-        public ActionResult InvestSite(GameState s, int siteId, string itemId, int count, string? requestId = null)
+        public ActionResult InvestSite(GameState s, int siteId, string itemId, int count, string? requestId = null, bool companions = false)
         {
             if (SeenRequest(s, requestId)) return ActionResult.Repeated();
-            var res = InvestSiteCore(s, siteId, itemId, count, SiteSourceStacks(s, itemId));
+            // B35a2b（Q1016）：已授权时按 本人随身 → 当前地面 → 合格同伴最临期批次 取料；未授权不动同伴物
+            var res = InvestSiteCore(s, siteId, itemId, count, SiteInvestSources(s, siteId, itemId, companions));
             if (res.Ok) RememberRequest(s, requestId);
             return res;
         }
@@ -338,6 +366,7 @@ namespace Survival.Core.Engine
             if (count > have) return ActionResult.Fail("数量无效", have);
             var owner = ItemInstance.SiteOwner(place, site.Id);
             var from = new HashSet<string>();
+            // B35a2b（Q1016）：投料进入实际指定工地；同伴那份同样直接迁入本工地（0 分钟、不经主角背包），部分补料不启动施工
             foreach (var (inst, n) in PlanGroup(sources, count))
             {
                 from.Add(inst.Owner);

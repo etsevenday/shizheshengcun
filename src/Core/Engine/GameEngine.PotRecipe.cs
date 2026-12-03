@@ -21,6 +21,10 @@ namespace Survival.Core.Engine
         public int HeatMinutes { get; set; }
         public string OutputText { get; set; } = "";
         public string Note { get; set; } = "";
+        /// <summary>B35a2b（S14 Q939 C，沿 Q596）：这条锅食谱本人与地面不够、合格同伴能补齐全部缺口（锅页复选框的显示条件之一，开发假设 A1）。</summary>
+        public bool CompanionShown { get; set; }
+        /// <summary>B35a2b（Q596）：已授权时本次同伴分配签名（提交时重验）。</summary>
+        public string SupplyKey { get; set; } = "";
     }
 
     /// <summary>
@@ -40,7 +44,7 @@ namespace Survival.Core.Engine
             i.InContainer && AllProcesses(s).Any(p => p.AuxInstanceIds != null && p.AuxInstanceIds.Contains(i.InstanceId));
 
         /// <summary>这一份要从哪些实例取（随身优先、再当前地面；不含已预留、借用、占用、腐败的）。</summary>
-        private List<(ItemInstance inst, int take)> PotRecipeSources(GameState s, Dictionary<string, int> need)
+        private List<(ItemInstance inst, int take)> PotRecipeSources(GameState s, Dictionary<string, int> need, List<CompanionTake>? companions = null)
         {
             var list = new List<(ItemInstance, int)>();
             foreach (var kv in need)
@@ -53,13 +57,39 @@ namespace Survival.Core.Engine
                     list.Add((w, take));
                     left -= take;
                 }
+                // B35a2b（S14 Q939 C，沿 Q596）：本人随身与当前地面之后，只缺额按整单分配从合格同伴补（同一分配主食材、辅料依次用掉）
+                foreach (var t in (companions ?? new List<CompanionTake>()).Where(t => t.ItemId == kv.Key && t.Count > 0))
+                {
+                    if (left <= 0 || FindItem(s, t.InstanceId) is not ItemInstance ci) break;
+                    var take = Math.Min(left, t.Count);
+                    list.Add((ci, take));
+                    t.Count -= take;
+                    left -= take;
+                }
             }
             return list;
         }
 
+        /// <summary>B35a2b（Q939 C，沿 Q596）：这条锅食谱（主食材＋辅料）的同伴供料预估；锅水只用本锅（不跨同伴补水）。</summary>
+        public CompanionSupplyQuote PotRecipeCompanionQuote(GameState s, ProcessConfig pc, bool consent) =>
+            QuoteCompanionSupply(s, pc.FoodInputs.Concat(pc.AuxInputs).Select(kv => (kv.Key, kv.Value, UsableBatches(s, kv.Key, true).Where(w => !IsLocked(s, w)).Sum(w => w.Count))), consent);
+
+        /// <summary>锅食谱来源一份的显示：本人／地面沿原「随身{物品}×{n}」「地面{物品}×{n}」，同伴为 Q994「取用{姓名}的{材料名}×{数量}」。</summary>
+        private string PotRecipeSourceText(GameState s, ItemInstance inst, int take) =>
+            TryCarriedActor(inst.Owner, out var mate) && mate != GameState.PlayerId
+                ? CompanionTakeText(ActorDisplayName(s, mate), ItemName(inst.ItemId), take)
+                : $"{(inst.IsCarried ? "随身" : "地面")}{ItemName(inst.ItemId)}×{take}";
+
+        /// <summary>复制一份分配（逐笔扣减用，不改原预估）。</summary>
+        private static List<CompanionTake> CloneTakes(IEnumerable<CompanionTake> takes) =>
+            takes.Select(t => new CompanionTake { ActorId = t.ActorId, Name = t.Name, ItemId = t.ItemId, InstanceId = t.InstanceId, Count = t.Count }).ToList();
+
         /// <summary>锅卡上列出的全部锅食谱（只读）。</summary>
-        public List<PotRecipeOption> PotRecipeOptions(GameState s, ItemInstance pot) =>
-            PotRecipeProcesses.Select(pc => PotRecipePreview(s, pc, pot)).ToList();
+        public List<PotRecipeOption> PotRecipeOptions(GameState s, ItemInstance pot) => PotRecipeOptions(s, pot, false);
+
+        /// <summary>同上；companions 为玩家的长期偏好“允许使用同伴的材料”（该条显示同伴供料时才生效）。</summary>
+        public List<PotRecipeOption> PotRecipeOptions(GameState s, ItemInstance pot, bool companions) =>
+            PotRecipeProcesses.Select(pc => PotRecipePreview(s, pc, pot, companions)).ToList();
 
         /// <summary>
         /// 锅食谱按钮上的经验预估（B22f 试玩修复 M428，Q207）：每批一次给开做者，按预计完成时刻（锅在燃烧的火堆上为现在 + 所需受热分钟，否则按现在）
@@ -81,7 +111,9 @@ namespace Survival.Core.Engine
             return day == Clock.Day(s.GameMinute) ? basic : $"完成后{SkillName(Cooking)}经验+{per}（{CookTotalCapText}，按{DayWord(s, day)}额度）";
         }
 
-        public PotRecipeOption PotRecipePreview(GameState s, ProcessConfig pc, ItemInstance pot)
+        public PotRecipeOption PotRecipePreview(GameState s, ProcessConfig pc, ItemInstance pot) => PotRecipePreview(s, pc, pot, false);
+
+        public PotRecipeOption PotRecipePreview(GameState s, ProcessConfig pc, ItemInstance pot, bool companions)
         {
             var rc = _recipes[pc.RecipeId!];
             var o = new PotRecipeOption { ProcessId = pc.Id, RecipeId = rc.Id, Name = rc.Name, HeatMinutes = pc.HeatMinutes };
@@ -93,14 +125,18 @@ namespace Survival.Core.Engine
             o.OutputText = $"{outCfg.Name}×{pc.OutputCount}" + (outCfg.ShelfLifeMinutes is int sl ? $"（完成起保质{Clock.Duration(sl)}）" : "");
             o.Note = $"需{pc.HeatMinutes}有效受热分钟，火堆燃料按世界时间另扣、不吃熟练加速；熄火保留进度；取出食材或取下锅即作废（辅料退回地面）；"
                      + PotRecipeXpPreview(s, pc, pot);
-            var src = PotRecipeSources(s, pc.FoodInputs.Concat(pc.AuxInputs).ToDictionary(k => k.Key, k => k.Value));
-            o.Sources = src.Select(x => $"{(x.inst.IsCarried ? "随身" : "地面")}{ItemName(x.inst.ItemId)}×{x.take}").ToList();
-            o.Reason = PotRecipeBlocked(s, pc, rc, pot);
+            // B35a2b（Q939 C／Q994）：同页列本次真实分配——本人／地面沿原格式，同伴「取用{姓名}的{材料名}×{数量}」
+            var co = PotRecipeCompanionQuote(s, pc, companions);
+            o.CompanionShown = co.Show;
+            o.SupplyKey = co.Key;
+            var src = PotRecipeSources(s, pc.FoodInputs.Concat(pc.AuxInputs).ToDictionary(k => k.Key, k => k.Value), co.Active ? CloneTakes(co.Takes) : null);
+            o.Sources = src.Select(x => PotRecipeSourceText(s, x.inst, x.take)).ToList();
+            o.Reason = PotRecipeBlocked(s, pc, rc, pot, co.Active);
             o.Ok = o.Reason == null;
             return o;
         }
 
-        private string? PotRecipeBlocked(GameState s, ProcessConfig pc, RecipeConfig rc, ItemInstance pot)
+        private string? PotRecipeBlocked(GameState s, ProcessConfig pc, RecipeConfig rc, ItemInstance pot, bool companionsCover = false)
         {
             if (s.Progress.Dead) return "角色已死亡";
             if (s.Battle != null) return "战斗中不能整理物品";
@@ -125,6 +161,7 @@ namespace Survival.Core.Engine
             if (liquid != need) return $"锅里是{ItemName(liquid)}：先在火堆上烧成{ItemName(need)}（只用锅里的{ItemName(need)}）";
             var free = PotFreeWaterUnits(s, pot) * ct.UnitMl;
             if (free < pc.WaterCostMl) return $"锅里可用{ItemName(need)}{free}/{pc.WaterCostMl}毫升，先往锅里补水（不从随身扣）";
+            if (companionsCover) return null;   // B35a2b（Q596）：已授权且同伴能补齐全部缺口
             foreach (var kv in pc.FoodInputs.Concat(pc.AuxInputs))
             {
                 var have = UsableBatches(s, kv.Key, true).Where(w => !IsLocked(s, w)).Sum(w => w.Count);
@@ -134,26 +171,32 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>投料开做（0 分钟）：整体校验后一次把主食材逐份、辅料移进锅，建立锅食谱进程（受热 0）。失败什么都不变。</summary>
-        private ActionResult LoadPotRecipe(GameState s, string processId, int? potId)
+        private ActionResult LoadPotRecipe(GameState s, string processId, int? potId, bool companions = false, string? supplyKey = null)
         {
             var pc = Config.Processes.FirstOrDefault(p => p.Id == processId && p.IsPotRecipe);
             if (pc == null) return ActionResult.Fail("没有这个锅食谱");
             var pot = potId.HasValue ? FindItem(s, potId.Value) : null;
             if (pot == null || !IsPot(pot)) return ActionResult.Fail("没有这口锅");
             var rc = _recipes[pc.RecipeId!];
-            if (PotRecipeBlocked(s, pc, rc, pot) is string why) return ActionResult.Fail(why);
+            // B35a2b（Q939 C，沿 Q596）：已授权时确认重验整单——同伴补不齐或分配与所见不同整次拒「材料来源已变化，请重新确认。」，不扣、不搬
+            var co = companions ? PotRecipeCompanionQuote(s, pc, true) : null;
+            if (co != null && co.Lines.Any(l => l.Short > 0) && !co.Active) return ActionResult.Fail(CompanionSupplyChangedText);
+            if (co != null && supplyKey != null && supplyKey != co.Key) return ActionResult.Fail(CompanionSupplyChangedText);
+            if (PotRecipeBlocked(s, pc, rc, pot, co?.Active == true) is string why) return ActionResult.Fail(why);
             var owner = ItemInstance.ContainerOwner(pot.InstanceId);
             var inputs = new List<int>();
             var aux = new List<int>();
             var taken = new List<string>();
-            foreach (var (inst, take) in PotRecipeSources(s, pc.FoodInputs))
+            var left = co?.Active == true ? CloneTakes(co.Takes) : null;
+            // 原料确认后只存在于锅里，不先放本人随身（Q939 C）；日志同伴部分沿 Q994「取用{姓名}的{材料名}×{数量}」（开发假设 A5）
+            foreach (var (inst, take) in PotRecipeSources(s, pc.FoodInputs, left))
             {
-                taken.Add($"{(inst.IsCarried ? "随身" : "地面")}{ItemName(inst.ItemId)}×{take}");
+                taken.Add(PotRecipeSourceText(s, inst, take));
                 for (var k = 0; k < take; k++) inputs.Add(MoveOne(s, inst, owner).InstanceId);
             }
-            foreach (var (inst, take) in PotRecipeSources(s, pc.AuxInputs))
+            foreach (var (inst, take) in PotRecipeSources(s, pc.AuxInputs, left))
             {
-                taken.Add($"{(inst.IsCarried ? "随身" : "地面")}{ItemName(inst.ItemId)}×{take}（辅料）");
+                taken.Add($"{PotRecipeSourceText(s, inst, take)}（辅料）");
                 for (var k = 0; k < take; k++) aux.Add(MoveOne(s, inst, owner).InstanceId);
             }
             // B57a（Q981）：进程挂在锅所在的那一座火堆

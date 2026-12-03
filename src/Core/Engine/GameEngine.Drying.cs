@@ -32,6 +32,10 @@ namespace Survival.Core.Engine
         /// Q214：这份预览的位号与逐条来源（“3|carried:12x1,ground:9x1”）。确认投料时带上它，内核按实时状态重算，不一致就拒绝并要求看更新后的预览再确认，不悄悄换料。
         /// </summary>
         public string SourceKey { get; set; } = "";
+        /// <summary>B35a2b（S14 Q794）：来源区上方显示“允许使用同伴的材料”（沿 Q596：本人与地面仍缺、同伴能补齐全部缺口）。</summary>
+        public bool CompanionShown { get; set; }
+        /// <summary>B35a2b（Q794／Q994）：已授权时本次同伴分配句“取用{姓名}的{材料名}×{数量}”；未授权或不需要为空表。</summary>
+        public List<string> CompanionTexts { get; set; } = new List<string>();
     }
 
     /// <summary>晾制架卡上一个晾制位的状态（只读）。</summary>
@@ -173,7 +177,7 @@ namespace Survival.Core.Engine
         /// BM5b2（Q606）：每种输入按 UsableBatches 的顺序（截止先到先用、同截止随身优先、再实例号）配够，不再把截止晚于完成的批排在前面。
         /// 肉干也按这个顺序取，但肉干受 Q215 保护，不把“原截止早于完成”当作投后会腐败。
         /// </summary>
-        private List<(ItemInstance inst, int take)> DryingSources(GameState s, RecipeConfig rc, int finish, List<ItemInstance>? residual = null)
+        private List<(ItemInstance inst, int take)> DryingSources(GameState s, RecipeConfig rc, int finish, List<ItemInstance>? residual = null, List<CompanionTake>? companions = null)
         {
             var list = new List<(ItemInstance, int)>();
             foreach (var kv in rc.Inputs)
@@ -195,12 +199,34 @@ namespace Survival.Core.Engine
                     list.Add((w, take));
                     left -= take;
                 }
+                // B35a2b（S14 Q794）：本人随身与当前地面之后，只缺额从合格同伴按整单分配补
+                foreach (var t in (companions ?? new List<CompanionTake>()).Where(t => t.ItemId == kv.Key))
+                {
+                    if (left <= 0 || FindItem(s, t.InstanceId) is not ItemInstance ci) break;
+                    var take = Math.Min(left, t.Count);
+                    list.Add((ci, take));
+                    left -= take;
+                }
             }
             return list;
         }
 
+        /// <summary>
+        /// B35a2b（S14 Q794，沿 Q596）：在某位（null 为第一个空位）投这条晾制食谱的同伴供料预估——本人随身＋当前地面（含本位可补投余料）仍缺、
+        /// 且合格同伴合计能补齐全部缺口时显示；consent 时给出分配。
+        /// </summary>
+        public CompanionSupplyQuote DryingCompanionQuote(GameState s, RecipeConfig rc, int? slot, bool consent)
+        {
+            var residual = slot is int rk ? DryingResidualItems(s, s.Ground, rk) : new List<ItemInstance>();
+            return QuoteCompanionSupply(s, rc.Inputs.Select(kv => (kv.Key, kv.Value,
+                UsableBatches(s, kv.Key, true).Where(w => !IsLocked(s, w)).Sum(w => w.Count) + residual.Where(i => i.ItemId == kv.Key).Sum(i => i.Count))), consent);
+        }
+
         /// <summary>在当前区晾制架某位（null 为第一个空位）投一批现在不能做的原因；能做为 null。</summary>
-        public string? DryingBlocked(GameState s, RecipeConfig rc, int? slot = null)
+        public string? DryingBlocked(GameState s, RecipeConfig rc, int? slot = null) => DryingBlocked(s, rc, slot, false);
+
+        /// <summary>同上；companions 为已授权同伴供料（B35a2b Q794：同伴能补齐全部缺口时原料不再缺）。</summary>
+        public string? DryingBlocked(GameState s, RecipeConfig rc, int? slot, bool companions)
         {
             if (!rc.IsDrying) return "这不是晾制食谱";
             if (DryingIdleBlocked(s) is string idle) return idle;
@@ -224,6 +250,7 @@ namespace Survival.Core.Engine
                 if (DryingSlotAt(s, s.Ground, slot.Value) is DryingSlot occupied && !DryingRefillable(s, s.Ground, occupied, rc)) return DryingFullText;
             }
             var residual = slot is int rk ? DryingResidualItems(s, s.Ground, rk) : new List<ItemInstance>();
+            if (companions && DryingCompanionQuote(s, rc, slot, true).Active) return null;
             foreach (var kv in rc.Inputs)
             {
                 var have = UsableBatches(s, kv.Key, true).Where(w => !IsLocked(s, w)).Sum(w => w.Count)
@@ -281,7 +308,7 @@ namespace Survival.Core.Engine
             : IsSpoiled(s, i) ? "已腐败" : i.ExpiresAt is int x ? $"保质到{Clock.DayTime(x)}" : "不腐败";
 
         private static string SourceKeyOf(int slot, IEnumerable<(ItemInstance inst, int take)> src) =>
-            slot + "|" + string.Join(",", src.Select(x => $"{(x.inst.InDrying ? "residual" : x.inst.IsCarried ? "carried" : "ground")}:{x.inst.InstanceId}x{x.take}"));
+            slot + "|" + string.Join(",", src.Select(x => $"{(x.inst.InDrying ? "residual" : x.inst.IsCarried ? "carried" : TryCarriedActor(x.inst.Owner, out var mate) ? "co-" + mate : "ground")}:{x.inst.InstanceId}x{x.take}"));
 
         /// <summary>B51c2b：预览与投料日志里一份来源的位置前缀——随身、地面，本位余料写「余料」（S11 §Q924「短状态可用“余料”」）。</summary>
         private static string SourcePrefix(ItemInstance i) => i.InDrying ? ResidualText : i.IsCarried ? "随身" : "地面";
@@ -303,7 +330,10 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>晾制架卡上一条食谱在某位（null 为第一个空位）的预览（只读）。</summary>
-        public DryingOption DryingPreview(GameState s, string recipeId, int? slot = null)
+        public DryingOption DryingPreview(GameState s, string recipeId, int? slot = null) => DryingPreview(s, recipeId, slot, false);
+
+        /// <summary>同上；companions 为玩家的长期偏好“允许使用同伴的材料”（显示时才生效）。</summary>
+        public DryingOption DryingPreview(GameState s, string recipeId, int? slot, bool companions)
         {
             var rc = _recipes[recipeId];
             var k = slot ?? FirstFreeDryingSlot(s) ?? -1;
@@ -321,13 +351,20 @@ namespace Survival.Core.Engine
                      + "离开也继续，暂停不推进。"
                      + DryingShelfPauseText + "。"
                      + "完成品留在这一位，回到这里取出到随身或地面";
-            var why = DryingBlocked(s, rc, slot);
+            // B35a2b（Q794／Q800）：复选框显示与否沿 Q596；已勾选且显示时同伴批在本人／地面之后逐人逐真批「{姓名}×{n} · {保质}」，另列分配句
+            var co = DryingCompanionQuote(s, rc, slot, companions);
+            o.CompanionShown = co.Show;
+            o.CompanionTexts = co.TakeTexts;
+            var useCo = co.Active;
+            var why = DryingBlocked(s, rc, slot, useCo);
             if (why == null || !why.StartsWith("缺少"))
             {
-                var src = DryingSources(s, rc, finish, slot is int rk ? DryingResidualItems(s, s.Ground, rk) : null);
+                var src = DryingSources(s, rc, finish, slot is int rk ? DryingResidualItems(s, s.Ground, rk) : null, useCo ? co.Takes : null);
                 foreach (var (inst, take) in src)
                 {
-                    o.Sources.Add($"{SourcePrefix(inst)}{ItemName(inst.ItemId)}×{take}（{ExpiryNote(s, inst)}）");
+                    if (TryCarriedActor(inst.Owner, out var mate) && mate != GameState.PlayerId)
+                        o.Sources.Add(CompanionBatchChip(ActorDisplayName(s, mate), take, ExpiryNote(s, inst)));
+                    else o.Sources.Add($"{SourcePrefix(inst)}{ItemName(inst.ItemId)}×{take}（{ExpiryNote(s, inst)}）");
                 }
                 o.SourceKey = SourceKeyOf(k, src);
             }
@@ -341,11 +378,14 @@ namespace Survival.Core.Engine
         /// expectedSourceKey 为玩家看过的预览（DryingOption.SourceKey）：确认时按实时状态重算，位号或任一来源/实例/数量变了就拒绝、不投（Q214：要求看更新后的预览再确认，不悄悄换料）；
         /// 为 null 时不比对（开发入口、旧调用）。肉干投料成功即暂停原料保质（Q215）：快照 R＝E−S 记在原料上、ExpiresAt 暂为空。
         /// </summary>
-        public ActionResult StartDrying(GameState s, string recipeId, int? slot = null, string? requestId = null, string? expectedSourceKey = null)
+        public ActionResult StartDrying(GameState s, string recipeId, int? slot = null, string? requestId = null, string? expectedSourceKey = null, bool companions = false)
         {
             if (SeenRequest(s, requestId)) return ActionResult.Repeated();
             if (!_recipes.TryGetValue(recipeId, out var rc) || !rc.IsDrying) return ActionResult.Fail("没有这个晾制食谱");
-            if (DryingBlocked(s, rc, slot) is string why) return ActionResult.Fail(why);
+            // B35a2b（Q794）：已授权同伴供料而同伴已补不齐缺口，整次拒「材料来源已变化，请重新确认。」
+            var co = companions ? DryingCompanionQuote(s, rc, slot, true) : null;
+            if (co != null && co.Lines.Any(l => l.Short > 0) && !co.Active) return ActionResult.Fail(CompanionSupplyChangedText);
+            if (DryingBlocked(s, rc, slot, co?.Active == true) is string why) return ActionResult.Fail(why);
             var place = s.Ground;
             var fac = FacOf(s, place)!;
             var k = slot ?? FirstFreeDryingSlot(s)!.Value;
@@ -353,9 +393,9 @@ namespace Survival.Core.Engine
             var finish = s.GameMinute + rc.BaseMinutes;
             // B51c2b（S11 §Q924 B）：余料位补投——先用本位余料再补来源；齐料确认后复用原位，旧余料记录换成新批（新批 ID、进度 0、经验快照重取），不另占一位
             var old = DryingSlotAt(s, place, k);
-            var sources = DryingSources(s, rc, finish, old != null ? DryingResidualItems(s, place, k) : null);
+            var sources = DryingSources(s, rc, finish, old != null ? DryingResidualItems(s, place, k) : null, co?.Active == true ? co.Takes : null);
             if (expectedSourceKey != null && expectedSourceKey != SourceKeyOf(k, sources))
-                return ActionResult.Fail(DryingPreviewChanged);
+                return ActionResult.Fail(sources.Any(x => TryCarriedActor(x.inst.Owner, out var m) && m != GameState.PlayerId) || (expectedSourceKey.Contains("co-")) ? CompanionSupplyChangedText : DryingPreviewChanged);
             if (old != null) fac.DryingSlots.Remove(old);
             var pause = DryingPausesShelf(rc);
             foreach (var (inst, take) in sources)
