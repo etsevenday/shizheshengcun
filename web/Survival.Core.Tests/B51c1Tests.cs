@@ -266,7 +266,8 @@ public class B51c1Tests : TestBase
         var s = Herbs5(2);
         var e0 = s.GameMinute + 600;
         var herbs = s.Items.Where(i => i.Owner == ItemInstance.Carried && i.ItemId == "herb").ToList();
-        Assert.That(CardStates.PausedCardLine(E, s, herbs), Is.EqualTo("含保质暂停"));
+        // B58 改期望（S06 Q1000「原混合卡只提示部分暂停的口径保留为“含新鲜度暂停”」，合同 b58 snippets.partialPaused）：原「含保质暂停」
+        Assert.That(CardStates.PausedCardLine(E, s, herbs), Is.EqualTo(SourceText.Contract("b58-q1020-q1027-freshness-display.json")["snippets"]!["partialPaused"]!.ToString()));
         Assert.That(CardStates.TotalAndReserved(herbs), Is.EqualTo((5, 2)), "数量与预留不变");
         var batches = E.BatchesOf(s, ItemInstance.Carried, "herb");
         Assert.That(batches, Has.Count.EqualTo(2));
@@ -274,7 +275,7 @@ public class B51c1Tests : TestBase
         var free = batches.Single(b => b.Stacks[0].ShelfPausedMinutes == null);
         Assert.That((paused.Count, paused.Stacks[0].ShelfPausedMinutes, paused.Reserved), Is.EqualTo((2, (int?)600, true)), "保护 2 份按 R 自成一批");
         Assert.That((free.Count, free.ExpiresAt, free.Reserved), Is.EqualTo((3, (int?)e0, false)), "未保护 3 份原到期");
-        Assert.That(Web("Components", "ItemShelf.razor"), Does.Contain("pausedLine != GameEngine.ShelfPartlyPausedText"), "部分暂停不接批数");
+        Assert.That(Web("Components", "ItemShelf.razor"), Does.Contain("pausedLine != GameEngine.FreshnessPartlyPausedText"), "部分暂停不接批数");   // B58 改期望：常量改名（Q1000「含新鲜度暂停」）
     }
 
     /// <summary>B51-Q773-01 配对：全部保护沿 Q724 原「保质暂停，剩余{时长}」；没有保护不写暂停（沿原到期副标）。</summary>
@@ -282,7 +283,9 @@ public class B51c1Tests : TestBase
     public void Q773_A01_AllPaused_OrNonePaused_Unchanged()
     {
         var all = Herbs5(5);
-        Assert.That(CardStates.PausedCardLine(E, all, all.Items.Where(i => i.Owner == ItemInstance.Carried && i.ItemId == "herb")), Is.EqualTo("保质暂停，剩余10小时"));
+        // B58 改期望（S06／S14 Q1021：整卡全部冻结只写「新鲜度{n}%」，省去“暂停”字样；Q1020 取整）：原「保质暂停，剩余10小时」。
+        // 冻结 R＝600、草药完整 4320 分钟（data/config herb）→ 13.9% → 13%
+        Assert.That(CardStates.PausedCardLine(E, all, all.Items.Where(i => i.Owner == ItemInstance.Carried && i.ItemId == "herb")), Is.EqualTo("新鲜度13%"));
         var none = New();
         none.Items.RemoveAll(i => i.ItemId == "herb");
         foreach (var i in E.CreateItems(none, "herb", 5, ItemInstance.Carried)) i.ExpiresAt = none.GameMinute + 600;

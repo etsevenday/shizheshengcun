@@ -37,7 +37,7 @@
                         continue;
                     }
                     <span role="listitem" class="ca-batch @(b.Spoiled ? "spoiled" : "") @(b.Reserved ? "reserved" : "")" title="@BatchTitle(b)">
-                        <b>×@b.Count</b><small>@BatchFresh(b)@(b.Reserved ? " · 预留" : "")@(G.E.IsIdentifiedWhite(b.Stacks[0]) || G.E.IsIdentifiedTutorial(b.Stacks[0]) ? " · 已鉴定" : "")@(G.E.IsTutorialCardSample(b.Stacks[0]) ? " · 首战教学" : "")</small>
+                        <b>×@b.Count</b><small>@BatchSmall(b)</small>
                     </span>
                 }
             </div>
@@ -477,7 +477,7 @@
     }
 
     private string BatchFresh(ItemBatch b) =>
-        Ui.BatchFresh(G.E, G.S, b.Stacks, b.ExpiresAt, b.Spoiled) + G.E.PatchDurabilitySuffix(b.Stacks[0]);   // B51a Q724：保护批读本批 R   // B22b M463：修补包批次标包耐久
+        (Ui.BatchFresh(G.E, G.S, b.Stacks, b.ExpiresAt, b.Spoiled) + G.E.PatchDurabilitySuffix(b.Stacks[0])) is var f && f.StartsWith(" · ") ? f.Substring(3) : f;   // B58：无保质机制（Q1026）时不留开头的「 · 」   // B51a Q724：保护批读本批 R   // B22b M463：修补包批次标包耐久
 
     /// <summary>BM5b2（Q606）：批次组标题「批次」／「批次（{批数}）」。</summary>
     public static string BatchHead(int count) => count > 1 ? $"批次（{count}）" : "批次";
@@ -486,7 +486,11 @@
         G.E.SpoiledPhysicalText(b.Stacks, G.E.NeedsStackCapNote(all, b)) + (b.Reserved ? " · 正被当前行动预留" : "") + (G.E.OriginListText(b.Stacks) is string org ? " · " + org : "");
 
     private string BatchTitle(ItemBatch b) =>
-        $"这一批×{b.Count}：{BatchFresh(b)}{(string.IsNullOrEmpty(b.GrantEventId) ? "" : " · 来源单独成批")}{(b.Reserved ? " · 正被当前行动预留" : "")}";
+        $"这一批×{b.Count}：" + string.Join(" · ", new[] { BatchFresh(b), string.IsNullOrEmpty(b.GrantEventId) ? "" : "来源单独成批", b.Reserved ? "正被当前行动预留" : "" }.Where(x => x != ""));
+
+    /// <summary>批次条小字：保质（B58 无保质机制省去，Q1026）、预留、鉴定、教学各段以「 · 」连接，不留开头的「 · 」。</summary>
+    private string BatchSmall(ItemBatch b) =>
+        string.Join(" · ", new[] { BatchFresh(b), b.Reserved ? "预留" : "", G.E.IsIdentifiedWhite(b.Stacks[0]) || G.E.IsIdentifiedTutorial(b.Stacks[0]) ? "已鉴定" : "", G.E.IsTutorialCardSample(b.Stacks[0]) ? "首战教学" : "" }.Where(x => x != ""));
 
     // B56（02 Q976 B 定稿）：水壶装倒提示的单位句只换成「每份100毫升。」，容量与只装同种水等原规则保留
     private const string CanteenRuleNote = "每份100毫升。";

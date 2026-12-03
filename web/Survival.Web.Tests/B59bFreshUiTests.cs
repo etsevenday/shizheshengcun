@@ -46,14 +46,15 @@ public class B59bFreshUiTests : WebTestBase
         var cut = Ctx.RenderComponent<DryingOverlay>();
         cut.Find("[data-pt=dry-toggle][data-slot='0']").Click();
         var before = cut.FindAll("[data-dry-items='0'] [data-pt=fac-item] .ir-status").Select(x => x.TextContent).ToList();
-        Assert.That(before, Is.EqualTo(new[] { "保质暂停，剩余30分钟", "保质暂停，剩余30分钟" }), "配对：在制两份冻结");
+        // B58 改期望（S06／S14 Q1021：整批冻结只写「新鲜度{n}%」；Q1020 取整）：原「保质暂停，剩余30分钟」。冻结 R＝30、野果完整 1440 分钟（data/config berry）→ 2.08% → 2%
+        Assert.That(before, Is.EqualTo(new[] { "新鲜度2%", "新鲜度2%" }), "配对：在制两份冻结");
 
         var card = E.DryingContents(S, S.Ground, 0).Single();
         Ok(E.DoInstant(S, InstantRequest.FacilityTake(card.InstanceId, 1, S.Ground, E.FacilityItemStamp(S, card))));
         G.Notify();
         cut.Render();
         var after = cut.FindAll("[data-dry-items='0'] [data-pt=fac-item] .ir-status").Select(x => x.TextContent).ToList();
-        Assert.That(after, Is.EqualTo(new[] { "保质暂停，剩余30分钟" }), "留位余料继续冻结");
+        Assert.That(after, Is.EqualTo(new[] { "新鲜度2%" }), "留位余料继续冻结");   // B58 改期望：同上（Q1021）
     }
 
     /// <summary>
@@ -76,13 +77,17 @@ public class B59bFreshUiTests : WebTestBase
         Assert.That(E.ProcessOf(S, meat)!.HeatProtected, Is.True, "起点：受热保护中");
 
         var cut = Ctx.RenderComponent<FoodCard>(p => p.Add(x => x.Item, meat).Add(x => x.Slot, 1).Add(x => x.ReadOnly, true));
-        Assert.That(cut.Find(".ff-note").TextContent, Is.EqualTo("保质暂停，剩余5分钟"));
-        Assert.That(cut.Find(".ff-status").TextContent, Does.Contain("受热保护中").And.Not.Contain("取出即腐败"));
+        // B58 改期望（02 Q1039 选 B：新鲜度行只写「新鲜度{n}%」，不标烹饪保护；Q1020 正余量保底 1%）：原保质行「保质暂停，剩余5分钟」、状态行含「受热保护中」。
+        // 冻结 R＝5、生肉完整 720 分钟（data/config raw_meat）→ 0.69% → 1%
+        Assert.That(cut.Find(".ff-note").TextContent, Is.EqualTo("新鲜度1%"));
+        Assert.That(cut.Find(".ff-status").TextContent, Does.Contain("中 受热10/").And.Not.Contain("受热保护中").And.Not.Contain("取出即腐败"));
         Assert.That(cut.Markup, Does.Not.Contain("已过原期限"));
 
         meat.ShelfPausedMinutes = null;   // 起点：造旧档受热食材（S06 Q770 补正「旧期限兼容沿原办法处理」）
         cut.Render();
-        Assert.That(cut.Find(".ff-note").TextContent, Is.EqualTo("受热保护中（已过原期限，取出即腐败）"), "配对：旧档沿原 Q16");
+        // B58 改期望（Q1039 只写「新鲜度{n}%」；逐字稿 Q1026「原仍受保护的食材可能新鲜度0%」；Q1020「保鲜量确已耗尽时为0%」）：原「受热保护中（已过原期限，取出即腐败）」
+        Assert.That(cut.Find(".ff-note").TextContent, Is.EqualTo("新鲜度0%"), "配对：旧档受热食材已越过原截止，仍受保护、不转换");
+        Assert.That(cut.Markup, Does.Not.Contain("受热保护中"));
     }
 
     /// <summary>

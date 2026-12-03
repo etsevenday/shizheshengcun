@@ -89,7 +89,7 @@ public class B53bTests : BattleTestBase
         Assert.That(b.Count, Is.EqualTo(1));
         Assert.That(b.Owner, Is.EqualTo(Bag(Lin)), "留在同伴随身，不落地");
         Assert.That(s.GameMinute, Is.EqualTo(minute), "0 世界分钟");
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：野果×2（保质至第3日 08:00）。"));   // §Q864 A
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：野果×2（新鲜度100%）。"));   // §Q864 A   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
         E.DebugToggleActive(s, Lin);
         Assert.That(s.Party, Does.Not.Contain(Lin), "前提：留作候补");
         v = E.DiscardViewOf(s, t);
@@ -271,9 +271,9 @@ public class B53bTests : BattleTestBase
         near.ExpiresAt = At(2, 8, 0);
         var tb = DiscardTarget.Group(s.Ground, "berry", null);
         var p = E.DiscardPreview(s, tb, 0, true, out _)!;
-        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：野果×3（保质至第2日 08:00）、野果×5（保质至第3日 08:00）。", Irreversible }));
+        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：野果×3（新鲜度100%）、野果×5（新鲜度100%）。", Irreversible }));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
         Assert.That(E.Discard(s, new DiscardRequest { Target = tb, All = true, Stamp = p.Stamp }).Ok, Is.True);
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：野果×3（保质至第2日 08:00）、野果×5（保质至第3日 08:00）。"));
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：野果×3（新鲜度100%）、野果×5（新鲜度100%）。"));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
 
         Give(s, "wood", s.Ground, 4);
         Assert.That(E.DiscardPreview(s, DiscardTarget.Group(s.Ground, "wood", null), 0, true, out _)!.Lines[0], Is.EqualTo("永久丢弃：木材×4。"), "无保质期省括注");
@@ -320,7 +320,7 @@ public class B53bTests : BattleTestBase
         var t = DiscardTarget.Group(s.Ground, "pot", null);
         var p = E.DiscardPreview(s, t, 0, true, out _)!;
         // 水在前（按首次出现：净水、脏水），其余内容按 §Q864 逐批格式在后
-        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1、金属锅×1。", "包含：净水1000毫升、脏水1000毫升、生肉×1（保质至第1日 20:00）。", Irreversible }));
+        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1、金属锅×1。", "包含：净水1000毫升、脏水1000毫升、生肉×1（新鲜度100%）。", Irreversible }));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
         Assert.That(p.Lines.Count(l => l.StartsWith("包含：")), Is.EqualTo(1), "不按第几口分行");
         Assert.That(E.Discard(s, new DiscardRequest { Target = t, All = true, Stamp = p.Stamp }).Ok, Is.True);
         Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：金属锅×1、金属锅×1。" + p.Lines[1].Replace("包含：", "同时丢弃：")));
@@ -695,7 +695,7 @@ public class B53bTests : BattleTestBase
         var dog = Give(s, "carcass_feral_dog", s.Ground);
         dog.ExpiresAt = At(2, 8, 0);
         dog.Durability = null; dog.MaxDurability = null;
-        Assert.That(Line(dog), Is.EqualTo("永久丢弃：野犬尸体×1（保质至第2日 08:00）。"));
+        Assert.That(Line(dog), Is.EqualTo("永久丢弃：野犬尸体×1（新鲜度100%）。"));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
     }
 
     /// <summary>§Q864 A：单项显示文字与确认清单同源（「{物名}×{数量}（保质至{截止}）」，数量为传入的真实份数）。</summary>
@@ -705,7 +705,7 @@ public class B53bTests : BattleTestBase
         var s = New();
         var b = Give(s, "berry", ItemInstance.Carried, 3);
         b.ExpiresAt = At(2, 8, 0);
-        Assert.That(E.DiscardItemLabel(s, b, 2), Is.EqualTo("野果×2（保质至第2日 08:00）"));
+        Assert.That(E.DiscardItemLabel(s, b, 2), Is.EqualTo("野果×2（新鲜度100%）"));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
         var spear = Give(s, "wooden_spear", ItemInstance.Carried);
         spear.Quality = "green";
         spear.Durability = 20; spear.MaxDurability = 30;

@@ -12,16 +12,13 @@ namespace Survival.Core.Engine
     /// </summary>
     public sealed partial class GameEngine
     {
-        /// <summary>真实保护份额的剩余（逐字稿 B51 表「真实保护份额的剩余」「已保护在办尸体剩余说明」）：「保质暂停，剩余{时长}」。</summary>
-        public static string ShelfPausedText(int remaining) => $"保质暂停，剩余{Clock.Duration(remaining)}";
+        // B58（S06／S14 Q1021：整批冻结只写「新鲜度{n}%」，省去“暂停”字样与仅为暂停新增的批数摘要；Q1000 部分冻结写「含新鲜度暂停」）：
+        // 原「保质暂停，剩余{时长}」「保质暂停 · {批数}批」「含保质暂停」撤下，改用 GameEngine.Freshness.cs 的 FreshnessLine／FreshnessPartlyPausedText。
 
-        /// <summary>全保护但 R 不同的卡片短句（逐字稿 B51 表）：「保质暂停 · {批数}批」。</summary>
-        public static string ShelfPausedBatchesText(int batches) => $"保质暂停 · {batches}批";
-
-        /// <summary>B51c1（S06／S14 B51 Q773 选 B）：同一显示堆只有部分份数暂停保质时的卡片副标。</summary>
-        public const string ShelfPartlyPausedText = "含保质暂停";
-
-        /// <summary>只有将绑定有期限原料才显示的预估说明（逐字稿 B51 表，Q724）；BM11（S08 Q882 用户新裁定）：通用生产说明保留“加工时原料暂停保质。”。</summary>
+        /// <summary>
+        /// 通用规则说明「加工时原料暂停保质。」（逐字稿 B51 表；BM11 S08 Q882 保留原用词）。B58（S06／S14 Q1025 选 A）：这类不含具体时间的通用规则说明
+        /// 归入系统说明「保质与腐败」，生产预估等操作界面不再附这一句。
+        /// </summary>
         public const string ProductionShelfNote = "加工时原料暂停保质。";
 
         /// <summary>这份物品正暂停保质（有可信 R）。</summary>

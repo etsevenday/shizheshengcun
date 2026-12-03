@@ -150,6 +150,8 @@ public class B29FeedTests : TestBase
             ["portion.water"] = ("{水种}500毫升", "{水种}{所选毫升}毫升"),
             ["portion.canteen"] = ("{水种}250毫升", "{水种}{所选毫升}毫升"),
             // B36a（02 Q955 B，合同 b36a-q950-q955-ui-copy.json help.deprecateOldFoodBackCopy／independentExitFromFood）：从食饮进系统说明的独立退出只写「返回」，停用 B29「返回食饮」
+            // B58 改期望（S12／S06／S14 Q1027 选 A：喂食面板的选中与统计行等单独标签用「新鲜度{n}%」，合同 b58 snippets.freshness）：原「到期：{截止}」
+            ["labels.expiry"] = ("到期：{截止}", SourceText.Contract("b58-q1020-q1027-freshness-display.json")["snippets"]!["freshness"]!.Value<string>()!),
             ["helpBack"] = (SourceText.Contract("b36a-q950-q955-ui-copy.json")["help"]!["deprecateOldFoodBackCopy"]!.Value<string>()!,
                             SourceText.Contract("b36a-q950-q955-ui-copy.json")["help"]!["independentExitFromFood"]!.Value<string>()!),
         };
@@ -361,15 +363,17 @@ public class B29FeedTests : TestBase
     {
         var s = Party();
         var food = Give(s, "berry", ItemInstance.Carried, 3);
-        food.ExpiresAt = At(3, 8, 0);
+        // B58 改起点与期望（S06／S14 Q1027 验收 B58-Q1027-01「喂食单行…显示新鲜度75%」）：原截止设到第3日 08:00、期望「到期：{截止}」；
+        // 改为剩 1080 分钟（野果完整保鲜 1440 分钟，data/config berry → 75%），期望「新鲜度75%」
+        food.ExpiresAt = s.GameMinute + 1080;
         s.Actors[Lin].Stats.Satiety = 40;
         var v = Pick(s, Open(s, food), Lin);
         var name = E.ActorDisplayName(s, Lin);
-        var to = Clock.DayTime(food.ExpiresAt.Value);
-        Assert.That(v.Selected!.Text, Is.EqualTo($"你的随身物品 · {E.ItemName("berry")}×3 · 到期：{to}"));
+        var to = "新鲜度75%";
+        Assert.That(v.Selected!.Text, Is.EqualTo($"你的随身物品 · {E.ItemName("berry")}×3 · {to}"));
         Assert.That(v.EffectLines, Is.EqualTo(new[]
         {
-            $"目标：{name}", "出物人：你", $"本次用量：{E.ItemName("berry")}×1", $"当前余量：{E.ItemName("berry")}×3", $"到期：{to}", "预计耗时：5分钟",
+            $"目标：{name}", "出物人：你", $"本次用量：{E.ItemName("berry")}×1", $"当前余量：{E.ItemName("berry")}×3", to, "预计耗时：5分钟",
         }));
         Assert.That(v.StatLines.Count(l => l.StartsWith($"饱食{Fmt.N(40)}→")), Is.EqualTo(1));
         Assert.That(v.ConfirmText, Is.EqualTo($"给{name}食用：{E.ItemName("berry")}×1 · 5分钟"));

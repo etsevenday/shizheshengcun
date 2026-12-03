@@ -182,7 +182,7 @@ namespace Survival.Core.Engine
             var p = ProcessOf(s, inst);
             string Heat(string verb, string loc) => p == null ? "" : (FireHot(s, loc)
                 ? $"{verb}中 受热{p.HeatDoneMinutes}/{p.RequiredHeatMinutes}分钟"
-                : $"火堆未燃烧 · {verb}暂停 {p.HeatDoneMinutes}/{p.RequiredHeatMinutes}分钟") + ProtectText(s, inst, p);
+                : $"火堆未燃烧 · {verb}暂停 {p.HeatDoneMinutes}/{p.RequiredHeatMinutes}分钟");   // B58（Q1039 选 B）：撤「 · 受热保护中」标记
 
             if (IsPot(inst))
             {
@@ -231,12 +231,8 @@ namespace Survival.Core.Engine
             return "";
         }
 
-        /// <summary>“ · 受热保护中”“ · 受热保护中，已过原保质期，取出即腐败”（Q16、S11 §10：卡旁显示真实保护状态与取出后果）。</summary>
-        private string ProtectText(GameState s, ItemInstance inst, FacilityProcess p)
-        {
-            if (!p.HeatProtected) return "";
-            return PastExpiryButProtected(s, inst) ? " · 受热保护中，已过原保质期，取出即腐败" : " · 受热保护中";
-        }
+        // 原 ProtectText 写“ · 受热保护中”“ · 受热保护中，已过原保质期，取出即腐败”（Q16、S11 §10）。B58（02 Q1039 选 B；S11「Q1039 取代 Q1022 的新鲜度副标」）：
+        // 不再标烹饪保护，新鲜度行只写「新鲜度{n}%」，正在烹饪、等条件或暂停由原工位状态独立表达；确会腐败的取出后果只在取出操作区写（Q1022「取出后腐败」）。
 
         /// <summary>
         /// 直接食用一份正在火堆/锅里加工的食材的后果（Q23 选 B，S10 X4 食用与锅进程互斥）：终止它自己的加工、作废已受热、解除保护、
@@ -767,7 +763,8 @@ namespace Survival.Core.Engine
                     .Select(p => FindItem(s, p.TargetInstanceId) is ItemInstance t ? $"{ItemName(t.ItemId)}{Process(p.RecipeId).Name}受热{p.HeatDoneMinutes}分钟" : "").Where(x => x != "").ToList();
                 c.Text = $"取出后{ab}" + (IsPot(inst) ? "" : "，锅里其余食材留在锅里") + (others.Count > 0 ? $"；{string.Join("、", others)}清零" : "");
             }
-            if (c.Spoils.Count > 0) c.Text += $"；{TakeOutPastExpiryText(c.Spoils)}{TakeOutSpoilRiskText}";
+            // B58（S06／S14 Q1022）：确会在这次取出中解除保护并转换的食材，取出操作区写「取出后腐败」并保留真实食材清单，不再重复「已过原保质期」与同义告警
+            if (c.Spoils.Count > 0) c.Text += $"；{TakeOutSpoilText(c.Spoils)}";
             return c;
         }
 
@@ -939,6 +936,7 @@ namespace Survival.Core.Engine
                 t.Count = cfg.OutputCount;
                 t.ExpiresAt = null;
                 t.ShelfPausedMinutes = null;
+                t.ShelfFullMinutes = null;
                 text = $"{ZoneName(s, loc)}火堆：{before}已煅烧成{ItemName(cfg.OutputId)}×{cfg.OutputCount}，留在火堆加工位（煅烧不给经验）。";
             }
             else
@@ -948,6 +946,7 @@ namespace Survival.Core.Engine
                 var outCfg = _items[cfg.OutputId];
                 // Q16（S11 §10，取代 T03 继承原烤肉期限）：所有合法烹饪/复煮成品一律从完成时刻起算自己的保质（水煮肉 24 小时）
                 t.ExpiresAt = outCfg.ShelfLifeMinutes.HasValue ? s.GameMinute + outCfg.ShelfLifeMinutes.Value : (int?)null;
+                StampShelfFull(s, t);   // B58（S06 Q1023）：真实成功生成的成品从其自身完整保鲜量开始，即100%
                 t.ShelfPausedMinutes = null;   // B59b（§Q1036「成品成功生成后再按自身原保质计时」）：原料的烹饪冻结随原料核销
                 var pot = p.PotInstanceId.HasValue ? FindItem(s, p.PotInstanceId.Value) : null;
                 if (cfg.WaterCostMl > 0 && pot != null) ConsumeWater(s, pot, cfg.RequiredLiquid!, cfg.WaterCostMl);

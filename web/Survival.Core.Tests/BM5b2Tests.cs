@@ -297,7 +297,9 @@ public class BM5b2Tests : TestBase
         Assert.That(heated.Count(f => f.ItemId == "raw_root" && E.PastExpiryButProtected(s, f)), Is.EqualTo(1));
         Assert.That(heated.Count(f => f.ItemId == Rot), Is.EqualTo(1));
         var c = E.TakeOutConsequenceOf(s, pot);
-        Assert.That(c.Text, Does.Contain("；已过原保质期：生块根×1。取出后失去烹饪保护，过期食材将变为腐败物。"), "B50a（Q712）：同名合计、清单一次");
+        // B58 改期望（S06／S14 Q1022：确会腐败的取出写「取出后腐败」并保留真实食材清单，不重复「已过原保质期」与同义告警；拼法暂用，见开发记录 B58）：
+        // 原「；已过原保质期：生块根×1。取出后失去烹饪保护，过期食材将变为腐败物。」
+        Assert.That(c.Text, Does.Contain("；取出后腐败：生块根×1。"), "B50a（Q712）：同名合计、清单一次");
         var n0 = s.Log.Count;
         Assert.That(E.DoInstant(s, InstantRequest.TakeOut(pot.InstanceId, "camp")).Ok, Is.True, "取下整锅");
         var line = LogSince(s, n0).Single(l => l.StartsWith("把"));
@@ -407,7 +409,7 @@ public class BM5b2Tests : TestBase
         var json = o.ToString();
         Assert.That(json, Does.Contain("\"SchemaVersion\": \"50\""));
         var t = SaveSerializer.Deserialize(json, Cfg);
-        Assert.That(t.SchemaVersion, Is.EqualTo("61"));   // B51c2a1 改期望：存档升 57（56→57 陶窑／净水台原料移进设施，S11 Q872 选 B）；B56 改期望：存档升 58（M1083 57→58 水份数×5）；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
+        Assert.That(t.SchemaVersion, Is.EqualTo("62"));   // B51c2a1 改期望：存档升 57（56→57 陶窑／净水台原料移进设施，S11 Q872 选 B）；B56 改期望：存档升 58（M1083 57→58 水份数×5）；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"
         Assert.That(Rotten(t, "berry", "camp"), Is.EqualTo(3), "过期物一次迁移为腐败物");
         Assert.That(t.Items.Count(i => i.ItemId == "berry"), Is.EqualTo(0), "原名下不留副本");
         Assert.That(t.Items.Single(i => i.InstanceId == r.InstanceId).ItemId, Is.EqualTo("raw_root"), "可信烹饪保护保留");

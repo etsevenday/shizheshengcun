@@ -266,7 +266,7 @@ public class B35a2bCompanionSupplyUiTests : WebTestBase
         Assert.That(Row().QuerySelectorAll("[data-pt=dry-co-take]"), Is.Empty);
 
         Check(cut).Change(true);
-        Assert.That(Row().QuerySelectorAll(".dry-src").Select(x => x.TextContent), Has.One.StartsWith($"{LinName}×1 · 保质到"), "S14 Q800 同伴批小片");
+        Assert.That(Row().QuerySelectorAll(".dry-src").Select(x => x.TextContent), Has.One.EqualTo($"{LinName}×1 · 新鲜度100%"), "S14 Q800 同伴批小片");   // B58 改期望（S06 Q1000／B53B-Q1000-01：新增有期限批次显示新鲜度100%；刚生成的生肉）：原 StartsWith「{姓名}×1 · 保质到」
         Assert.That(Row().QuerySelectorAll("[data-pt=dry-co-take]").Select(x => x.TextContent),
             Is.EqualTo(new[] { Fill(Q993("snippets.companionSupply"), ("姓名", LinName), ("材料名", "生肉"), ("数量", 1)) }));
         Row().QuerySelectorAll(".dry-btns button").Single(b => b.TextContent.StartsWith("投料")).Click();

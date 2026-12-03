@@ -550,7 +550,7 @@ namespace Survival.Core.Engine
             if (single)
             {
                 for (var k = 0; k < count; k++) made.Add(NewSingle(s, itemId, owner, scavenged, source, origin, null));
-                foreach (var m in made) { m.ExpiresAt = CapExpiry(m.ExpiresAt, expiresCap); m.RewardOrigin = rewardOrigin; }
+                foreach (var m in made) { m.ExpiresAt = CapExpiry(m.ExpiresAt, expiresCap); m.RewardOrigin = rewardOrigin; StampShelfFull(s, m); }   // B58（Q1000）：本批完整保鲜时长
                 return made;
             }
             var stack = new ItemInstance
@@ -563,6 +563,7 @@ namespace Survival.Core.Engine
                 Source = source?.Clone(),
                 RewardOrigin = rewardOrigin,
             };
+            StampShelfFull(s, stack);   // B58（S06 Q1000）：新生成可腐败批次从100%开始，记本批实际分配的完整保鲜时长
             InitFieldPatch(stack, cfg);   // B22b：新包满耐久
             s.Items.Add(stack);
             made.Add(stack);
@@ -590,6 +591,7 @@ namespace Survival.Core.Engine
                 PlacedOrder = cfg.IsStackable ? s.NextProcessSeq++ : (int?)null,
                 Source = source?.Clone(),
             };
+            StampShelfFull(s, inst);   // B58（S06 Q1000）：本批完整保鲜时长
             double condition = 1;
             if (cfg.HasDurability)
             {
@@ -660,6 +662,7 @@ namespace Survival.Core.Engine
                         SpoiledUnitGrams = tmpl.SpoiledUnitGrams,
                         SpoiledStackMax = tmpl.SpoiledStackMax,
                         ShelfPausedMinutes = tmpl.ShelfPausedMinutes,   // B51a：同组同 R
+                        ShelfFullMinutes = tmpl.ShelfFullMinutes,   // B58：本批完整保鲜时长随堆复制
                     });
                     total -= take;
                 }

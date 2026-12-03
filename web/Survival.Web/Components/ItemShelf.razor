@@ -92,10 +92,10 @@
                         }
                         var fresh = Ui.BatchFresh(e, s, b.Stacks, b.ExpiresAt, b.Spoiled);   // B51a Q724：保护批读本批 R
                         <button type="button" data-peek="@Peek.Sel(SelectionKind.ItemGroup, id, Owner, null, bk)" class="stack-layer @(b.Spoiled ? "spoiled" : "") @(b.Reserved ? "reserved" : "")" style="--i:@k"
-                                title="@($"第{k + 1}批×{b.Count}：{fresh}{e.PatchDurabilitySuffix(b.Stacks[0])}{(b.Reserved ? " · 预留" : "")}")" aria-label="@($"第{k + 1}批，{b.Count}份，{fresh}")"
+                                title="@($"第{k + 1}批×{b.Count}{(fresh.Length > 0 ? "：" + fresh : "")}{e.PatchDurabilitySuffix(b.Stacks[0])}{(b.Reserved ? " · 预留" : "")}")" aria-label="@($"第{k + 1}批，{b.Count}份{(fresh.Length > 0 ? "，" + fresh : "")}")"
                                 @onclick="() => SelectSide(id, allKb, kb)">
                             <span class="sl-art">@Icons.Markup(id)</span>
-                            <span class="sl-tag"><b>×@b.Count</b> @fresh@(e.PatchDurabilitySuffix(b.Stacks[0]))</span>
+                            <span class="sl-tag"><b>×@b.Count</b> @((fresh + e.PatchDurabilitySuffix(b.Stacks[0])) is var tag && tag.StartsWith(" · ") ? tag.Substring(3) : tag)</span>
                         </button>
                     }
                 }
@@ -113,7 +113,7 @@
                     if (rotGroup) infoLine = CardStates.RotWeightLine(e, s, list) + (!stacked && batches > 1 ? $" · {batches}批" : "");
                     // B51a（Q724）：整卡全部受保护时按保护份 R 写短句；B51c1（Q773 选 B）：部分保护只写「含保质暂停」，不接到期、数量或批数
                     var pausedLine = spoiledFront ? null : Ui.PausedCardLine(e, s, stacked ? kb![0].Stacks : list);
-                    if (pausedLine != null) infoLine = pausedLine + (!stacked && batches > 1 && !pausedLine.Contains("批") && pausedLine != GameEngine.ShelfPartlyPausedText ? $" · {batches}批" : "");
+                    if (pausedLine != null) infoLine = pausedLine + (!stacked && batches > 1 && !pausedLine.Contains("批") && pausedLine != GameEngine.FreshnessPartlyPausedText ? $" · {batches}批" : "");
                     var line2 = spoiledFront ? "已腐败" : pausedLine ?? Ui.CardLine2(e, s, stacked ? head : whole);
                     if (rotGroup) line2 = CardStates.RotWeightLine(e, s, list);
                     var line2Danger = line2 is "已腐败" or "已损坏";

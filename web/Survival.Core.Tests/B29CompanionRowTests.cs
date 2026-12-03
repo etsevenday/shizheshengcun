@@ -44,8 +44,13 @@ public class B29CompanionRowTests : TestBase
     public void A07_Templates_MatchContract()
     {
         var c = (JObject)JObject.Parse(File.ReadAllText(Doc()))["companionRows"]!;
-        foreach (var (key, text) in CompanionRowCopy.All)
+        foreach (var (key, text) in CompanionRowCopy.All.Where(kv => kv.Key != "freshSuffix"))
             Assert.That(c[key]!.Value<string>(), Is.EqualTo(text), key);
+        // B58 改期望（S06 Q1000：同伴随身等清单行改「（新鲜度{n}%）」，取代本合同 freshSuffix「（保质到{截止}）」；Q1027「清单括注仍按Q1000“（新鲜度{n}%）”」）：
+        // 期望读 B58 合同 snippets.freshness 加括号
+        Assert.That(c["freshSuffix"]!.Value<string>(), Is.EqualTo("（保质到{截止}）"), "旧合同原句（已被 Q1000 取代）");
+        var b58 = SourceText.Contract("b58-q1020-q1027-freshness-display.json");
+        Assert.That(CompanionRowCopy.FreshSuffix, Is.EqualTo("（" + b58["snippets"]!["freshness"]!.Value<string>() + "）"));
         Assert.That(c.Properties().Select(p => p.Name).Where(n => n != "policy" && n != "examples"), Is.EquivalentTo(CompanionRowCopy.All.Keys));
     }
 
@@ -65,14 +70,15 @@ public class B29CompanionRowTests : TestBase
         var s = Party();
         var fresh = Give(s, "berry", Bag(Lin), 2);
         Assert.That(fresh.ExpiresAt, Is.EqualTo(At(2, 10, 0)));
-        Assert.That(E.CompanionCarried(s, Lin).Single().Text, Is.EqualTo("野果×2（保质到第2日 10:00）"));
+        Assert.That(E.CompanionCarried(s, Lin).Single().Text, Is.EqualTo("野果×2（新鲜度100%）"));   // B58 改期望（S06 Q1000 例句「野果×3（新鲜度75%）」；B53B-Q1000-01 新增批次 100%）：原「（保质到第2日 10:00）」
 
         fresh.ExpiresAt = s.GameMinute;
         Assert.That(E.CompanionCarried(s, Lin).Single().Text, Is.EqualTo("野果×2（已腐败）"), "已腐败只附腐败标记，不写截止");
 
         fresh.Count = 1;
         fresh.ExpiresAt = s.GameMinute + 1;
-        Assert.That(E.CompanionCarried(s, Lin).Single().Text, Is.EqualTo("野果（保质到第1日 10:01）"), "到期前一分钟仍是保质");
+        // B58 改期望（S06／S14 Q1020「0.1%显示1%」：正余量向下取整保底 1%）：原「野果（保质到第1日 10:01）」；剩 1 分钟／完整 1440 分钟（data/config berry）＝0.07%
+        Assert.That(E.CompanionCarried(s, Lin).Single().Text, Is.EqualTo("野果（新鲜度1%）"), "到期前一分钟仍是保质，正余量保底 1%");
     }
 
     [Test]
@@ -88,7 +94,7 @@ public class B29CompanionRowTests : TestBase
         var berry = Give(s, "berry", inside);
         var rows = E.CompanionCarried(s, Lin);
         // B56（S10 文首 B53a Q929：锅 1000 毫升＝10 份×100）：锅内水卡子行份数随造数 ×5（原「净水×2」）
-        Assert.That(rows.Select(r => r.Text), Is.EqualTo(new[] { "金属锅（净水100%·1000/1000毫升，食材1/2）", "净水×10", "野果（保质到第2日 10:00）" }));
+        Assert.That(rows.Select(r => r.Text), Is.EqualTo(new[] { "金属锅（净水100%·1000/1000毫升，食材1/2）", "净水×10", "野果（新鲜度100%）" }));   // B58 改期望（S06 Q1000，新生成批次 100%）：原「野果（保质到第2日 10:00）」
         Assert.That(rows.Select(r => r.InPot), Is.EqualTo(new[] { false, true, true }));
         Assert.That(rows.Select(r => r.InstanceId), Is.EqualTo(new[] { pot.InstanceId, water.InstanceId, berry.InstanceId }));
 
@@ -129,9 +135,10 @@ public class B29CompanionRowTests : TestBase
         var all = E.FeedTargets(s).SelectMany(t => E.CompanionCarried(s, t.ActorId)).ToList();
         Assert.That(all, Is.Not.Empty);
         Assert.That(all.Where(r => r.Text.Contains('#')).Select(r => r.Text), Is.Empty);
-        Assert.That(all.Select(r => r.Text), Has.Some.Contains("（已腐败）").And.Some.Contains("（保质到").And.Some.Contains("×")
+        // B58 改期望（S06 Q1000）：保质括注由「（保质到」改「（新鲜度」
+        Assert.That(all.Select(r => r.Text), Has.Some.Contains("（已腐败）").And.Some.Contains("（新鲜度").And.Some.Contains("×")
             .And.Some.StartsWith("金属锅（").And.Some.StartsWith("分量水壶（"));
-        Assert.That(all.Any(r => r.InPot && r.Text.Contains("（保质到")), Is.True, "锅内子项有保质行");
+        Assert.That(all.Any(r => r.InPot && r.Text.Contains("（新鲜度")), Is.True, "锅内子项有保质行");
     }
 
     private static string Doc()

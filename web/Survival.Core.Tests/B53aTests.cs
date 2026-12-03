@@ -202,7 +202,7 @@ public class B53aTests : TestBase
     public void Schema56_Current()
     {
         // 开发假设：B53a 把存档升到 56（Q764 迁移）；字面量对照，防止版本号被别处挪动
-        Assert.That(GameState.CurrentSchema, Is.EqualTo("61"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
+        Assert.That(GameState.CurrentSchema, Is.EqualTo("62"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"
     }
 
     /// <summary>
@@ -241,7 +241,7 @@ public class B53aTests : TestBase
         var logs = s.Log.Count;
 
         var t = SaveSerializer.Deserialize(AsSchema(s, "55"), Cfg);
-        Assert.That(t.SchemaVersion, Is.EqualTo("61"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
+        Assert.That(t.SchemaVersion, Is.EqualTo("62"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"
         var reasons = DrySlots(t).OrderBy(b => b.Slot).Select(b => b.StopReason).ToList();
         Assert.That(reasons, Is.EqualTo(new[] { "missing", "spoiled", "unknown", "unknown", "missing", "missing" }));
         Assert.That(t.Items.Select(i => (i.InstanceId, i.ItemId, i.Count, i.Owner)), Is.EquivalentTo(items), "只补原因，不改实物");
@@ -325,7 +325,10 @@ public class B53aTests : TestBase
         Assert.That(GameEngine.DryingShelfHelpText, Is.EqualTo("晾制时原料暂停保质；成品正常计时。"));
         Assert.That(GameEngine.DryingPassiveText, Is.EqualTo("按世界时间推进，不占行动；离开继续，暂停不推进。"));
         var overlay = Web("Components", "DryingOverlay.razor");
-        Assert.That(overlay, Does.Contain("title=\"@(GameEngine.DryingPassiveText + GameEngine.DryingShelfHelpText)\""));
+        // B58 改期望（S06／S14 Q1025 选 A：不含时间的通用保质规则归入系统说明「保质与腐败」，移除操作界面中的通用解释副本；取代 Q768 A 面板 ⓘ 一次）：
+        // 原面板 ⓘ 为 DryingPassiveText + DryingShelfHelpText，现只留被动工作信息；系统说明仍有一次（下方）
+        Assert.That(overlay, Does.Contain("title=\"@GameEngine.DryingPassiveText\""));
+        Assert.That(overlay, Does.Not.Contain("DryingShelfHelpText"));
         Assert.That(overlay, Does.Not.Contain("果干原料没有受热保护"));
         var help = Web("Services", "HelpCatalog.cs");
         var spoil = help.Substring(help.IndexOf("Title = \"保质与腐败\"", StringComparison.Ordinal));
@@ -502,12 +505,12 @@ public class B53aTests : TestBase
         var p = E.DiscardPreview(s, t, 4, false, out _)!;
         Assert.That(SaveSerializer.Serialize(s), Is.EqualTo(before), "预览与子区只读");
         // B53b：§Q864 A 定稿「{物名}×{数量}（保质至{截止}）」，取代 B53a 暂用「{物名}（保质到…）×{数量}」
-        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：野果×3（保质至第2日 08:00）、野果×1（保质至第3日 08:00）。", "丢弃后无法找回。" }));
+        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：野果×3（新鲜度100%）、野果×1（新鲜度100%）。", "丢弃后无法找回。" }));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
         var minute = s.GameMinute;
         Assert.That(E.Discard(s, new DiscardRequest { Target = t, Count = 4, Stamp = p.Stamp }).Ok, Is.True);
         Assert.That(s.GameMinute, Is.EqualTo(minute), "0 世界分钟");
         Assert.That(s.Main, Is.Null, "不开行动");
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：野果×3（保质至第2日 08:00）、野果×1（保质至第3日 08:00）。"));
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：野果×3（新鲜度100%）、野果×1（新鲜度100%）。"));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
         Assert.That(s.Items.Any(i => i.ItemId == "berry" && i.Owner != s.Ground), Is.False, "不进随身／别处");
     }
 
@@ -568,13 +571,13 @@ public class B53aTests : TestBase
         var t = DiscardTarget.Instance(pot.InstanceId);
         var p = E.DiscardPreview(s, t, 1, false, out _)!;
         // B53b：包含行内容按 §Q865 B「不同物名／品质／真实期限…依Q864仍区分」用 §Q864 写法，生肉带「（保质至…）」（开局第1日 08:00＋保质 720 分钟）
-        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1。", "包含：净水500毫升、生肉×1（保质至第1日 20:00）。", "丢弃后无法找回。" }));
+        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1。", "包含：净水500毫升、生肉×1（新鲜度100%）。", "丢弃后无法找回。" }));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
         var ground = s.Items.Count(i => i.Owner == s.Ground);
         Assert.That(E.Discard(s, new DiscardRequest { Target = t, Count = 1, Stamp = p.Stamp }).Ok, Is.True);
         Assert.That(s.Items.Any(i => i.InstanceId == pot.InstanceId || i.Owner == ItemInstance.ContainerOwner(pot.InstanceId)), Is.False, "父与内容都没了，无孤儿子物");
         Assert.That(E.CarriedGrams(s), Is.EqualTo(grams - potGrams), "只扣一次（锅含内容的重量）");
         Assert.That(s.Items.Count(i => i.Owner == s.Ground), Is.EqualTo(ground), "不落地");
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：金属锅×1。同时丢弃：净水500毫升、生肉×1（保质至第1日 20:00）。"));
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：金属锅×1。同时丢弃：净水500毫升、生肉×1（新鲜度100%）。"));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
     }
 
     /// <summary>PD-A04 对照：空锅不造「包含」行。</summary>
@@ -613,7 +616,7 @@ public class B53aTests : TestBase
         Assert.That(Confirm(s, DiscardTarget.Instance(m1.InstanceId), 1, false).Ok, Is.True);
         Assert.That(s.Items.Where(i => i.Owner == inside).Select(i => i.InstanceId), Is.EquivalentTo(new[] { water.InstanceId, m2.InstanceId }));
         Assert.That(s.Items.Contains(pot), Is.True);
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：生肉×1（保质至第1日 20:00）。"), "§Q864 A 定稿写法（B53b 替换暂用）：生肉保质 720 分钟，开局第1日 08:00 起");
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：生肉×1（新鲜度100%）。"), "§Q864 A 定稿写法（B53b 替换暂用）：生肉保质 720 分钟，开局第1日 08:00 起");   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
     }
 
     /// <summary>B53-Q859-01：锅在燃烧的火堆上水煮食材时，这份食材与整口锅都拒「加工中：先停止加工。」，不制造缺料。</summary>
@@ -1224,7 +1227,7 @@ public class B53aTests : TestBase
         Give(s, "raw_meat", inside);
         Give(s, "raw_meat", inside);
         // B53b：§Q865 B 内容按 §Q864 写法、同摘要（同保质截止）合并真实数量
-        Assert.That(E.DiscardPreview(s, DiscardTarget.Instance(pot.InstanceId), 1, false, out _)!.Lines[1], Is.EqualTo("包含：净水1000毫升、生肉×2（保质至第1日 20:00）。"));
+        Assert.That(E.DiscardPreview(s, DiscardTarget.Instance(pot.InstanceId), 1, false, out _)!.Lines[1], Is.EqualTo("包含：净水1000毫升、生肉×2（新鲜度100%）。"));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
         var t = DiscardTarget.PotWater(pot.InstanceId, "clean_water");
         var v = E.DiscardViewOf(s, t);
         Assert.That((v.Total, v.Available, v.MaxUnits), Is.EqualTo((1000, 1000, 10)));   // B56 改期望（S10 文首 B53a Q929：水卡与锅水每份100毫升；b53a-q928-q929-water-100ml.json W100-Q929-03）：原 MaxUnits 2

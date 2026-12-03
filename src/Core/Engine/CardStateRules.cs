@@ -70,7 +70,7 @@ namespace Survival.Core.Engine
         public static ItemLine2 ItemLine2Of(GameEngine e, GameState s, ItemInstance i) =>
             e.IsSpoiled(s, i) ? ItemLine2.Spoiled
             : BrokenTool(i) ? ItemLine2.Broken
-            : i.ExpiresAt.HasValue ? ItemLine2.Expiry
+            : i.ExpiresAt.HasValue || i.ShelfPausedMinutes.HasValue ? ItemLine2.Expiry   // B58：晾制位原料截止暂为空、只有 R，也按新鲜度
             : i.MaxDurability.HasValue && i.Durability.HasValue ? ItemLine2.Durability
             : ItemLine2.None;
 
@@ -81,16 +81,18 @@ namespace Survival.Core.Engine
             e.ToolBreaksAfterOrder(s, i) ? GameEngine.ToolBreaksAfterOrderText : null;
 
         /// <summary>
-        /// B51c1（S06／S14 B51 Q773 选 B）：卡内有期限、未腐败的份里只有部分受生产／晾制保护时，副标只写「含保质暂停」（不接到期、数量）；
-        /// 全部受保护时同 R 写「保质暂停，剩余{时长}」、R 不同写「保质暂停 · {批数}批」（B51a Q724）；没有受保护份返回 null，沿原副标。
+        /// 卡内有期限、未腐败的份里有受生产／晾制／烹饪冻结的份时的卡片副标（B51a Q724、B51c1 Q773 选 B）。B58：
+        /// 只有部分份数冻结写「含新鲜度暂停」（S06 Q1000，不接百分比、数量）；整张卡都冻结时只写正面批次的「新鲜度{n}%」（S06／S14 Q1021：
+        /// 省去“暂停”字样和仅为暂停新增的批数摘要，多批同卡副标沿原正面批次）；正面批次＝调用方排好序的列表里第一份未预留的有效份（都预留取第一份）。
+        /// 没有冻结份返回 null，沿原副标。
         /// </summary>
         public static string? PausedCardLine(GameEngine e, GameState s, IEnumerable<ItemInstance> list)
         {
             var live = list.Where(i => (i.ExpiresAt.HasValue || i.ShelfPausedMinutes.HasValue) && !e.IsSpoiled(s, i)).ToList();
             if (live.Count == 0 || live.All(i => i.ShelfPausedMinutes == null)) return null;
-            if (live.Any(i => i.ShelfPausedMinutes == null)) return GameEngine.ShelfPartlyPausedText;
-            var rs = live.Select(i => i.ShelfPausedMinutes!.Value).Distinct().ToList();
-            return rs.Count == 1 ? GameEngine.ShelfPausedText(rs[0]) : GameEngine.ShelfPausedBatchesText(live.Select(i => (i.ExpiresAt, i.ShelfPausedMinutes)).Distinct().Count());
+            if (live.Any(i => i.ShelfPausedMinutes == null)) return GameEngine.FreshnessPartlyPausedText;
+            var front = live.FirstOrDefault(i => i.ReservedBy == null) ?? live[0];
+            return GameEngine.FreshnessLine(s, front);
         }
 
         // ───────────── Q351 资源来源 ─────────────

@@ -58,10 +58,10 @@
             @* BM5b1（S14 Q638）：未穿戴也可介绍，组名「具备特性」，必要说明「穿戴后可触发」，不写生效中、不加人物属性 *@
             <div class="wide rail-fx-note">@GameEngine.WornTriggerHint</div>
         }
-        @if (it.ExpiresAt.HasValue)
+        @if (it.ExpiresAt.HasValue || it.ShelfPausedMinutes != null)   @* B58（Q1021）：冻结份截止可为空 *@
         {
             @* 只读批次：这一份的到期，不提供点选 *@
-            <div><span>@RailText.Batch</span><b>×@it.Count@(it.ReservedBy != null ? " · 预留" : "") · @(e.IsHeatProtected(s, it) || it.ShelfPausedMinutes != null ? Ui.FreshOf(e, s, it) : Ui.Fresh(it.ExpiresAt.Value - s.GameMinute))</b></div>
+            <div><span>@RailText.Batch</span><b>×@it.Count@(it.ReservedBy != null ? " · 预留" : "")@Ui.Dot(Ui.FreshOf(e, s, it))</b></div>
         }
         @if (e.IsPot(it))
         {
@@ -71,7 +71,7 @@
             <div><span>处理进度</span><b>@e.ContentStatus(s, it)</b></div>
         }
     </div>
-    @if (!string.IsNullOrEmpty(descText) || moreEquip.Count > 0 || cfg.ShelfLifeMinutes.HasValue || it.Count <= 1 || e.Weapon(cfg.Id) is { CanAttack: true })
+    @if (!string.IsNullOrEmpty(descText) || moreEquip.Count > 0 || it.Count <= 1 || e.Weapon(cfg.Id) is { CanAttack: true })
     {
         <RailFold Type="@railType" Group="@RailGroups.Desc" Name="@RailText.Desc">
             @if (!string.IsNullOrEmpty(descText)) { <p class="rail-text">@descText</p> }
@@ -82,10 +82,7 @@
                 {
                     <div class="wide"><span>@label</span><b>@value</b></div>
                 }
-                @if (cfg.ShelfLifeMinutes.HasValue)
-                {
-                    <div><span>保质期</span><b>@(cfg.ShelfLifeMinutes / 60)小时</b></div>
-                }
+                @* B58（S06／S14 Q1023）：撤静态「保质期 N小时」行；这一份的当前新鲜度见上方「批次」行 *@
             </div>
         </RailFold>
     }

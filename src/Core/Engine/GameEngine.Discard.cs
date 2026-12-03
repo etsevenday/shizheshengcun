@@ -333,42 +333,50 @@ namespace Survival.Core.Engine
         // ───────────── 确认清单 ─────────────
 
         /// <summary>
-        /// 确认清单与成功日志里的一项（§Q864 A，合同 b53-discard-copy-q862-q868.json items）：普通可分批物每批「{物名}×{数量}（保质至{截止}）」，无期限省括注；
+        /// 确认清单与成功日志里的一项（§Q864 A，合同 b53-discard-copy-q862-q868.json items）：普通可分批物每批「{物名}×{数量}（新鲜度{n}%）」（B58，S06 Q1000：
+        /// 带期限项改显示当次新鲜度，取代「（保质至{截止}）」；记的是本次丢弃时的值，日志之后不随世界时间重算），无期限省括注；
         /// 腐败物「腐败物×{数量} · {单重}公斤/份」（Q852 短单位）；工具／装备／锅／水壶等独立件逐件「{物名}×1」，接非白品质与现有状态摘要（暂用写法，见开发记录 B53b 暂用文案）。
         /// 返回该项的写法（{n} 处填本次真实数量）与是否逐件：同写法的可分批物合并真实数量，逐件不合并。
         /// </summary>
-        private (string pattern, bool piece) DiscardEntryKey(ItemInstance i)
+        private (string pattern, bool piece) DiscardEntryKey(GameState s, ItemInstance i)
         {
             var name = InstanceName(i);
             if (IsSpoiledMatter(i)) return ($"{name}×{{n}} · {Fmt.KgValue(UnitGrams(i))}公斤/份", false);
-            if (_items.TryGetValue(i.ItemId, out var cfg) && !cfg.IsStackable) return (name + "×1" + DiscardPieceNote(i), true);
-            return (name + "×{n}" + (i.ExpiresAt is int x ? $"（保质至{Clock.DayTime(x)}）" : ""), false);
+            if (_items.TryGetValue(i.ItemId, out var cfg) && !cfg.IsStackable) return (name + "×1" + DiscardPieceNote(s, i), true);
+            return (name + "×{n}" + FreshnessSuffixOf(s, i), false);
         }
 
+        /// <summary>
+        /// B58（S06 Q1000「同百分比不同真实批次仍按原精度分开」「原逐批列明细的区域继续逐批列真实物品」）：可分批物合并数量时，除写法相同外还须同一原精度保鲜状态
+        /// （原截止与暂停剩余 R）；原「保质至{截止}」写法里截止本身就把不同批次分开，换成百分比后由这个键接着分开。
+        /// </summary>
+        private static string DiscardShelfKey(ItemInstance i) => $"{i.ExpiresAt}|{i.ShelfPausedMinutes}";
+
         /// <summary>独立件的状态摘要（Q762 A：非白品质公开名＋原一行适用的耐久／弹仓／保质；白色省略）；没有可写的为空串。</summary>
-        private string DiscardPieceNote(ItemInstance i)
+        private string DiscardPieceNote(GameState s, ItemInstance i)
         {
             var parts = new List<string>();
             if (_items.TryGetValue(i.ItemId, out var cfg) && cfg.IsEquipment && (i.Quality ?? "white") != "white") parts.Add(QualityName(i));
             if (i.Durability.HasValue && i.MaxDurability.HasValue) parts.Add(i.Durability.Value <= 0 ? "已损坏" : $"耐久{DurabilityText(i)}");
             if (i.LoadedAmmoId != null) parts.Add($"弹{i.LoadedAmmo}");
-            if (i.ExpiresAt is int x) parts.Add($"保质至{Clock.DayTime(x)}");
+            if (FreshnessPercent(s, i) is int fp) parts.Add(FreshnessText(fp));   // B58（Q1000）：取代「保质至{截止}」
             return parts.Count == 0 ? "" : $"（{string.Join(" · ", parts)}）";
         }
 
         /// <summary>一项的显示文字（数量 n 为本次真实份数）。</summary>
-        public string DiscardItemLabel(GameState s, ItemInstance i, int n) => DiscardEntryKey(i).pattern.Replace("{n}", n.ToString());
+        public string DiscardItemLabel(GameState s, ItemInstance i, int n) => DiscardEntryKey(s, i).pattern.Replace("{n}", n.ToString());
 
         /// <summary>本次清单：按本次实际选取的稳定顺序，同批（同键）合并真实数量、独立件逐件，项间「、」。</summary>
         private string DiscardListText(GameState s, IEnumerable<(ItemInstance inst, int n)> plan)
         {
-            var entries = new List<(string pattern, bool piece, int n)>();
+            var entries = new List<(string pattern, bool piece, int n, string shelf)>();
             foreach (var (inst, n) in plan)
             {
-                var (pattern, piece) = DiscardEntryKey(inst);
-                var at = piece ? -1 : entries.FindIndex(e => !e.piece && e.pattern == pattern);
-                if (at >= 0) entries[at] = (pattern, false, entries[at].n + n);
-                else entries.Add((pattern, piece, n));
+                var (pattern, piece) = DiscardEntryKey(s, inst);
+                var shelf = DiscardShelfKey(inst);
+                var at = piece ? -1 : entries.FindIndex(e => !e.piece && e.pattern == pattern && e.shelf == shelf);
+                if (at >= 0) entries[at] = (pattern, false, entries[at].n + n, shelf);
+                else entries.Add((pattern, piece, n, shelf));
             }
             return string.Join("、", entries.Select(e => e.pattern.Replace("{n}", e.n.ToString())));
         }

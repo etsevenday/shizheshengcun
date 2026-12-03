@@ -77,7 +77,7 @@ else
                     : !potInfo && (inst.InFacility || inst.InContainer) && !e.IsLiquid(inst) ? $"取出：{e.TakeOutConsequenceOf(s, inst).Text}" : null;
     var emptyPot = potInfo && potLiquids.Count == 0 && potFoods.Count == 0;
     var attackWeapon = e.Weapon(cfg.Id) is WeaponConfig { CanAttack: true } aw ? aw : null;
-    var hasDesc = !string.IsNullOrEmpty(descText) || durRange != null || moreEquip.Count > 0 || cfg.ShelfLifeMinutes.HasValue || takeOutNote != null || emptyPot || attackWeapon != null || total <= 1;
+    var hasDesc = !string.IsNullOrEmpty(descText) || durRange != null || moreEquip.Count > 0 || takeOutNote != null || emptyPot || attackWeapon != null || total <= 1;
     // B53a：本次丢弃目标——锅水按锅＋水种（§Q859）；展开指定的单件（设施／锅内一份、工具）按该件；其余按所点那张卡的同 owner、同物品、同卡侧（未手选，§Q858）
     var canteen = !potLiquid && e.CanteenOf(inst) != null;
     var discardTarget = !canDiscard || potLiquid ? null
@@ -200,10 +200,10 @@ else
                 @* BM5b1（S14 Q638）：未穿戴也可介绍，组名「具备特性」，必要说明「穿戴后可触发」，不写生效中、不加人物属性 *@
                 <div class="wide rail-fx-note">@GameEngine.WornTriggerHint</div>
             }
-            @if (chosen.ExpiresAt.HasValue || chosen.Reserved)
+            @if (chosen.ExpiresAt.HasValue || chosen.Stacks[0].ShelfPausedMinutes != null || chosen.Reserved)   @* B58（Q1021）：晾制位原料截止暂为空、只有冻结 R，详情也写新鲜度 *@
             {
                 @* Q589：当前（所选或默认）批次的实际到期／腐败与预留状态在首屏；完整批次明细在「批次」组 *@
-                <div><span>@RailText.Batch</span><b class="@(Spoiled(chosen) ? "danger-text" : "")">×@chosen.Count@(chosen.Reserved ? " · 预留" : "")@(chosen.ExpiresAt.HasValue ? " · " + Ui.BatchFresh(e, s, chosen.Stacks, chosen.ExpiresAt, false) : "")</b></div>
+                <div><span>@RailText.Batch</span><b class="@(Spoiled(chosen) ? "danger-text" : "")">×@chosen.Count@(chosen.Reserved ? " · 预留" : "")@Ui.Dot(Ui.BatchFresh(e, s, chosen.Stacks, chosen.ExpiresAt, false))</b></div>
             }
             @if (potInfo)
             {
@@ -267,7 +267,7 @@ else
                     <div class="rail-text">空锅。净水或脏水卡拖到锅的水量条装入（每份@(pc0.UnitMl)毫升，同一锅只装一种水）；生块根拖到锅的食材区（@(pc0.FoodSlots)个食材位）。</div>
                 }
                 @if (takeOutNote != null) { <div class="rail-text">@takeOutNote</div> }
-                @if (durRange != null || moreEquip.Count > 0 || cfg.ShelfLifeMinutes.HasValue || attackWeapon != null || total <= 1)
+                @if (durRange != null || moreEquip.Count > 0 || attackWeapon != null || total <= 1)
                 {
                     <div class="lines">
                         @* 单件重量：只有一件时与合计相同，归明细；基础体力是招式消耗的推导规则 *@
@@ -284,10 +284,7 @@ else
                         {
                             <div class="wide"><span>@label</span><b>@value</b></div>
                         }
-                        @if (cfg.ShelfLifeMinutes.HasValue)
-                        {
-                            <div><span>保质期</span><b>@(cfg.ShelfLifeMinutes / 60)小时</b></div>
-                        }
+                        @* B58（S06／S14 Q1023）：撤静态「保质期 N小时」行；已有实际批次的当前新鲜度见首屏「批次」行与「批次」组 *@
                     </div>
                 }
             </RailFold>

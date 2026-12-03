@@ -14,12 +14,12 @@ namespace Survival.Core.Engine
     public sealed partial class GameEngine
     {
         /// <summary>
-        /// B51a（Q720 选 C，copy.barShelf／tonicShelf）：口粮棒、应急恢复剂预估写“成品从完成起保质{小时}小时。”（168／72），
-        /// 取代 B16 旧“成品保质不晚于原料里最早的截止时间”；旧 EarliestExpiry 上限已撤。
+        /// B51a（Q720 选 C）原写“成品从完成起保质{小时}小时。”；B58（S06／S14 Q1023 选 B）：确会生成新的有保质机制成品时，
+        /// 原显示固定保质期限的成品预估位置改用「（完成时新鲜度100%）」（成品有多种也只写一次）；成品都没有保质机制时不写。
         /// </summary>
         private IEnumerable<string> FinishShelfNotes(RecipeConfig rc) =>
-            rc.Outputs.Keys.Select(id => Config.Items.FirstOrDefault(i => i.Id == id)?.ShelfLifeMinutes).OfType<int>()
-                .Distinct().Select(m => $"成品从完成起保质{m / 60}小时。");
+            rc.Outputs.Keys.Any(id => Config.Items.FirstOrDefault(i => i.Id == id)?.ShelfLifeMinutes is int m && m > 0)
+                ? new[] { NewOutputFreshnessText } : Array.Empty<string>();
 
         /// <summary>
         /// 制作完成经验（返回日志短句）：固定等待净水按净化给烹饪经验（B22a，Q166 选 B；开工快照不是烹饪的旧批次不给）；烹饪门类（远征口粮棒）与食品进程合计每角色每日 30（Q60）；

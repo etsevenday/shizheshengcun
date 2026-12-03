@@ -30,7 +30,8 @@
                 {
                     <div class="exp-row"><span>· @x</span></div>
                 }
-                <div class="exp-sec">旧实例遗留物（全部迁到@(p.Destination)，保质不变、不删除）</div>
+                @* B58（S06／S14 Q1025 选 A）：通用规则「保质不变」归入系统说明「保质与腐败」，重置页不再附 *@
+                <div class="exp-sec">旧实例遗留物（全部迁到@(p.Destination)，不删除）</div>
                 @if (p.Leftovers.Count == 0)
                 {
                     <div class="exp-row muted"><span>旧实例里没有遗留物</span></div>

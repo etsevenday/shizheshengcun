@@ -353,7 +353,7 @@ public class B35a2bCompanionSupplyTests : TestBase
         var o = E.DryingPreview(s, "dry_meat", null, true);
         Assert.That(o.Ok, Is.True, o.Reason);
         Assert.That(o.Sources, Has.Count.EqualTo(2), "按配方材料顺序：生肉（只有同伴批）、盐（本人）");
-        Assert.That(o.Sources[0], Does.StartWith($"{Name(s, Lin)}×1 · 保质到"), "Q800：同伴批小片“{姓名}×{n} · {保质}”");
+        Assert.That(o.Sources[0], Is.EqualTo($"{Name(s, Lin)}×1 · 新鲜度100%"), "Q800：同伴批小片“{姓名}×{n} · {保质}”");   // B58 改期望（S06 Q1000／B53B-Q1000-01：刚生成的生肉新鲜度100%）：原 StartsWith「{姓名}×1 · 保质到」
         Assert.That(o.Sources[1], Does.StartWith("随身盐×1"));
         Assert.That(o.CompanionTexts, Is.EqualTo(new[] { GameEngine.CompanionTakeText(Name(s, Lin), "生肉", 1) }));
         Ok(E.StartDrying(s, "dry_meat", null, null, o.SourceKey, true));

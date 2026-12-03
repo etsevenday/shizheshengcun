@@ -97,6 +97,7 @@ namespace Survival.Core.Save
         public const string Schema58 = "58";
         public const string Schema59 = "59";
         public const string Schema60 = "60";
+        public const string Schema61 = "61";
         /// <summary>schema 11 以前（B6 之前）的单场敌人上限 3：迁移进行中的旧战斗时作为它锁存的容量 C（Q62：旧战斗保持到结束）。</summary>
         public const int LegacyBattleCapacity = 3;
 
@@ -172,6 +173,7 @@ namespace Survival.Core.Save
             if (s.SchemaVersion == Schema58) From58To59(s);
             if (s.SchemaVersion == Schema59) From59To60(s, config);
             if (s.SchemaVersion == Schema60) From60To61(s, config);
+            if (s.SchemaVersion == Schema61) From61To62(s, config);
             RejudgeGates(s, config);
             AdoptEnemyCards(s, config);
             PurgeSafePlaceEnemies(s, config);   // B48（R05 Q636）：迁移完成后、呈现敌踪与接敌检查前清岗位安全地点残留敌人
@@ -1744,7 +1746,7 @@ namespace Survival.Core.Save
         /// </summary>
         private static void From60To61(GameState s, GameConfig config)
         {
-            s.SchemaVersion = GameState.CurrentSchema;
+            s.SchemaVersion = Schema61;
             StationFuelStock Stock(FacilityState fac, string key, string itemId)
             {
                 var st = fac.FuelStocks.FirstOrDefault(x => x.Key == key && x.ItemId == itemId);
@@ -1804,6 +1806,23 @@ namespace Survival.Core.Save
                     st.Count += got;
                     st.Holds.Add(new StationFuelHold { HolderId = a.ActionId, Count = got });
                 }
+            }
+        }
+
+        /// <summary>
+        /// 61 → 62（B58 新鲜度百分比，S06 Q1000「取其原本实际分配的完整保鲜时长为100%的基准」；04 文档“旧档问题暂缓”，开发方合理迁移，见开发记录 B58 存档迁移）：静默。
+        /// 旧档没有记录本批完整保鲜时长：凡有截止或暂停剩余 R、不是腐败物、配置有保质时长的实例，补写 ShelfFullMinutes＝该物品配置保质时长
+        /// （B58 前所有有期限实例都由生成时刻＋配置保质时长得到截止，暂停／恢复只平移截止、不改这一基准）。已有的不改；配置没有保质时长的不补（不猜百分比）。
+        /// </summary>
+        private static void From61To62(GameState s, GameConfig config)
+        {
+            s.SchemaVersion = GameState.CurrentSchema;
+            var shelf = config.Items.Where(i => i.ShelfLifeMinutes is int m && m > 0).ToDictionary(i => i.Id, i => i.ShelfLifeMinutes!.Value);
+            foreach (var it in s.Items)
+            {
+                if (it.ShelfFullMinutes != null || Engine.GameEngine.IsSpoiledMatter(it)) continue;
+                if (it.ExpiresAt == null && it.ShelfPausedMinutes == null) continue;
+                if (shelf.TryGetValue(it.ItemId, out var full)) it.ShelfFullMinutes = full;
             }
         }
 

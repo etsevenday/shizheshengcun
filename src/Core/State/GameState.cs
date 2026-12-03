@@ -87,8 +87,9 @@ namespace Survival.Core.State
         /// "60" 起未完工的玩家现场建造是持久工地（B57b，S09 文首 Q935 B）。
         /// "61" 起锻炉、陶窑与营区公共锻炉各自持有本座燃料库存（B35a2a，S14 Q799／Q906／Q992，FacilityState.FuelStocks）：配方燃料从本座库存预留、完成核销、取出／退出只解锁；
         /// 60→61 把陶窑在办批仍在地面按批预留的燃料、进行中锻炉制作预留里的燃料份额移进对应设施库存并按原批／原行动预留（静默）。
+        /// "62" 起有保质的实例记本批完整保鲜时长（ItemInstance.ShelfFullMinutes，B58，S06 Q1000 新鲜度百分比的分母）：61→62 按该物品配置保质时长补写（静默）。
         /// </summary>
-        public const string CurrentSchema = "61";
+        public const string CurrentSchema = "62";
 
         /// <summary>主角的 actorId（R08 §5：旧档主角创建 actorId 一次）。</summary>
         public const string PlayerId = "p0";
@@ -1060,6 +1061,13 @@ namespace Survival.Core.State
         /// 预留解除（取消、中止、失效、终局）时恢复 C＋R；完成时原料核销。
         /// </summary>
         public int? ShelfPausedMinutes { get; set; }
+
+        /// <summary>
+        /// 本批完整保鲜时长（世界分钟，B58，S06 Q1000「取其原本实际分配的完整保鲜时长为100%的基准」，存档 62）：生成有保质的实例时按当时实际分配的时长写一次
+        /// （＝生成分钟起到原截止的分钟数），拆分、移物、暂停／恢复、合堆都随实例保留，不随世界时间改变；只作新鲜度百分比的分母，不参与腐败判定、批次键与合堆键。
+        /// 没有保质机制的物品与腐败物为 null。62 前的旧档由迁移按该物品配置保质时长补写（见开发记录 B58）。
+        /// </summary>
+        public int? ShelfFullMinutes { get; set; }
 
         /// <summary>
         /// 腐败物来源（Q610，BM5b2，存档 51）：本实例是「腐败物」时记原物品 ID（只供日志、配方完整性与尸体判定使用，不进合堆键）；普通物品为 null。

@@ -41,7 +41,7 @@ public class B51aTests : TestBase
     [Test]
     public void M956_Schema54_ActionFieldsCloneAndSave()
     {
-        Assert.That(GameState.CurrentSchema, Is.EqualTo("61"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
+        Assert.That(GameState.CurrentSchema, Is.EqualTo("62"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"
         var a = new ActionState { ToolGuardId = 7, ToolGuardSpent = true };
         var c = a.Clone();
         Assert.That((c.ToolGuardId, c.ToolGuardSpent), Is.EqualTo(((int?)7, true)));
@@ -224,15 +224,19 @@ public class B51aTests : TestBase
     {
         var s = Supply(("dried_meat", 1, 5), ("dried_berries", 1, 600));
         var p = E.Preview(s, ActionRequest.Craft("ex_expedition_bar"));
-        Assert.That(p.Notes, Has.Exactly(1).EqualTo("成品从完成起保质168小时。"));
+        // B58 改期望（S06／S14 Q1023 选 B：原固定保质期限的成品预估位置改用合同 snippets.newOutputPreview「（完成时新鲜度100%）」）：原「成品从完成起保质168小时。」
+        var newOut = SourceText.Contract("b58-q1020-q1027-freshness-display.json")["snippets"]!["newOutputPreview"]!.ToString();
+        Assert.That(p.Notes, Has.Exactly(1).EqualTo(newOut));
+        Assert.That(p.Notes.Any(n => n.Contains("168小时")), Is.False, "Q1000：不展示固定期限");
         Assert.That(p.Notes.Any(n => n.Contains("不晚于原料")), Is.False, "旧 min_inputs 说明撤去");
         Start(s, ActionRequest.Craft("ex_expedition_bar"));
         Assert.That(Run(s), Is.EqualTo(SegmentStatus.Completed));
         var bar = s.Items.Single(i => i.ItemId == "expedition_bar");
         Assert.That((bar.Count, bar.ExpiresAt, bar.ShelfPausedMinutes), Is.EqualTo((1, (int?)(s.GameMinute + 10080), (int?)null)));
+        Assert.That(GameEngine.FreshnessLine(s, bar), Is.EqualTo("新鲜度100%"), "B58（Q1023「真实成功生成的成品从其自身完整保鲜量开始，即100%」）");
 
         var t = Supply(("herb_extract", 1, 10), ("clean_water", 5, null));   // B56：每份100毫升，×5 保持原 500 毫升（配方 ex_emergency_tonic 净水5）
-        Assert.That(E.Preview(t, ActionRequest.Craft("ex_emergency_tonic")).Notes, Has.Exactly(1).EqualTo("成品从完成起保质72小时。"));
+        Assert.That(E.Preview(t, ActionRequest.Craft("ex_emergency_tonic")).Notes, Has.Exactly(1).EqualTo(newOut));   // B58 改期望：同上（Q1023），原「成品从完成起保质72小时。」
         Start(t, ActionRequest.Craft("ex_emergency_tonic"));
         Assert.That(Run(t), Is.EqualTo(SegmentStatus.Completed));
         var tonic = t.Items.Where(i => i.ItemId == "emergency_tonic").ToList();
@@ -258,7 +262,9 @@ public class B51aTests : TestBase
         var (s, herb) = BandageWithHerbs(2, 300);
         var p = E.Preview(s, ActionRequest.Craft("bandage", batchCount: 2));
         // BM11 改断言出处：S08 文首 2026-11-17 §Q882 用户新裁定（返料不附恢复保质说明）：通用生产说明保留“加工时原料暂停保质。”
-        Assert.That(p.Notes.Count(n => n == "加工时原料暂停保质。"), Is.EqualTo(1));
+        // B58 改期望（S06／S14 Q1025 选 A：不含时间的通用保质规则归入系统说明「保质与腐败」，移除操作界面中的通用解释副本）：原 1 次 → 0 次；
+        // 配对（说明确实在系统说明里）见 Survival.Web.Tests B58FreshnessUiTests.Q1025_GeneralRules_InHelpOnly
+        Assert.That(p.Notes.Count(n => n == "加工时原料暂停保质。"), Is.EqualTo(0));
         Assert.That(herb.ShelfPausedMinutes, Is.Null, "预览不保护");
 
         var t = New();
@@ -278,12 +284,16 @@ public class B51aTests : TestBase
         var left = carcass.ExpiresAt!.Value - s.GameMinute;
         var p = E.Preview(s, ActionRequest.Butcher(carcass.InstanceId));
         Assert.That(p.Notes, Does.Contain("按制造消耗，制造熟练不加速；取消退回原尸体，无产物。"));
-        Assert.That(p.Notes, Does.Contain($"尸体剩余保质：{Clock.Duration(left)}"));
-        Assert.That(p.Notes.Count(n => n == GameEngine.ProductionShelfNote), Is.EqualTo(1));
+        // B58 改期望（S06／S14 Q1027：尸体处理预估用合同 snippets.corpseFreshness「尸体新鲜度{n}%」）：原「尸体剩余保质：{时长}」；新尸体完整保鲜 → 100%
+        var corpse = SourceText.Contract("b58-q1020-q1027-freshness-display.json")["snippets"]!["corpseFreshness"]!.ToString();
+        Assert.That(left, Is.EqualTo(720), "起点：新尸体剩完整 720 分钟（data/config carcass_feral_dog）");
+        Assert.That(p.Notes, Does.Contain(corpse.Replace("{n}", "100")));
+        Assert.That(p.Notes.Count(n => n == GameEngine.ProductionShelfNote), Is.EqualTo(0), "B58 改期望（Q1025 通用说明不在操作界面）：原 1");
         Assert.That(p.Notes.Any(n => n.Contains("保质期不刷新") || n.Contains("完成时已腐败") || n.Contains("腐败")), Is.False);
         Start(s, ActionRequest.Butcher(carcass.InstanceId));
         var q = E.Preview(s, ActionRequest.Butcher(carcass.InstanceId));
-        Assert.That(q.Notes, Does.Contain($"保质暂停，剩余{Clock.Duration(left)}"));
+        Assert.That(q.Notes, Does.Contain(corpse.Replace("{n}", "100")), "B58 改期望（Q1021 冻结只写百分比）：原「保质暂停，剩余{时长}」");
+        Assert.That(q.Notes.Any(n => n.Contains("保质暂停")), Is.False);
     }
     // ───────────── M960 工具本单保障（Q701.3、Q726） ─────────────
 
@@ -360,8 +370,9 @@ public class B51aTests : TestBase
         var prot = batches.Single(b => b.Stacks[0].ShelfPausedMinutes != null);
         Assert.That((prot.Count, prot.Spoiled, prot.Stacks[0].ShelfPausedMinutes), Is.EqualTo((1, false, (int?)30)));
         Assert.That(batches.Single(b => b != prot).Spoiled, Is.True, "未投入余料照常腐败");
-        Assert.That(GameEngine.ShelfPausedText(30), Is.EqualTo("保质暂停，剩余30分钟"));
-        Assert.That(GameEngine.ShelfPausedBatchesText(2), Is.EqualTo("保质暂停 · 2批"));
+        // B58 改期望（S06／S14 Q1021：整批冻结只写「新鲜度{n}%」，撤「保质暂停，剩余{时长}」「保质暂停 · {批数}批」；Q1020 取整）：原断这两句写法。
+        // R＝30 分钟、草药完整保鲜 4320 分钟（data/config herb.shelfLifeMinutes）：30/4320＝0.69% → 向下取整保底 1%
+        Assert.That(GameEngine.FreshnessLine(s, prot.Stacks[0]), Is.EqualTo("新鲜度1%"));
         s.Main!.Status = ActionStatus.Paused;
         Assert.That(E.Cancel(s).Ok, Is.True);
         Assert.That(s.Items.Where(i => i.ItemId == "herb").All(i => i.ShelfPausedMinutes == null), Is.True, "释放后不残留暂停");
@@ -372,13 +383,14 @@ public class B51aTests : TestBase
     public void Q724_WebReadsShelfPause()
     {
         var ui = Web("Services", "Ui.cs");
-        Assert.That(ui, Does.Contain("if (i.ShelfPausedMinutes is int r && !e.IsSpoiled(s, i)) return GameEngine.ShelfPausedText(r);"));
+        // B58 改期望（S06／S14 Q1021：冻结份只写「新鲜度{n}%」，内核 FreshnessLine 先读 R）：原接线「…return GameEngine.ShelfPausedText(r);」；显示行为由 B58FreshnessUiTests bUnit 覆盖
+        Assert.That(ui, Does.Contain("return GameEngine.FreshnessLine(s, i) ?? \"\";"));
         Assert.That(ui, Does.Contain("public static string BatchFresh(").And.Contain("public static string? PausedCardLine("));
         var shelf = Web("Components", "ItemShelf.razor");
         Assert.That(shelf, Does.Contain("Ui.BatchFresh(e, s, b.Stacks, b.ExpiresAt, b.Spoiled)").And.Contain("Ui.PausedCardLine("));
         Assert.That(Web("Components", "ItemDetail.razor"), Does.Contain("GroupBy(i => (i.ExpiresAt, i.ShelfPausedMinutes))").And.Contain("Ui.BatchFresh(e, s, b.Stacks, b.ExpiresAt, false)"));
         Assert.That(Web("Components", "CardActions.razor"), Does.Contain("Ui.BatchFresh(G.E, G.S, b.Stacks, b.ExpiresAt, b.Spoiled)"));
-        Assert.That(Web("Components", "GearPeekDetail.razor"), Does.Contain("it.ShelfPausedMinutes != null ? Ui.FreshOf"));
+        Assert.That(Web("Components", "GearPeekDetail.razor"), Does.Contain("Ui.Dot(Ui.FreshOf(e, s, it))"));   // B58 改期望（Q1000：装备速览批次行一律 FreshOf 的「新鲜度{n}%」）：原「it.ShelfPausedMinutes != null ? Ui.FreshOf」
         // B51c1 改期望（出处 S06／S14 B51 §Q773 选 B）：部分暂停副标只写「含保质暂停」（见 B51c1Tests.Q773_A01），任何位置都不接「×{数量}」
         foreach (var f in new[] { "ItemShelf.razor", "ItemDetail.razor", "CardActions.razor", "BattleSupplies.razor" })
             Assert.That(Web("Components", f), Does.Not.Contain("含保质暂停×"), f + "：Q773 选 B 不接数量");

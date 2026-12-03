@@ -57,9 +57,8 @@ namespace Survival.Core.Engine
             if (plan.Type == ActionType.Use) p.StatsAfterImmediate = c.Stats.Clone();
             var a = plan.IsSub ? c.Sub : c.Main;
             p.NoExit = a != null && ExitLocked(a);
-            // B51a（Q724-A01）：副本按真实开工同一规则建 R；只有本次确实绑定了有期限原料才在预估说明显示一次（预览本身不让真实原料取得保护）
-            if (a != null && ShelfPauseWork(a.Type) && a.ReservedItemIds.Any(rid => FindItem(c, rid)?.ShelfPausedMinutes != null)
-                && !p.Notes.Contains(ProductionShelfNote)) p.Notes.Add(ProductionShelfNote);   // B41c2（Q516、Q517）：真实开工会不会锁定（与真实开工同一认定，副本上不留标记）
+            // B51a（Q724-A01）原在这里附通用说明「加工时原料暂停保质。」；B58（S06／S14 Q1025 选 A）：不含时间的通用保质规则归入系统说明「保质与腐败」，生产预估不再附
+            // B41c2（Q516、Q517）：真实开工会不会锁定（与真实开工同一认定，副本上不留标记）
             if (a != null)
             {
                 a.HazardHit = false;
@@ -381,8 +380,8 @@ namespace Survival.Core.Engine
                     }
                     // B51a（Q722／Q701，逐字稿 B51 表 butcherNote／corpseBefore／corpseDuring）：撤“保质期不刷新／完成时已腐败则没有产物／尸体还有…腐败”假失败语义
                     p.Notes.Add("按制造消耗，制造熟练不加速；取消退回原尸体，无产物。");
-                    if (inst?.ShelfPausedMinutes is int pr) p.Notes.Add($"保质暂停，剩余{Clock.Duration(pr)}");
-                    else if (inst?.ExpiresAt is int ex) p.Notes.Add($"尸体剩余保质：{Clock.Duration(System.Math.Max(0, ex - s.GameMinute))}");
+                    // B58（S06／S14 Q1027）：尸体处理预估用「尸体新鲜度{n}%」；冻结中的尸体按冻结余量（Q1021 只写百分比），取代「保质暂停，剩余{时长}」「尸体剩余保质：{时长}」
+                    if (inst != null && FreshnessPercent(s, inst) is int cp) p.Notes.Add(CorpseFreshnessText(cp));
                     break;
                 }
                 case ActionType.Rest:

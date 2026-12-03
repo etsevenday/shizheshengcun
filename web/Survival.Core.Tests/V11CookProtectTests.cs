@@ -66,7 +66,9 @@ public class V11CookProtectTests : TestBase
         // B59b 改期望（S11「2026-11-24」§Q1036「实际开始烹饪时……在该段推进前冻结本次已投入有效主食材及辅料各自的剩余保鲜量」、S10 Q770 补正「旧截止不会让这份食材过期」）：
         // 原「受热保护中」＋「取出即腐败」——首段冻结 R＝原截止−段首＝5 分钟，越过旧截止仍是正余量，不再写取出即腐败
         Assert.That(root.ShelfPausedMinutes, Is.EqualTo(5), "段首冻结剩余保鲜量");
-        Assert.That(E.ContentStatus(s, root), Does.Contain("受热保护中").And.Not.Contain("取出即腐败"));
+        // B58 改期望（02 Q1039 选 B：不标「· 烹饪保护」，烹饪中、暂停与进度由工位现有状态表达）：原状态含「受热保护中」
+        Assert.That(E.ContentStatus(s, root), Is.EqualTo("水煮中 受热5/30分钟"));
+        Assert.That(GameEngine.FreshnessLine(s, root), Is.EqualTo("新鲜度1%"), "冻结 R＝5、生块根完整 4320 分钟（data/config raw_root）→ 0.12% → 保底 1%（Q1020、Q1039）");
 
         // 待净化（脏水）：食材还没受热，到期照常腐败
         var (t, tpot) = PotOnFire("dirty_water", 10);   // B56：每份100毫升，×5 保持原 1000 毫升
@@ -109,7 +111,7 @@ public class V11CookProtectTests : TestBase
         // 原 Spoils 1 项、「已过原保质期：生块根×1。取出后失去烹饪保护，过期食材将变为腐败物。」——冻结 R＝10 分钟，取出不会腐败，不列后果
         Assert.That(root.ShelfPausedMinutes, Is.EqualTo(10), "首段冻结 R＝原截止−段首");
         Assert.That(cons.Spoils, Is.Empty, "冻结正余量取出不腐败");
-        Assert.That(cons.Text, Does.Not.Contain("已过原保质期").And.Not.Contain(GameEngine.TakeOutSpoilRiskText));
+        Assert.That(cons.Text, Does.Not.Contain("已过原保质期").And.Not.Contain(GameEngine.WillSpoilOnTakeoutText));
         var fail = E.DoInstant(s, InstantRequest.TakeOut(root.InstanceId, ItemInstance.Carried));
         Assert.That(fail.Ok, Is.False, "超重取出失败");
         Assert.That(E.ProcessOf(s, root)!.HeatProtected, Is.True, "失败取出不先解除保护");

@@ -67,7 +67,7 @@ public class B50aTests : TestBase
     [Test]
     public void M946_Schema53_CloneDeepCopiesLedger_StopReasonField()
     {
-        Assert.That(GameState.CurrentSchema, Is.EqualTo("61"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
+        Assert.That(GameState.CurrentSchema, Is.EqualTo("62"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"
         var i = new ItemInstance { ItemId = Rot, Count = 3, SpoiledOrigins = new Dictionary<string, int> { ["raw_meat"] = 1, ["cooked_meat"] = 2 } };
         var c = i.Clone();
         c.SpoiledOrigins!["raw_meat"] = 9;
@@ -89,7 +89,7 @@ public class B50aTests : TestBase
             foreach (var it in o["Items"]!) ((JObject)it).Remove("SpoiledOrigins");
         });
         var t = SaveSerializer.Deserialize(json, Cfg);
-        Assert.That(t.SchemaVersion, Is.EqualTo("61"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
+        Assert.That(t.SchemaVersion, Is.EqualTo("62"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"
         var r = t.Items.Single(i => i.InstanceId == rot.InstanceId);
         Assert.That((r.SpoiledFrom, r.SpoiledOrigins, r.Count, r.SpoiledUnitGrams), Is.EqualTo(("raw_meat", (Dictionary<string, int>?)null, 2, rot.SpoiledUnitGrams)));
         Assert.That(t.Log.Count, Is.EqualTo(s.Log.Count), "静默迁移，不写说明（Q714）");
@@ -462,7 +462,7 @@ public class B50aTests : TestBase
         var logs = s.Log.Count;
 
         var t = SaveSerializer.Deserialize(AsSchema(s, "52"), Cfg);
-        Assert.That(t.SchemaVersion, Is.EqualTo("61"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
+        Assert.That(t.SchemaVersion, Is.EqualTo("62"));   // B56 改期望：存档升 58（57→58 水卡与锅水每份100毫升、份数×5，SaveMigrator.From57To58；S10 文首 B53a Q929）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"
         Assert.That(t.Log.Count, Is.EqualTo(logs), "52→53 静默，不写说明");
         var ts = DrySlots(t);
         var f0 = t.Items.Where(i => i.Owner == ItemInstance.DryingOwner(place, 0)).ToList();
@@ -653,7 +653,7 @@ public class B50aTests : TestBase
         foreach (var p in procs) { p.ReservedWaterMl = 500; p.HeatProtected = true; }   // 57 旧档：每份水煮预留 500 毫升、都已受热保护
         foreach (var w in s0.Items.Where(i => i.Owner == ItemInstance.ContainerOwner(pot0.InstanceId) && i.ItemId == "clean_water")) w.Count /= 5;   // 57 旧档：锅水每份 500 毫升（1000 毫升＝2 份）
         var s = SaveSerializer.Deserialize(AsSchema(s0, "57"), Cfg);
-        Assert.That(s.SchemaVersion, Is.EqualTo("61"));   // B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"
+        Assert.That(s.SchemaVersion, Is.EqualTo("62"));   // B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"
         return (s, s.Items.Single(i => i.InstanceId == pot0.InstanceId));
     }
 
@@ -664,14 +664,17 @@ public class B50aTests : TestBase
         var (s, pot) = OldPotWith("raw_root", "raw_root");
         var c0 = E.TakeOutConsequenceOf(s, pot);
         Assert.That(c0.Spoils, Is.Empty);
-        Assert.That(c0.Text, Does.Not.Contain("已过原保质期").And.Not.Contain(GameEngine.TakeOutSpoilRiskText), "无过期项不生成");
+        Assert.That(c0.Text, Does.Not.Contain("已过原保质期").And.Not.Contain(GameEngine.WillSpoilOnTakeoutText), "无过期项不生成");
         var foods = E.PotFood(s, pot.InstanceId);
         foreach (var f in foods.Where(f => f.ItemId == "raw_root")) { f.ExpiresAt = s.GameMinute + 5; f.ShelfPausedMinutes = null; }   // B59b 改起点：造旧档受热食材（S06 Q770 补正「旧期限兼容沿原办法处理」；B59b 迁移 58→59 时已越过原截止、没有正余量可冻结的旧档受热食材沿原 Q16 办法，见开发记录 B59b 遗留）
         WaitUntil(s, s.GameMinute + 5);
         var c = E.TakeOutConsequenceOf(s, pot);
         Assert.That(c.Spoils, Is.EqualTo(new[] { $"{E.ItemName("raw_root")}×2" }), "同名两份合计一项");
-        Assert.That(c.Text, Does.EndWith($"已过原保质期：{E.ItemName("raw_root")}×2。取出后失去烹饪保护，过期食材将变为腐败物。"));
-        Assert.That(c.Text.Split(GameEngine.TakeOutSpoilRiskText).Length - 1, Is.EqualTo(1), "风险句一次");
+        // B58 改期望（S06／S14 Q1022：取出操作区写「取出后腐败」并保留真实食材清单，同一确认不重复「已过原保质期」或同义告警；拼法暂用，见开发记录 B58）：
+        // 原「已过原保质期：生块根×2。取出后失去烹饪保护，过期食材将变为腐败物。」
+        Assert.That(c.Text, Does.EndWith($"取出后腐败：{E.ItemName("raw_root")}×2。"));
+        Assert.That(c.Text.Split("取出后腐败").Length - 1, Is.EqualTo(1), "后果句一次");
+        Assert.That(c.Text, Does.Not.Contain("已过原保质期").And.Not.Contain("取出后失去烹饪保护"), "不重复旧句与同义告警（Q1022）");
 
         // 多种：生块根过期、生肉未过期 → 只列生块根；都过期 → 按首次出现顺序顿号连接
         var (m, mp) = OldPotWith("raw_root", "raw_meat");   // B56 改起点：同上
@@ -681,8 +684,8 @@ public class B50aTests : TestBase
         foreach (var f in E.PotFood(m, mp.InstanceId).Where(f => f.ItemId == "raw_meat")) { f.ExpiresAt = m.GameMinute + 5; f.ShelfPausedMinutes = null; }   // B59b 改起点：同上
         WaitUntil(m, m.GameMinute + 5);
         var c2 = E.TakeOutConsequenceOf(m, mp);
-        Assert.That(c2.Text, Does.Contain($"已过原保质期：{E.ItemName("raw_root")}×1、{E.ItemName("raw_meat")}×1。"), "多种一次列明");
-        Assert.That(GameEngine.TakeOutPastExpiryText(new[] { "甲×1", "乙×2" }), Is.EqualTo("已过原保质期：甲×1、乙×2。"));
+        Assert.That(c2.Text, Does.Contain($"取出后腐败：{E.ItemName("raw_root")}×1、{E.ItemName("raw_meat")}×1。"), "多种一次列明");   // B58 改期望：同上（Q1022）
+        Assert.That(GameEngine.TakeOutSpoilText(new[] { "甲×1", "乙×2" }), Is.EqualTo("取出后腐败：甲×1、乙×2。"));   // B58 改期望：同上（Q1022「取出后腐败」＋暂用拼法）
 
         // 失败取出：随身超重 → 不解除保护、不转换
         var root = E.PotFood(s, pot.InstanceId).First(f => f.ItemId == "raw_root");

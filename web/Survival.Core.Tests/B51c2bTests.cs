@@ -520,7 +520,9 @@ public class B51c2bTests : TestBase
         Ok(Take(s, salt, 1, ItemInstance.Carried));
         var o = E.DryingPreview(s, "dry_meat", 0);
         Assert.That(o.Ok, Is.True, o.Reason);
-        Assert.That(o.Sources.Select(x => x.Substring(0, x.IndexOf('（'))), Is.EqualTo(new[] { "余料生肉×1", "随身盐×1" }));
+        // B58 改断言写法（S06／S14 Q1026：无保质机制的物品省去“不腐败”同类行，盐不再带「（不腐败）」括注）：原按「（」截取两项
+        Assert.That(o.Sources.Select(x => x.Contains('（') ? x.Substring(0, x.IndexOf('（')) : x), Is.EqualTo(new[] { "余料生肉×1", "随身盐×1" }));
+        Assert.That(o.Sources[1], Is.EqualTo("随身盐×1"), "Q1026：无保质机制不写括注");
     }
 
     /// <summary>

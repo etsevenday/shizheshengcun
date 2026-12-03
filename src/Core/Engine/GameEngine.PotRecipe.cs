@@ -122,7 +122,8 @@ namespace Survival.Core.Engine
                           + string.Concat(pc.AuxInputs.Select(kv => $"＋{ItemName(kv.Key)}×{kv.Value}（辅料，不占位）"))
                           + $"＋锅里{ItemName(pc.RequiredLiquid ?? "clean_water")}{pc.WaterCostMl}毫升";
             var outCfg = _items[pc.OutputId];
-            o.OutputText = $"{outCfg.Name}×{pc.OutputCount}" + (outCfg.ShelfLifeMinutes is int sl ? $"（完成起保质{Clock.Duration(sl)}）" : "");
+            // B58（S06／S14 Q1023 选 B）：「（完成起保质{时长}）」改「（完成时新鲜度100%）」
+            o.OutputText = $"{outCfg.Name}×{pc.OutputCount}" + (outCfg.ShelfLifeMinutes is int sl && sl > 0 ? NewOutputFreshnessText : "");
             o.Note = $"需{pc.HeatMinutes}有效受热分钟，火堆燃料按世界时间另扣、不吃熟练加速；熄火保留进度；取出食材或取下锅即作废（辅料退回地面）；"
                      + PotRecipeXpPreview(s, pc, pot);
             // B35a2b（Q939 C／Q994）：同页列本次真实分配——本人／地面沿原格式，同伴「取用{姓名}的{材料名}×{数量}」
@@ -278,7 +279,7 @@ namespace Survival.Core.Engine
             return text;
         }
 
-        /// <summary>锅卡/食材卡上的锅食谱状态：“远行硬饼烘制中 受热10/60分钟 · 受热保护中”。</summary>
+        /// <summary>锅卡/食材卡上的锅食谱状态：“远行硬饼烘制中 受热10/60分钟”（B58／Q1039 选 B：撤「 · 受热保护中」标记，烹饪中、暂停与进度由工位状态表达）。</summary>
         private string PotRecipeStatus(GameState s, ItemInstance inst, FacilityProcess p)
         {
             var pc = Process(p.RecipeId);
@@ -289,8 +290,7 @@ namespace Survival.Core.Engine
             if (p.ReservedWaterMl < pc.WaterCostMl) return $"{name}：待{ItemName(pc.RequiredLiquid ?? "")}{pc.WaterCostMl}毫升";
             return (FireHot(s, loc)
                        ? $"{name}{pc.Name}中 受热{p.HeatDoneMinutes}/{p.RequiredHeatMinutes}分钟"
-                       : $"火堆未燃烧 · {name}{pc.Name}暂停 {p.HeatDoneMinutes}/{p.RequiredHeatMinutes}分钟")
-                   + (p.HeatProtected ? (PastExpiryButProtected(s, inst) ? " · 受热保护中，已过原保质期，取出即腐败" : " · 受热保护中") : "");
+                       : $"火堆未燃烧 · {name}{pc.Name}暂停 {p.HeatDoneMinutes}/{p.RequiredHeatMinutes}分钟");
         }
 
         /// <summary>开发入口（?dev=1，B16）：远行硬饼与谷肉炖食各一份的材料（谷物3、盐1、生肉1）放当前地面。</summary>

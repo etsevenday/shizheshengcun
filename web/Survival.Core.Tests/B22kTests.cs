@@ -65,8 +65,10 @@ public class B22kTests : TestBase
         var pv = E.DryingPreview(s, "dry_berries");
         Assert.That(pv.Ok, Is.True, pv.Reason);
         Assert.That(pv.Sources, Has.Count.EqualTo(2));
-        Assert.That(pv.Sources[0], Does.StartWith($"随身野果×1（保质到{Clock.DayTime(t0 + 60)}）"), "BM5b2（Q606）：取代 Q214 能撑到完成先取，最早有效到期先用");
-        Assert.That(pv.Sources[1], Does.StartWith($"地面野果×1（保质到{Clock.DayTime(t0 + 300)}）"));
+        // B58 改期望（S06 Q1000：来源括注改「新鲜度{n}%」；Q1020 剩余比例向下取整）：原「（保质到{截止}）」。野果完整保鲜 1440 分钟（data/config berry）：
+        // 剩 60 分钟 → 4.17% → 4%；剩 300 分钟 → 20.8% → 20%
+        Assert.That(pv.Sources[0], Does.StartWith("随身野果×1（新鲜度4%）"), "BM5b2（Q606）：取代 Q214 能撑到完成先取，最早有效到期先用");
+        Assert.That(pv.Sources[1], Does.StartWith("地面野果×1（新鲜度20%）"));
         Assert.That(pv.Warnings, Is.Empty, "B50a（Q666）：果干也暂停保质，临期红字撤去");
         Assert.That((pv.Slot, pv.Minutes, pv.FinishMinute), Is.EqualTo((0, 120, finish)), "预览写位号与时间");
         Assert.That(pv.XpText, Does.Contain("经验+12"));
@@ -83,8 +85,9 @@ public class B22kTests : TestBase
         // 剩下同截止的两份：同截止随身优先，都能撑到完成
         var pv2 = E.DryingPreview(s, "dry_berries");
         Assert.That(pv2.Ok, Is.True);
-        Assert.That(pv2.Sources[0], Does.StartWith($"随身野果×1（保质到{Clock.DayTime(t0 + 500)}）"), "同截止随身优先");
-        Assert.That(pv2.Sources[1], Does.StartWith($"地面野果×1（保质到{Clock.DayTime(t0 + 500)}）"));
+        // B58 改期望（S06 Q1000、Q1020）：原「（保质到{截止}）」；剩 500／完整 1440 分钟（data/config berry）→ 34.7% → 34%
+        Assert.That(pv2.Sources[0], Does.StartWith("随身野果×1（新鲜度34%）"), "同截止随身优先");
+        Assert.That(pv2.Sources[1], Does.StartWith("地面野果×1（新鲜度34%）"));
         Assert.That(pv2.Warnings, Is.Empty, "选中的都能撑到完成");
         Assert.That(pv2.PausesShelf, Is.True, "B50a（Q666）：所有晾制配方暂停保质");
         Ok(E.StartDrying(s, "dry_berries", null, null, pv2.SourceKey));
@@ -107,14 +110,16 @@ public class B22kTests : TestBase
         Assert.That(pm.Warnings, Is.Empty, "肉干不显示制作中会腐败");
         Assert.That(pm.PausesShelf, Is.True);
         Assert.That(pm.Note, Does.Contain(GameEngine.DryingShelfPauseText).And.Not.Contain("到期即腐败"));
-        Assert.That(pm.Sources[0], Is.EqualTo($"随身生肉×1（保质到{Clock.DayTime(t0 + 30)}）"), "预览仍写原截止");
+        // B58 改期望（S06 Q1000、Q1020）：原「（保质到{截止}）」「预览仍写原截止」；预览按开工前真实剩余 30／完整 720 分钟（data/config raw_meat）→ 4.17% → 4%
+        Assert.That(s.GameMinute, Is.EqualTo(t0), "起点：未推进时间");
+        Assert.That(pm.Sources[0], Is.EqualTo("随身生肉×1（新鲜度4%）"), "预览写开工前真实新鲜度");
         Ok(E.StartDrying(s, "dry_meat", null, null, pm.SourceKey));
         // B59a 改断言对象（S11 §Q1029 撤常规晾制入位日志）：原断投料日志，改断位上说明
         Assert.That(E.DryingSlotViews(s)[2].Line, Does.Contain(GameEngine.DryingShelfPauseText).And.Not.Contain("会在完成前腐败"));
         var v = E.DryingSlotViews(s)[2];
         Assert.That(v.ShelfPaused, Is.True);
         Assert.That(v.Line, Does.Contain(GameEngine.DryingShelfPauseText).And.Not.Contain("腐败"), "B50a（Q666）：在制位说明用正式句");
-        Assert.That(v.Contents.First(c => c.StartsWith("生肉")), Does.Contain("保质暂停，剩余30分钟"));
+        Assert.That(v.Contents.First(c => c.StartsWith("生肉")), Is.EqualTo("生肉×1（新鲜度4%）"));   // B58 改期望（S06／S14 Q1021 整批冻结只写「新鲜度{n}%」）：原含「保质暂停，剩余30分钟」；R＝30／生肉完整 720 → 4.17% → 4%
         // B51c2a2 改断言（S11／逐字稿 §Q966：旧晾制取消成本提示随取消入口撤下；Q870 B 在制位改为「取出」）：原断 CancelHint＝取消说明
         Assert.That(v.TakeBlocked, Is.Null, "B51c2a2（Q870 B）：晾制中的位可「取出」");
     }
@@ -135,7 +140,7 @@ public class B22kTests : TestBase
 
         // 1) 预览选中的生肉在确认前失效（被预留）→ 拒绝，不悄悄换成地面那份
         var pv = E.DryingPreview(s, "dry_meat");
-        Assert.That(pv.Sources[0], Does.StartWith($"随身生肉×1（保质到{Clock.DayTime(t0 + 600)}）"));
+        Assert.That(pv.Sources[0], Does.StartWith("随身生肉×1（新鲜度83%）"));   // B58 改期望（S06 Q1000、Q1020）：原「（保质到{截止}）」；生肉完整 720 分钟（data/config raw_meat）剩 600 → 83.3% → 83%
         a.ReservedBy = 77;
         var r = E.StartDrying(s, "dry_meat", null, "req-a", pv.SourceKey);
         Assert.That(r.Ok, Is.False);
@@ -144,16 +149,16 @@ public class B22kTests : TestBase
         Assert.That((b.Owner, salt.Owner), Is.EqualTo((s.Ground, s.Ground)), "没取料");
         var pv2 = E.DryingPreview(s, "dry_meat");
         Assert.That(pv2.SourceKey, Is.Not.EqualTo(pv.SourceKey), "预览已更新");
-        Assert.That(pv2.Sources[0], Does.StartWith($"地面生肉×1（保质到{Clock.DayTime(t0 + 900)}）"));
+        Assert.That(pv2.Sources[0], Does.StartWith("地面生肉×1（新鲜度100%）"));   // B58 改期望（S06 Q1000「限制在0%～100%」）：原「（保质到{截止}）」；剩 900 分钟多于生肉完整 720 分钟 → 100%
 
         // 2) 来源变了（同一实例从随身放到地面）也要再确认
         a.ReservedBy = null;
         var pv3 = E.DryingPreview(s, "dry_meat");
-        Assert.That(pv3.Sources[0], Does.StartWith($"随身生肉×1（保质到{Clock.DayTime(t0 + 600)}）"));
+        Assert.That(pv3.Sources[0], Does.StartWith("随身生肉×1（新鲜度83%）"));   // B58 改期望：同上（剩 600／720 → 83%）
         a.Owner = s.Ground;
         Assert.That(E.StartDrying(s, "dry_meat", null, null, pv3.SourceKey).Reason, Is.EqualTo(GameEngine.DryingPreviewChanged));
         var pv4 = E.DryingPreview(s, "dry_meat");
-        Assert.That(pv4.Sources[0], Does.StartWith($"地面生肉×1（保质到{Clock.DayTime(t0 + 600)}）"));
+        Assert.That(pv4.Sources[0], Does.StartWith("地面生肉×1（新鲜度83%）"));   // B58 改期望：同上
 
         // 3) 按更新后的预览确认才投；同一请求号重复只投一批
         Ok(E.StartDrying(s, "dry_meat", null, "req-b", pv4.SourceKey));

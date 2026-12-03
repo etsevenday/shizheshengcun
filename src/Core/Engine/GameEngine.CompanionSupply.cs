@@ -87,7 +87,7 @@ namespace Survival.Core.Engine
         /// <summary>Q993 snippets.companionGroup／Q1019 companionPatchKitLocation“{姓名}的随身物品”。</summary>
         public static string CompanionGroupTitle(string name) => $"{name}的随身物品";
         /// <summary>Q800 晾架只读批次小片“{姓名}×{n} · {保质}”。</summary>
-        public static string CompanionBatchChip(string name, int n, string fresh) => $"{name}×{n} · {fresh}";
+        public static string CompanionBatchChip(string name, int n, string fresh) => string.IsNullOrEmpty(fresh) ? $"{name}×{n}" : $"{name}×{n} · {fresh}";   // B58（Q1026）：无保质机制省去保质段
         /// <summary>Q1019 selectPatchKitHint。</summary>
         public const string PatchKitHintText = "选择修补包（不选则默认用能恢复最多、消耗最少的一包）";
         /// <summary>Q596 系统说明新增句（原样）。</summary>

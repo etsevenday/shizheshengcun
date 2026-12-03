@@ -43,7 +43,8 @@ public class B35a2bMutationGapTests : TestBase
 
     private static ItemInstance Pile(GameState s, string item, string owner, int count = 1, int? expires = null)
     {
-        var i = new ItemInstance { InstanceId = s.NextInstanceId++, ItemId = item, Count = count, Owner = owner, ExpiresAt = expires };
+        // B58 改起点：有截止的造物同时记本批完整保鲜时长（＝截止−现在，同 CreateItems 生成时写入；S06 Q1000 百分比分母），免得界面因“基准不明不猜百分比”省去保质段
+        var i = new ItemInstance { InstanceId = s.NextInstanceId++, ItemId = item, Count = count, Owner = owner, ExpiresAt = expires, ShelfFullMinutes = expires - s.GameMinute };
         s.Items.Add(i);
         return i;
     }

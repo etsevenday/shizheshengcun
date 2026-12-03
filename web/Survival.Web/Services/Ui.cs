@@ -45,44 +45,34 @@ public static class Ui
     public static string UnitKg(GameEngine e, IEnumerable<ItemInstance> list) =>
         string.Join("／", list.Select(e.UnitGrams).Distinct().OrderBy(g => g).Select(g => Kg(g)));
 
-    /// <summary>“70小时”“40分钟”：剩余保质的时长写法（不带“后腐败”）。</summary>
-    public static string FreshLeft(int minutesLeft) => minutesLeft < 60 ? $"{Math.Max(0, minutesLeft)}分钟" : $"{minutesLeft / 60}小时";
-
-    public static string Fresh(int minutesLeft)
-    {
-        if (minutesLeft <= 0) return "已腐败";
-        if (minutesLeft < 60) return $"{minutesLeft}分钟后腐败";
-        return $"{minutesLeft / 60}小时后腐败";
-    }
+    // B58（S06／S14 Q1000：玩家界面中的截止时刻、剩余分钟／小时／天数全部移除）：原 FreshLeft「70小时」、Fresh「{n}分钟后腐败／{n}小时后腐败」撤下。
 
     /// <summary>
-    /// 保质文字；受本次烹饪保护的写“受热保护中”（Q16：不宣称永久不腐败，过原期限的写明取出即腐败）。
-    /// B51a（Q724）：本份确有生产／晾制保护 R 时先写“保质暂停，剩余{时长}”（时长来自本份 R），不按原截止倒计时、不写不会腐败。
+    /// 一份物品的保质文字。B58：有期限的一律写「新鲜度{n}%」（S06 Q1000；Q1020 取整；生产／晾制／烹饪冻结中按冻结余量，Q1021、Q1039 只写百分比、
+    /// 不标「· 烹饪保护」「受热保护中」）；尚未转换的已腐败原物沿「已腐败」；无保质机制或基准不明返回空串（Q1026 省去新鲜度与“不会腐败”行）。
     /// </summary>
     public static string FreshOf(GameEngine e, GameState s, ItemInstance i)
     {
-        if (i.ShelfPausedMinutes is int r && !e.IsSpoiled(s, i)) return GameEngine.ShelfPausedText(r);
-        if (!i.ExpiresAt.HasValue) return "";
-        if (e.IsHeatProtected(s, i))
-            return e.PastExpiryButProtected(s, i) ? "受热保护中（已过原期限，取出即腐败）" : $"受热保护中（原期限{FreshLeft(i.ExpiresAt.Value - s.GameMinute)}）";
-        return Fresh(i.ExpiresAt.Value - s.GameMinute);
+        if (!GameEngine.IsSpoiledMatter(i) && e.IsSpoiled(s, i)) return "已腐败";
+        return GameEngine.FreshnessLine(s, i) ?? "";
     }
 
     /// <summary>
-    /// B51a（Q724-A02）一个真实批次（同 BatchKey，保护份带 R 自成一批）的保质短句：已腐败 → 保护份“保质暂停，剩余{R}” → 无期限“不会腐败”
-    /// → 单份受热保护沿 FreshOf → 原倒计时。
+    /// 一个真实批次（同 BatchKey，冻结份带 R 自成一批）的保质短句：已腐败 → 本批「新鲜度{n}%」（S06 Q1000「详情逐批列各自的百分比」，Q1021）；
+    /// 无保质机制返回空串（Q1026 撤「不会腐败」）。
     /// </summary>
     public static string BatchFresh(GameEngine e, GameState s, IReadOnlyList<ItemInstance> stacks, int? expiresAt, bool spoiled)
     {
         if (spoiled) return "已腐败";
-        if (stacks.Count > 0 && stacks[0].ShelfPausedMinutes is int r) return GameEngine.ShelfPausedText(r);
-        if (!expiresAt.HasValue) return "不会腐败";
-        return stacks.Count == 1 && e.IsHeatProtected(s, stacks[0]) ? FreshOf(e, s, stacks[0]) : Fresh(expiresAt.Value - s.GameMinute);
+        return stacks.Count > 0 ? GameEngine.FreshnessLine(s, stacks[0]) ?? "" : "";
     }
 
+    /// <summary>非空时在前面接「 · 」（拼在数量、预留等后面），空串原样。</summary>
+    public static string Dot(string part) => string.IsNullOrEmpty(part) ? "" : " · " + part;
+
     /// <summary>
-    /// B51a（Q724-A02）整卡副标：卡内有期限且未腐败的份全部受保护时，同 R 写“保质暂停，剩余{时长}”，R 不同写“保质暂停 · {批数}批”（批数按保护份真实批次边界）；
-    /// B51c1（Q773 选 B）部分保护写“含保质暂停”；没有保护返回 null，沿原副标。判定在内核 CardStates.PausedCardLine。
+    /// 整卡副标：卡内有期限且未腐败的份全部冻结时写正面批次的「新鲜度{n}%」（B58 Q1021），部分冻结写「含新鲜度暂停」（Q1000）；
+    /// 没有冻结份返回 null，沿原副标。判定在内核 CardStates.PausedCardLine。
     /// </summary>
     public static string? PausedCardLine(GameEngine e, GameState s, IEnumerable<ItemInstance> list) => CardStates.PausedCardLine(e, s, list);
 
@@ -91,7 +81,7 @@ public static class Ui
     {
         ItemLine2.Spoiled => "已腐败",
         ItemLine2.Broken => "已损坏",
-        ItemLine2.Expiry => FreshOf(e, s, i),
+        ItemLine2.Expiry => FreshOf(e, s, i) is { Length: > 0 } fresh ? fresh : null,   // B58：基准不明时不猜百分比，不出空行
         ItemLine2.Durability => $"耐久{GameEngine.DurabilityText(i)}",
         _ => null,
     };
@@ -99,7 +89,7 @@ public static class Ui
     public static string ItemLine(GameEngine e, GameState s, ItemInstance i)
     {
         var cfg = e.Item(i.ItemId);
-        if (i.ExpiresAt.HasValue) return FreshOf(e, s, i);
+        if (i.ExpiresAt.HasValue || i.ShelfPausedMinutes.HasValue) return FreshOf(e, s, i);   // B58：无保质机制的不写新鲜度，落到下面耐久／用途／重量
         if (i.MaxDurability.HasValue && i.Durability.HasValue)
             return i.Durability.Value <= 0 ? "已损坏" : $"耐久{GameEngine.DurabilityText(i)}" + (i.LoadedAmmoId != null ? $" · 弹{i.LoadedAmmo}" : "");
         if (cfg.IsTool) return cfg.ToolTag == "pot" ? "催化工具" : cfg.ToolTag == "lighter" ? "点火工具" : "工具";

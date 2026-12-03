@@ -31,11 +31,12 @@ namespace Survival.Core.Engine
         /// <summary>旧档一次迁移提示（逐字稿「旧档一次迁移提示」）。</summary>
         public const string SpoiledMigrationNote = "已将存档中过期的物品转换为腐败物。";
 
-        /// <summary>取出保护风险（逐字稿 2026-11-15 Q712「上述清单后一次保护后果」，取代 Q641 原句）。</summary>
-        public const string TakeOutSpoilRiskText = "取出后失去烹饪保护，过期食材将变为腐败物。";
-
-        /// <summary>烹饪取出过期清单（逐字稿 2026-11-15 Q711—Q719 表，Q712）：「已过原保质期：{食材清单}。」，清单顿号连接；其后接一次 <see cref="TakeOutSpoilRiskText"/>。</summary>
-        public static string TakeOutPastExpiryText(IEnumerable<string> list) => $"已过原保质期：{string.Join("、", list)}。";
+        /// <summary>
+        /// 取出确会腐败的后果（B58，S06／S14 Q1022 用户指定「取出后腐败」，保留导致后果的真实食材清单「生肉×1」；取代 Q712「已过原保质期：{清单}。」
+        /// 与「取出后失去烹饪保护，过期食材将变为腐败物。」）。「取出后腐败」与清单之间用全角冒号、清单顿号连接、句末句号是暂用拼法（策划未给整句，见开发记录 B58 暂用文案）。
+        /// 只用于取出事务确会解除保护并转换的食材（Q1036 后只剩 59 前旧档越过原截止的受热食材）。
+        /// </summary>
+        public static string TakeOutSpoilText(IEnumerable<string> list) => $"{WillSpoilOnTakeoutText}：{string.Join("、", list)}。";
 
         public static bool IsSpoiledMatter(ItemInstance i) => i.ItemId == SpoiledMatterId;
 
@@ -80,6 +81,7 @@ namespace Survival.Core.Engine
             i.SpoiledStackMax = cfg.IsStackable ? cfg.StackMax : 1;
             i.ItemId = SpoiledMatterId;
             i.ExpiresAt = null;
+            i.ShelfFullMinutes = null;   // B58：腐败物没有新鲜度（Q1000「已转换的腐败物沿原样式」）
         }
 
         /// <summary>

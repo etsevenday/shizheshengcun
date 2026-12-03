@@ -303,9 +303,15 @@ namespace Survival.Core.Engine
 
         private string InputText(RecipeConfig rc) => string.Join("＋", rc.Inputs.Select(kv => $"{ItemName(kv.Key)}×{kv.Value}"));
 
+        /// <summary>
+        /// 晾制来源、位内内容与完成日志里一份物品的保质括注内容。B58：有期限的写「新鲜度{n}%」（S06 Q1000；冻结中按冻结余量，Q1021 只写百分比），
+        /// 取代「保质暂停，剩余{时长}」「保质到{日时}」；无保质机制的省去（Q1026 撤「不腐败」），返回空串；已腐败沿原「已腐败」。
+        /// </summary>
         private string ExpiryNote(GameState s, ItemInstance i) =>
-            i.ShelfPausedMinutes is int r ? $"保质暂停，剩余{Clock.Duration(r)}"
-            : IsSpoiled(s, i) ? "已腐败" : i.ExpiresAt is int x ? $"保质到{Clock.DayTime(x)}" : "不腐败";
+            IsSpoiled(s, i) && i.ShelfPausedMinutes == null ? "已腐败" : FreshnessLine(s, i) ?? "";
+
+        /// <summary>「（{保质}）」括注；没有可写的为空串。</summary>
+        private string ExpiryParen(GameState s, ItemInstance i) => ExpiryNote(s, i) is { Length: > 0 } n ? $"（{n}）" : "";
 
         private static string SourceKeyOf(int slot, IEnumerable<(ItemInstance inst, int take)> src) =>
             slot + "|" + string.Join(",", src.Select(x => $"{(x.inst.InDrying ? "residual" : x.inst.IsCarried ? "carried" : TryCarriedActor(x.inst.Owner, out var mate) ? "co-" + mate : "ground")}:{x.inst.InstanceId}x{x.take}"));
@@ -343,7 +349,8 @@ namespace Survival.Core.Engine
                 RecipeId = rc.Id, Name = rc.Name, Slot = k, Minutes = rc.BaseMinutes, FinishMinute = finish, InputText = InputText(rc),
             };
             var outs = rc.Outputs.Select(kv => (cfg: _items[kv.Key], n: kv.Value)).ToList();
-            o.OutputText = string.Join("、", outs.Select(x => $"{x.cfg.Name}×{x.n}" + (x.cfg.ShelfLifeMinutes is int sl ? $"（完成起保质{Clock.Duration(sl)}）" : "")));
+            // B58（S06／S14 Q1023 选 B）：确会生成新的有保质机制成品时写「（完成时新鲜度100%）」，取代「（完成起保质{时长}）」
+            o.OutputText = string.Join("、", outs.Select(x => $"{x.cfg.Name}×{x.n}" + (x.cfg.ShelfLifeMinutes is int sl && sl > 0 ? NewOutputFreshnessText : "")));
             o.XpText = DryingXpPreview(s, rc);
             var pause = DryingPausesShelf(rc);
             o.PausesShelf = pause;
@@ -364,7 +371,7 @@ namespace Survival.Core.Engine
                 {
                     if (TryCarriedActor(inst.Owner, out var mate) && mate != GameState.PlayerId)
                         o.Sources.Add(CompanionBatchChip(ActorDisplayName(s, mate), take, ExpiryNote(s, inst)));
-                    else o.Sources.Add($"{SourcePrefix(inst)}{ItemName(inst.ItemId)}×{take}（{ExpiryNote(s, inst)}）");
+                    else o.Sources.Add($"{SourcePrefix(inst)}{ItemName(inst.ItemId)}×{take}{ExpiryParen(s, inst)}");
                 }
                 o.SourceKey = SourceKeyOf(k, src);
             }
@@ -618,7 +625,7 @@ namespace Survival.Core.Engine
                     b.Status = DryingSlot.Done;
                     b.EndMinute = s.GameMinute;
                     b.XpNote = DryingXp(s, b);
-                    var outText = string.Join("、", made.Select(i => $"{ItemName(i.ItemId)}×{i.Count}（{ExpiryNote(s, i)}）"));
+                    var outText = string.Join("、", made.Select(i => $"{ItemName(i.ItemId)}×{i.Count}{ExpiryParen(s, i)}"));
                     Emit(s, GameEventKind.FacilityDone, $"{ZoneName(s, place)}晾制架工位{b.Slot + 1}：{outText}晾好了，留在这一位，回到当地取出；{b.XpNote}。", null, new[] { DryingSlotHighlight(place, b.Slot) });
                 }
             }
@@ -718,7 +725,7 @@ namespace Survival.Core.Engine
                 v.RecipeName = rc.Name;
                 v.DoneMinutes = b.DoneMinutes;
                 v.RequiredMinutes = b.RequiredMinutes;
-                v.Contents = items.Select(i => $"{ItemName(i.ItemId)}×{i.Count}（{ExpiryNote(s, i)}）").ToList();
+                v.Contents = items.Select(i => $"{ItemName(i.ItemId)}×{i.Count}{ExpiryParen(s, i)}").ToList();
                 v.CollapsedTitle = DryingCollapsedTitle(s, place, k);
                 v.XpText = DryingXpNote(s, b);
                 switch (b.Status)

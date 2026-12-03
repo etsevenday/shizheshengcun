@@ -398,7 +398,7 @@
                                         <div class="sq-inputs" data-station-inputs>
                                             @foreach (var inp in e.StationBatchInputs(s, zonePlace, sbItem))
                                             {
-                                                <FacilityItemCard Item="inp" Status="@(inp.ShelfPausedMinutes is int r ? GameEngine.ShelfPausedText(r) : null)" />
+                                                <FacilityItemCard Item="inp" Status="@(inp.ShelfPausedMinutes != null ? GameEngine.FreshnessLine(s, inp) : null)" />
                                             }
                                         </div>
                                     </div>
@@ -781,7 +781,7 @@ else
     private string BatchText(ItemInstance b, int n)
     {
         var where = b.IsCarried ? "随身" : "地面";
-        var fresh = b.ShelfPausedMinutes != null ? " · " + Ui.FreshOf(G.E, G.S, b) : b.ExpiresAt.HasValue ? " · " + Ui.Fresh(b.ExpiresAt.Value - G.S.GameMinute) : "";   // B51a Q724
+        var fresh = Ui.Dot(Ui.FreshOf(G.E, G.S, b));   // B58（S08 Q1000「制作预览与相关清单中的保质信息按Q1000显示百分比」）：取代「{n}小时后腐败」「保质暂停，剩余{时长}」
         return $"{where}×{n}{fresh}";
     }
 

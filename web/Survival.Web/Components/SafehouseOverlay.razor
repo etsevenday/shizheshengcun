@@ -126,8 +126,7 @@
     private string ExpiryText(ItemInstance it)
     {
         if (!it.ExpiresAt.HasValue) return "";
-        if (it.ShelfPausedMinutes is int r && !G.E.IsSpoiled(G.S, it)) return " · " + GameEngine.ShelfPausedText(r);   // B51a Q724
-        return G.E.IsSpoiled(G.S, it) ? " · 已腐败" : $" · 剩{Clock.Duration(it.ExpiresAt.Value - G.S.GameMinute)}";
+        return Ui.Dot(Ui.FreshOf(G.E, G.S, it));   // B58（S06 Q1000）：柜内保质写「新鲜度{n}%」，取代「剩{时长}」「保质暂停，剩余{时长}」；已腐败沿原
     }
 
     private void Take(int id, int n, string zone) => G.Instant(InstantRequest.TakeCabinet(id, n, zone));

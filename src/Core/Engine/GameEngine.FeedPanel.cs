@@ -36,7 +36,8 @@ namespace Survival.Core.Engine
         public const string LabelPortion = "本次用量：{用量}";
         public const string LabelRemaining = "当前余量：{余量}";
         public const string LabelDuration = "预计耗时：5分钟";
-        public const string LabelExpiry = "到期：{截止}";
+        /// <summary>B58（S12／S06／S14 Q1027 选 A）：喂食面板的选中与统计行等单独标签用「新鲜度{n}%」，取代合同 labels.expiry「到期：{截止}」。</summary>
+        public const string LabelExpiry = "新鲜度{n}%";
         public const string LabelBlocked = "不可用：{原因}";
         public const string LabelOverflow = "超出上限的部分不会增加。";
         public const string RowFood = "{出物人}的随身物品 · {物品}×{总份数} · 批次#{实例号}{截止段}";
@@ -93,7 +94,8 @@ namespace Survival.Core.Engine
     {
         public const string Single = "{物名}";
         public const string Stack = "{物名}×{数量}";
-        public const string FreshSuffix = "（保质到{截止}）";
+        /// <summary>B58（S06 Q1000「同伴随身…可写“野果×3（新鲜度75%）”」）：取代合同 companionRows.freshSuffix「（保质到{截止}）」。</summary>
+        public const string FreshSuffix = "（新鲜度{n}%）";
         public const string SpoiledSuffix = "（已腐败）";
         public const string Pot = "{锅名}（{锅内水况}，食材{已占槽}/{总槽}）";
         public const string Canteen = "{壶名}（{壶内水况}）";
@@ -305,7 +307,7 @@ namespace Survival.Core.Engine
             {
                 var item = ("物品", ItemName(i.ItemId));
                 var count = ("总份数", i.Count.ToString());
-                var expiry = ("截止段", i.ExpiresAt is int at ? " · " + FeedExpiry(at) : "");
+                var expiry = ("截止段", FreshnessPercent(s, i) is int fp ? " · " + FeedExpiry(fp) : "");   // B58（Q1027）：无保质机制省去
                 row.Kind = pot != null ? FeedSourceKind.PotFood : FeedSourceKind.Food;
                 row.Text = pot != null
                     ? FeedCopy.Fill(FeedPanelCopy.RowPotFood, who, ("锅号", pot.InstanceId.ToString()), item, count, ("实例号", id), expiry)
@@ -316,7 +318,7 @@ namespace Survival.Core.Engine
             return row;
         }
 
-        private static string FeedExpiry(int at) => FeedCopy.Fill(FeedPanelCopy.LabelExpiry, ("截止", Clock.DayTime(at)));
+        private static string FeedExpiry(int percent) => FeedCopy.Fill(FeedPanelCopy.LabelExpiry, ("n", percent.ToString()));
 
         /// <summary>
         /// 局部盘视图，每次按真实状态重算并校正 draft：来源消失或不在两人范围就清源、记 SourceCleared，绝不自动换源；
@@ -377,7 +379,7 @@ namespace Survival.Core.Engine
             v.EffectLines.Add(FeedCopy.Fill(FeedPanelCopy.LabelSource, ("出物人", ActorDisplayName(s, row.SourceActorId))));
             v.EffectLines.Add(FeedCopy.Fill(FeedPanelCopy.LabelPortion, ("用量", row.PortionText)));
             v.EffectLines.Add(FeedCopy.Fill(FeedPanelCopy.LabelRemaining, ("余量", row.RemainingText)));
-            if (row.ExpiresAt is int at) v.EffectLines.Add(FeedExpiry(at));
+            if (row.ExpiresAt != null && FindItem(s, row.InstanceId) is ItemInstance fi && FreshnessPercent(s, fi) is int fp) v.EffectLines.Add(FeedExpiry(fp));   // B58（Q1027）：统计行「新鲜度{n}%」
             v.EffectLines.Add(FeedPanelCopy.LabelDuration);
             v.StatLines = FeedStatLines(s, plan!, p.Feed!);
             v.RiskText = UseRiskText(_items[plan!.Item.LiquidId ?? plan.Item.ItemId]);
@@ -462,7 +464,7 @@ namespace Survival.Core.Engine
             return rows;
         }
 
-        /// <summary>普通行与锅内子项：“罐头×2”“野果×2（已腐败）”“罐头（保质到第3日 08:00）”；一份省略×1，无截止不加后缀；腐败物只写名称与数量（B53a Q767）。</summary>
+        /// <summary>普通行与锅内子项：“罐头×2”“野果×2（已腐败）”“罐头（新鲜度75%）”（B58 Q1000，原“（保质到{截止}）”）；一份省略×1，无保质机制不加后缀；腐败物只写名称与数量（B53a Q767）。</summary>
         public string CompanionItemLine(GameState s, ItemInstance i)
         {
             var name = InstanceName(i);
@@ -472,7 +474,7 @@ namespace Survival.Core.Engine
             // B53a（S06 文首 Q767 选 A）：腐败物名称已说明状态，不再接重复的「（已腐败）」；尚未转换的其他过期原物仍附
             if (IsSpoiledMatter(i)) return text;
             if (IsSpoiled(s, i)) return text + CompanionRowCopy.SpoiledSuffix;
-            return i.ExpiresAt is int at ? text + FeedCopy.Fill(CompanionRowCopy.FreshSuffix, ("截止", Clock.DayTime(at))) : text;
+            return FreshnessPercent(s, i) is int fp ? text + FeedCopy.Fill(CompanionRowCopy.FreshSuffix, ("n", fp.ToString())) : text;   // B58（Q1000）
         }
 
         /// <summary>“金属锅（净水100%·1000/1000毫升，食材1/2）”；水况沿 PotLabel（空锅原空态文字）。</summary>
