@@ -98,7 +98,9 @@ else
     }
     @if (loc != null && loc == s.Ground)
     {
-        var opts = e.PotRecipeOptions(s, Pot);
+        // B35a2b（S14 Q939 C／Q994；开发假设 A1）：只在火堆加工菜单锅这一层（Companions，复选框在锅食谱上方）按本机偏好让同伴补缺
+        var coOn = Companions && G.CompanionSupply;
+        var opts = e.PotRecipeOptions(s, Pot, coOn);
         <div class="pc-recipes" data-pot-recipes title="锅食谱：只用锅里的净水；投料不耗时，之后随火堆受热被动加工">
             <span class="pc-recipes-label">锅食谱</span>
             @foreach (var o in opts)
@@ -106,9 +108,14 @@ else
                 var opt = o;
                 <button type="button" class="secondary small-btn" disabled="@(!opt.Ok || busy)"
                         title="@($"{opt.Name}：{opt.InputText} → {opt.OutputText}；{opt.Note}{(opt.Ok ? $"；将取：{string.Join("、", opt.Sources)}" : string.IsNullOrEmpty(opt.Reason) ? "" : $"；现在不能做：{opt.Reason}")}")"
-                        @onclick="() => LoadRecipe(opt.ProcessId)" @onclick:stopPropagation="true">做@(opt.Name)</button>
+                        @onclick="() => LoadRecipe(opt)" @onclick:stopPropagation="true">做@(opt.Name)</button>
             }
         </div>
+        @* B35a2b（Q939 C「同页紧接原料／候选列出本次真实分配」、Q994）：已勾选且这条要用同伴时，同页写出真实分配（本人／地面沿原格式，同伴「取用{姓名}的{材料名}×{数量}」） *@
+        @foreach (var o in opts.Where(o => coOn && o.CompanionShown && o.Ok))
+        {
+            <div class="pc-recipe-why" data-pt="pot-co-take" title="@($"{o.Name}：{string.Join("、", o.Sources)}")">@o.Name：@string.Join("、", o.Sources)</div>
+        }
         @* B59a（S11 §Q1028）：锅里已有食材时锅食谱照真实合法性置灰，不写原因句（原「锅里已有食材{n}/{n}（…），请先取出」） *@
         @foreach (var o in opts.Where(o => !o.Ok && !string.IsNullOrEmpty(o.Reason)))
         {
@@ -216,7 +223,16 @@ else
 
     private void TakeWater(ItemInstance w) => Track(G.Instant(InstantRequest.Decant(w.InstanceId, ItemInstance.Carried, 1)));
 
-    private void LoadRecipe(string processId) => Track(G.Instant(InstantRequest.LoadPotRecipe(processId, Pot.InstanceId)));
+    private void LoadRecipe(PotRecipeOption opt)
+    {
+        var req = InstantRequest.LoadPotRecipe(opt.ProcessId, Pot.InstanceId);
+        // B35a2b（Q596）：这条按同伴补缺时带授权与所见分配签名，内核确认时原子重验
+        if (Companions && G.CompanionSupply && opt.CompanionShown) { req.UseCompanions = true; req.SupplyKey = opt.SupplyKey; }
+        Track(G.Instant(req));
+    }
+
+    /// <summary>B35a2b（Q939 C）：本卡在火堆加工菜单锅这一层（同页有「允许使用同伴的材料」）——锅食谱按本机偏好让同伴补缺。</summary>
+    [Parameter] public bool Companions { get; set; }
 
     private static void Key(KeyboardEventArgs ev, Action act)
     {

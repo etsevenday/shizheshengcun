@@ -373,12 +373,15 @@ public sealed partial class GameSession
     public const string WoodItemId = "wood";
 
     /// <summary>明确目标下这份来源的最大可提交量与原因（同源预演：工位 MaxPutInFire(明确位)、锅 MaxFill／MaxPutFood）。</summary>
-    public int FireMenuMaxFor(ItemInstance it, int? slot, ItemInstance? pot, out string? why)
+    public int FireMenuMaxFor(ItemInstance it, int? slot, ItemInstance? pot, out string? why) => FireMenuMaxFor(it, slot, pot, out why, CompanionSupply);
+
+    /// <summary>B35a2b（Q991）：同上；companions 为按已勾选“允许使用同伴的材料”预演（合格同伴随身的来源也可放）。</summary>
+    public int FireMenuMaxFor(ItemInstance it, int? slot, ItemInstance? pot, out string? why, bool companions)
     {
         // BM5b2（Q642）：可堆叠来源按同组合计份数（与提交时的同组配批同源）
         int? avail = E.Groupable(it) ? E.GroupCount(S, it) : null;
-        if (pot != null) return E.IsLiquid(it) ? E.MaxFill(S, it, pot, out why, avail) : E.MaxPutFood(S, it, pot, out why, avail);
-        if (slot is int k) return E.MaxPutInFire(S, it, out why, k, GameEngine.NullIfPlace(FireMenu?.FireKey));
+        if (pot != null) return E.IsLiquid(it) ? E.MaxFill(S, it, pot, out why, avail) : E.MaxPutFood(S, it, pot, out why, avail, companions);
+        if (slot is int k) return E.MaxPutInFire(S, it, out why, k, GameEngine.NullIfPlace(FireMenu?.FireKey), companions);
         why = null;
         return 0;
     }
@@ -539,7 +542,7 @@ public sealed partial class GameSession
         if (m.SourceId is int sid)
         {
             var src = E.FindItem(S, sid);
-            if (src == null || !(src.IsCarried || src.Owner == m.Ground))
+            if (src == null || !(src.IsCarried || src.Owner == m.Ground || (CompanionSupply && E.IsCompanionSupplyOwner(S, src.Owner, out _))))
             {
                 m.SourceId = null;
                 if (passive) m.Lost = GameEngine.ContentChangedText;

@@ -2362,7 +2362,7 @@ public sealed partial class GameSession
         // B57a（Q981）：按此刻操作的那一座火堆（投料盘／加工菜单／右栏选中）
         var fk = FireKeyNow;
         if (_charcoalCache.ver == Version && _charcoalCache.loc == fk && _charcoalCache.info != null) return _charcoalCache.info;
-        var info = E.CharcoalLoadPreview(S, fk);
+        var info = E.CharcoalLoadPreview(S, fk, CompanionSupply);   // B35a2b（Q939 C）：按本机偏好（复选框显示时才生效）
         _charcoalCache = (Version, fk, info);
         return info;
     }
@@ -2393,7 +2393,10 @@ public sealed partial class GameSession
         var before = menu ? E.FireSlots(S, fk).Select(x => x?.InstanceId).ToList() : null;
         _fireMenuOwnPut = menu;
         ActionResult res;
-        try { res = Instant(InstantRequest.LoadCharcoal(shown.Plan).AtFire(GameEngine.NullIfPlace(fk))); }
+        // B35a2b（Q939 C）：所见明细里有同伴那堆时带授权，内核按明细逐堆重验
+        var charcoalReq = InstantRequest.LoadCharcoal(shown.Plan).AtFire(GameEngine.NullIfPlace(fk));
+        charcoalReq.UseCompanions = shown.Plan.Picks.Any(pk => pk.Actor != null);
+        try { res = Instant(charcoalReq); }
         finally { _fireMenuOwnPut = false; }
         if (res.Ok && before != null && Panel == FireMenuPanel)
         {
@@ -2403,7 +2406,7 @@ public sealed partial class GameSession
         }
         if (!res.Ok && Pop is { Kind: "charcoal" } p)
         {
-            _charcoalShown = (p, E.CharcoalLoadPreview(S, FireKeyNow));
+            _charcoalShown = (p, E.CharcoalLoadPreview(S, FireKeyNow, CompanionSupply));
             Notify();
         }
         return res;

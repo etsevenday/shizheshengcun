@@ -196,6 +196,11 @@
                     <HelpBadge Target="charcoal" OnOpen="G.OpenPopBadgeHelp" />
                 </HeadExtra>
                 <ChildContent>
+                    @* B35a2b（S14 Q939 C，沿 Q596）：本人与地面不够一批、合格同伴能补齐时，材料列表上方「允许使用同伴的材料」；勾选后「将取」按真实出物人列出 *@
+                    @if (info.CompanionShown)
+                    {
+                        <CompanionSupplyBox />
+                    }
                     @* B32b（逐字稿 §1.5 Q365、P02f）：「投入木材」「剩余燃料」「工位」「耗时」逐行，按木炭操作预演取实际来源、数量、工位与燃料 *@
                     <div class="lines charcoal-lines">
                         <div title="原料只取你随身与当前地面未预留的木材（随身优先），不取队友或别处的"><span>投入木材</span><b>@(e.ItemName(info.InputId))×@(info.InputCount)（可用@(info.WoodAvailable)）</b></div>

@@ -192,7 +192,13 @@
                             <CardActions Sel="objSel" AnchorId="fm-obj" HideEnterCap="@(pot != null && m.Inner == null && src is { Show: true })" />
                             @if (pot != null && m.Inner == null)
                             {
-                                <PotCard Pot="pot" Expanded="true" OnPick="sel => G.FireMenuPickInner(sel)" />
+                                @* B35a2b（S14 Q939 C、Q991 A；开发假设 A1）：锅页一个「允许使用同伴的材料」——放入食材有合格同伴候选（Q991），或某条锅食谱本人与地面不够、
+                                   同伴能补齐（Q596）其一即显示；放在锅食谱与原料来源上方，勾选后锅食谱按同伴补缺、来源区按人列同伴分组 *@
+                                @if (src is { CoShown: true } || e.PotRecipeOptions(s, pot, false).Any(o => o.CompanionShown))
+                                {
+                                    <CompanionSupplyBox />
+                                }
+                                <PotCard Pot="pot" Expanded="true" Companions="true" OnPick="sel => G.FireMenuPickInner(sel)" />
                             }
                         </div>
                     }
@@ -311,6 +317,10 @@
         public int Parsed;
         public string? Reason;
         public bool Show;
+        /// <summary>B35a2b（Q991）：本次目标（或主层任一合法落点）有至少一件合格同伴候选——显示「允许使用同伴的材料」。</summary>
+        public bool CoShown;
+        /// <summary>B35a2b（Q991／Q993）：已勾选时按同伴（编队顺序）分组的合格候选，列在随身、地面之后。</summary>
+        public List<(string Name, List<Row> Rows)> Mates = new();
     }
 
     private Src SourceState(string fk, int? slot, ItemInstance? pot, bool busy)
@@ -348,8 +358,36 @@
             if (!taken) why = G.FireMenuBlockWhy(it);
             rows.Add(new Row(it, why, grouped.Contains(it.InstanceId) ? G.FireMenuSourceKey(it) : $"i:{it.InstanceId}", count));
         }
+        // B35a2b（S14 Q939 C、Q991 A、Q993 A）：合格同伴随身里能投向本次目标的食材／整锅（不含水，Q939 不跨同伴补水）——有就显示复选框；
+        // 勾选后按人分组列在随身、地面之后，本人也有同种时仍可明确选同伴那件；一次放物只从所选来源组取
+        var coHeads = new List<(ItemInstance head, int count)>();
+        var coSeen = new HashSet<int>();
+        foreach (var it in s.Items.Where(i => e.IsCompanionSupplyOwner(s, i.Owner, out _) && !e.IsLiquid(i) && i.Count > 0 && e.CompanionItemUsable(s, i))
+                     .OrderBy(i => i.ItemId).ThenBy(i => GameEngine.EffectiveExpiry(s, i) ?? int.MaxValue).ThenBy(i => i.InstanceId))
+        {
+            if (coSeen.Contains(it.InstanceId)) continue;
+            if (e.Groupable(it))
+            {
+                var grp = e.GroupOf(s, it).Where(g => e.CompanionItemUsable(s, g)).ToList();
+                foreach (var g in grp) coSeen.Add(g.InstanceId);
+                if (grp.Count > 0) coHeads.Add((grp[0], grp.Sum(g => g.Count)));
+            }
+            else { coSeen.Add(it.InstanceId); coHeads.Add((it, it.Count)); }
+        }
+        bool CoOk(ItemInstance it) => hasTarget
+            ? !taken && G.FireMenuMaxFor(it, slot, pot, out var cw, true) > 0 && cw == null
+            : e.MaxPutInFire(s, it, out _, null, GameEngine.NullIfPlace(fk), true) > 0 || (firePot != null && e.MaxPutFood(s, it, firePot, out _, null, true) > 0);
+        var coCands = coHeads.Where(x => CoOk(x.head)).ToList();
+        var mates = new List<(string Name, List<Row> Rows)>();
+        if (G.CompanionSupply)
+            foreach (var actor in e.CompanionSuppliers(s))
+            {
+                var mine = coCands.Where(x => x.head.Owner == ItemInstance.CarriedOwner(actor))
+                    .Select(x => new Row(x.head, null, G.FireMenuSourceKey(x.head), x.count)).ToList();
+                if (mine.Count > 0) mates.Add((GameEngine.CompanionGroupTitle(e.ActorDisplayName(s, actor)), mine));
+            }
         var srcIt = m.SourceId is int sid ? e.FindItem(s, sid) : null;
-        if (srcIt != null && !(srcIt.IsCarried || srcIt.Owner == m.Ground)) srcIt = null;
+        if (srcIt != null && !(srcIt.IsCarried || srcIt.Owner == m.Ground || (G.CompanionSupply && e.IsCompanionSupplyOwner(s, srcIt.Owner, out _)))) srcIt = null;
         string? srcWhy = null;
         var max = srcIt != null && hasTarget && !taken ? MaxFor(srcIt, slot, pot, out srcWhy) : 0;
         if (busy) srcWhy = "行动进行中，暂不能整理物品";
@@ -371,7 +409,9 @@
                 : srcWhy != null ? srcWhy
                 : max <= 0 ? GameEngine.NoQtyText
                 : !qtyOk ? GameEngine.QtyRangeText(max) : null,
-            Show = rows.Count > 0 || srcIt != null,
+            Show = rows.Count > 0 || srcIt != null || coCands.Count > 0,
+            CoShown = coCands.Count > 0,
+            Mates = mates,
         };
     }
 
@@ -382,7 +422,12 @@
         var m = G.FireMenu!;
         <section class="fm-src" aria-label="@GameEngine.SourceTitle">
             <h3>@GameEngine.SourceTitle</h3>
-            @foreach (var (label, list) in new[] { (GameEngine.SourceCarried, st.Carried), (GameEngine.SourceGround, st.Ground) })
+            @* B35a2b（Q991）：加工位层的复选框在来源列表上方（锅这一层已放在锅食谱上方，这里不重复） *@
+            @if (st.CoShown && st.Pot == null)
+            {
+                <CompanionSupplyBox />
+            }
+            @foreach (var (label, list) in new[] { (GameEngine.SourceCarried, st.Carried), (GameEngine.SourceGround, st.Ground) }.Concat(st.Mates.Select(x => (x.Name, x.Rows))))
             {
                 if (list.Count == 0) continue;
                 <div class="fm-src-group">
@@ -422,7 +467,7 @@
                             @* BM7a（S14 Q645）：来源行按稳定键（@key／data-src-key）渲染——重排或重建不误当消失；BM5b2（Q642）起键为来源组键（同组换了组首仍是同一行）；
                                焦点所在的行真实消失时，app.js 按原显示顺序回下一条、再上一条仍可选择的行，都没有回菜单标题（只移焦点，不选为来源） *@
                             <div @key="rk" class="fm-src-row @(on ? "on" : "")" role="button" tabindex="0" aria-pressed="@on" data-src-key="@rk"
-                                 data-peek="@peek" data-drag="@($"card:{it.Owner}|{it.ItemId}|{it.InstanceId}")" data-drag-title="@nm" data-drag-from="@label"
+                                 data-peek="@peek" data-drag="@(e.IsCompanionSupplyOwner(s, it.Owner, out _) ? null : $"card:{it.Owner}|{it.ItemId}|{it.InstanceId}")" data-drag-title="@nm" data-drag-from="@label" data-pt="@(e.IsCompanionSupplyOwner(s, it.Owner, out _) ? "fm-co-row" : null)"
                                  title="@($"{nm}×{r.Count}（{label}）：点击选为原料来源（不转移）；也可以直接拖到上面的加工位或锅")"
                                  @onclick="() => PickSource(it)" @onkeydown="ev => Key(ev, () => PickSource(it))">
                                 <span class="pc-ico">@Icons.Markup(it.ItemId)</span>
@@ -543,6 +588,8 @@
             : InstantRequest.PutInFireSlot(src.InstanceId, slot!.Value, n);
         // BM5b2（S14 Q642）：选行选的是整个来源组——提交按同组实时实物重新配批（早到期优先、末批只拆缺额），不绑定组首这一堆
         if (e.Groupable(src)) req = e.AsGroup(req, src);
+        // B35a2b（Q991）：所选来源组是合格同伴的随身——带授权，内核确认时重验资格、只从这一组取
+        if (G.CompanionSupply && e.IsCompanionSupplyOwner(G.S, src.Owner, out _)) req.UseCompanions = true;
         G.FireMenuSubmit(req);
     }
 }
