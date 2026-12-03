@@ -1571,6 +1571,11 @@ namespace Survival.Core.State
         public List<int> CookTargetItems { get; set; } = new List<int>();
         /// <summary>等待烹饪：已完成的绑定进程。</summary>
         public List<string> CookDone { get; set; } = new List<string>();
+        /// <summary>
+        /// B66（S11 D7）：单项等待「等这一项」所等那一项的物品名（开工时记下，行动名与完成回执用）；设施级全部等待与旧档为 null（读旧档仍按原全部绑定）。
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? CookSingle { get; set; }
 
         // ───── B41b 新版敌踪（R05 Q416、Q440、Q444、Q463—Q472） ─────
 

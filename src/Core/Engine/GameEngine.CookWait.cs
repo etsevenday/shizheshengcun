@@ -58,15 +58,16 @@ namespace Survival.Core.Engine
         /// 空锅、仅成品、只存放、缺水、首次受热前就会腐败的列入未纳入及原因（Q16：能取得受热保护的新鲜食材不因熟前过原期限排除）。预计时间按当前燃料模拟，并行取最晚完成；燃料不足明确说明。
         /// 只读：在副本上模拟，不推进真实时间、不改真实随机。
         /// </summary>
-        public CookWaitPlan PreviewCookWait(GameState s, string? fireKey = null)
+        public CookWaitPlan PreviewCookWait(GameState s, string? fireKey = null, string? processId = null)
         {
             // B57a（Q981）：等所选那一座（没给为当前区第一座）
             var fire = FireAt(s, fireKey ?? s.Ground);
             var loc = fire?.Key ?? s.Ground;
             var plan = new CookWaitPlan { LocationId = loc, BodyRates = Config.HourlyRates[RateKeyFor(ActionType.WaitCook)].Copy() };
             if (fire == null || fire.Place != s.Ground) { plan.Reason = "这里没有火堆"; return plan; }
-            AnalyzeCook(s, loc, null, plan);
-            plan.Reason = Validate(s, ActionRequest.WaitCook(fireKey), out _);
+            // B66（S11 D7）：单项等待开始前右栏只预估所选实际目标
+            AnalyzeCook(s, loc, null, plan, processId);
+            plan.Reason = Validate(s, processId == null ? ActionRequest.WaitCook(fireKey) : ActionRequest.WaitCookOne(fireKey, processId), out _);
             plan.Ok = plan.Reason == null;
             return plan;
         }
@@ -80,7 +81,7 @@ namespace Survival.Core.Engine
         /// <summary>
         /// 解析目标并估时：bound 为 null 时从火堆现有进程中挑选（开始前）；否则只看这些已绑定的进程（执行中/读档后按真实进度重算）。
         /// </summary>
-        private void AnalyzeCook(GameState s, string loc, IReadOnlyCollection<string>? bound, CookWaitPlan plan)
+        private void AnalyzeCook(GameState s, string loc, IReadOnlyCollection<string>? bound, CookWaitPlan plan, string? only = null)
         {
             var c = s.Clone();
             c.SuppressEnemyApproach = true;   // B41b：模拟副本里敌踪不抽、不扣、不开战
@@ -88,9 +89,12 @@ namespace Survival.Core.Engine
             SimReadDialogues(c);
             SyncFacility(c, loc);
             var fac = FireFac(c, loc)!;   // B57a：loc 为火堆键
+            // B66（S11 D7）：单项等待只取所选那一个进程，且不能是锅里纯烧水（Q1046 原 C）
             var candidates = bound != null
                 ? bound.ToList()
-                : fac.Processes.Where(p => { var t = FindItem(c, p.TargetInstanceId); return t != null && !IsSpoiled(c, t); }).Select(p => p.ProcessId).ToList();
+                : fac.Processes.Where(p => { var t = FindItem(c, p.TargetInstanceId); return t != null && !IsSpoiled(c, t); })
+                    .Where(p => only == null || (p.ProcessId == only && CookOneEligible(p)))
+                    .Select(p => p.ProcessId).ToList();
 
             // 连续供热（燃料视为充足）：谁能完成、各需多少有效分钟
             var ideal = SimCook(c, loc, candidates, infiniteFuel: true, out var idealFail);
@@ -106,7 +110,7 @@ namespace Survival.Core.Engine
                 {
                     ProcessId = pid,
                     TargetInstanceId = p?.TargetInstanceId ?? 0,
-                    Label = t == null ? pid : $"{ItemName(t.ItemId)} · {Process(p!.RecipeId).Name}",
+                    Label = t == null ? pid : only != null ? CookOneLabelOf(c, p!) : $"{ItemName(t.ItemId)} · {Process(p!.RecipeId).Name}",
                     EtaMinutes = real.TryGetValue(pid, out var m) ? m : (int?)null,
                     Done = p == null,
                 };
@@ -120,6 +124,9 @@ namespace Survival.Core.Engine
 
             // 未纳入：火堆与火堆内锅里不是目标的东西
             var targetItems = new HashSet<int>(plan.Targets.Select(t => t.TargetInstanceId));
+            // B66（S11 D7）：单项等待只说明所选这一项本身（不列同火源其他内容）
+            var onlyItems = only == null ? null
+                : new HashSet<int>(fac.Processes.Where(p => p.ProcessId == only).Select(p => p.TargetInstanceId));
             foreach (var it in FireContents(c, loc))
             {
                 var list = new List<ItemInstance> { it };
@@ -127,6 +134,7 @@ namespace Survival.Core.Engine
                 foreach (var x in list)
                 {
                     if (targetItems.Contains(x.InstanceId)) continue;
+                    if (onlyItems != null && !onlyItems.Contains(x.InstanceId)) continue;
                     var pid = fac.Processes.FirstOrDefault(p => p.TargetInstanceId == x.InstanceId)?.ProcessId;
                     string why;
                     if (IsPot(x)) why = PotLiquid(c, x.InstanceId) == null && PotFood(c, x.InstanceId).Count == 0 ? "空锅，不需要烹饪" : "锅里没有需要净化的水";
@@ -225,7 +233,20 @@ namespace Survival.Core.Engine
             if (!fac.FireLit) return "火堆未燃烧：请先点火（等待加工不会自动点火）";
             if (fac.FuelMinutes < Tick) return "火堆燃料不够下一段，请先投入木材（等待加工不会自动加木）";
             var info = new CookWaitPlan { LocationId = here };
-            AnalyzeCook(s, here, null, info);
+            AnalyzeCook(s, here, null, info, r.CookProcessId);
+            if (r.CookProcessId != null)
+            {
+                // B66（S11 D7）：「等这一项」只绑定本火源、选中的这一个加工身份；它已不在、不再适用（纯烧水、已腐败、连续供热也完不成）时不开工
+                var one = fac.Processes.FirstOrDefault(p => p.ProcessId == r.CookProcessId);
+                if (one == null || info.Targets.Count != 1) return CookOneGone;
+                plan.TargetId = here;
+                plan.Planned = info.EstimatedMinutes ?? info.NeededEffectiveMinutes;
+                plan.CookTargets = new List<string> { one.ProcessId };
+                plan.CookTargetItems = new List<int> { one.TargetInstanceId };
+                plan.CookSingle = CookOneName(s, one);
+                plan.Label = CookOneActionLabel(plan.CookSingle);
+                return null;
+            }
             if (info.Targets.Count == 0)
                 return info.Excluded.Count > 0
                     ? "火堆里没有可加工的目标：" + string.Join("；", info.Excluded.Select(x => $"{x.Label}{x.Reason}"))
@@ -266,7 +287,7 @@ namespace Survival.Core.Engine
             if (open.Count == 0)
             {
                 ClearAction(s, a);
-                Emit(s, GameEventKind.ActionCompleted, $"等待加工结束：{LocName(FirePlaceOf(loc))}火堆{a.CookTargets.Count}项加工全部完成，成品留在原位（{Clock.Duration(a.ElapsedMinutes)}）。");
+                Emit(s, GameEventKind.ActionCompleted, CookWaitDoneText(a, LocName(FirePlaceOf(loc))));
                 completed = true;
                 return true;
             }

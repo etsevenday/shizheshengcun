@@ -315,6 +315,8 @@ namespace Survival.Core.Engine
             /// <summary>B17 部署/收起的野营布或柴炉（开工锁定）。</summary>
             public ItemInstance? CampingItem;
             public List<int> CookTargetItems = new List<int>();
+            /// <summary>B66（S11 D7）：单项等待那一项的物品名；设施级等待为 null。</summary>
+            public string? CookSingle;
             /// <summary>B21：本次移动开始时提交远征的地牢（R03 D3）。</summary>
             public string? CommitDungeon;
             /// <summary>B28：给同行者吃喝（校验通过后的目标、出物人与真实对象）。</summary>
@@ -1019,6 +1021,7 @@ namespace Survival.Core.Engine
                 case ActionType.WaitCook:
                     a.CookTargets = new List<string>(p.CookTargets);
                     a.CookTargetItems = new List<int>(p.CookTargetItems);
+                    a.CookSingle = p.CookSingle;
                     break;
                 case ActionType.Ignite:
                 {

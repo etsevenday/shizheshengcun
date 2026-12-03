@@ -65,6 +65,9 @@ namespace Survival.Core.Engine
         public static ActionRequest Fuse(int instanceId) => new ActionRequest { Type = ActionType.Fuse, InstanceId = instanceId };
         /// <summary>等待当前地点火堆里全部当前可加工内容完成（S11 §9）：时长由目标动态决定，按 wait 消耗。</summary>
         public static ActionRequest WaitCook(string? fireKey = null) => new ActionRequest { Type = ActionType.WaitCook, FireId = fireKey };
+        /// <summary>B66（S11 D7）：「等这一项」——只等本火源上这一个加工进程（FacilityProcess.ProcessId）完成；同一类等待加工主行动。</summary>
+        public static ActionRequest WaitCookOne(string? fireKey, string processId) =>
+            new ActionRequest { Type = ActionType.WaitCook, FireId = fireKey, CookProcessId = processId };
         /// <summary>处理一具随身或当前地面的动物尸体（v0.5 §14）。</summary>
         public static ActionRequest Butcher(int carcassInstanceId) => new ActionRequest { Type = ActionType.Butcher, InstanceId = carcassInstanceId };
 
@@ -83,6 +86,9 @@ namespace Survival.Core.Engine
         /// 所选这一座失效时按真实原因拒绝，不改到同区另一座。
         /// </summary>
         public string? FireId { get; set; }
+
+        /// <summary>B66（S11 D7）：单项等待所绑定的加工进程 ID；null 为设施级「等待加工」（等本火源全部既定合法目标）。</summary>
+        public string? CookProcessId { get; set; }
 
         /// <summary>B57b（S09 文首 Q935、Q990）：开始／继续建造所针对的工地 ID；null 为旧开工请求（没有工地则拒绝“先放置工地并投齐材料。”）。</summary>
         public int? SiteId { get; set; }

@@ -269,7 +269,7 @@ namespace Survival.Core.Engine
             foreach (var pid in a.CookTargets.Where(p => !a.CookDone.Contains(p)).ToList())
                 if (fac != null && fac.Completed.Any(x => x.StartsWith(pid + "@"))) a.CookDone.Add(pid);
             ClearAction(s, a);
-            Emit(s, GameEventKind.ActionCompleted, $"等待加工结束：{LocName(a.TargetId)}火堆{a.CookTargets.Count}项加工全部完成，成品留在原位（{Clock.Duration(a.ElapsedMinutes)}）。");
+            Emit(s, GameEventKind.ActionCompleted, CookWaitDoneText(a, LocName(a.TargetId)));
             UpdateFlags(s);
             EnemyApproachBoundary(s);   // 行动结束边界（同原完成）
         }
