@@ -438,6 +438,70 @@ public class B66CookOneTests : BattleTestBase
         Assert.That(E.HeatSourceOf(s, root)!.Source, Is.EqualTo("柴炉"));
     }
 
+    // ───────────── 变异测试补测（MT_） ─────────────
+
+    /// <summary>
+    /// MT（D7、Q1048「按真实候选逐条列」）：锅格候选按放进锅的先后排——生肉先放（实例号大）、生块根后放，列表先生肉后生块根，不按实例号。
+    /// </summary>
+    [Test]
+    public void MT_PotCandidates_OrderByPlacement()
+    {
+        var (s, pot) = PotOnFire("clean_water", 10);
+        var root = E.CreateItems(s, "raw_root", 1, "camp").Single();
+        var meat = E.CreateItems(s, "raw_meat", 1, "camp").Single();
+        Assert.That(root.InstanceId, Is.LessThan(meat.InstanceId), "起点：生块根实例号较小");
+        Ok(E.DoInstant(s, InstantRequest.PutFoodInPot(meat.InstanceId, pot.InstanceId, 1)));
+        Ok(E.DoInstant(s, InstantRequest.PutFoodInPot(root.InstanceId, pot.InstanceId, 1)));
+        Assert.That(E.CookOneOptions(s, pot).Select(o => o.Label), Is.EqualTo(new[] { "生肉 · 水煮", "生块根 · 水煮" }));
+    }
+
+    /// <summary>MT（D7、D31-02）：已过保质期、还没受热保护的食材不出「等这一项」、没有热源行；配对：没过期的有。全部等待预演里它的原因沿原「已腐败，不再加工」。</summary>
+    [Test]
+    public void MT_ExpiredUnprotected_NoEntryNoHeat_PairFresh()
+    {
+        var s = New();
+        var fac = s.Locations["camp"].Facility;
+        fac.FireLit = true;
+        fac.FuelMinutes = 60;
+        var root = RootInSlot(s);
+        Assert.That((E.CookOneOptions(s, root).Count, E.HeatSourceOf(s, root) != null), Is.EqualTo((1, true)), "配对：新鲜的有入口与热源行");
+        root.ExpiresAt = s.GameMinute;   // 只造起点：此刻到期、未受热保护
+        Assert.That(E.IsSpoiled(s, root), Is.True, "起点核对");
+        Assert.That(E.CookOneOptions(s, root), Is.Empty);
+        Assert.That(E.HeatSourceOf(s, root), Is.Null);
+        Assert.That(E.PreviewCookWait(s).Excluded.Single(x => x.InstanceId == root.InstanceId).Reason, Is.EqualTo("已腐败，不再加工"));
+    }
+
+    /// <summary>MT（D31「能确定本座燃烧段不足、此项还不能完成时」才写燃料不足）：还需 30、约可维持正好 30 时够用，不写「燃料不足」。</summary>
+    [Test]
+    public void MT_SustainEqualsNeed_NotShort()
+    {
+        var s = New();
+        var fac = s.Locations["camp"].Facility;
+        fac.FireLit = true;
+        fac.FuelMinutes = 30;
+        var root = RootInSlot(s);
+        Assert.That(E.HeatSourceOf(s, root)!.Text, Is.EqualTo("热源：火堆 · 还需受热30分钟 · 当前热源约可维持30分钟"));
+    }
+
+    /// <summary>
+    /// MT（D7「开始前右栏只预估所选实际目标」、Q1158 暂用 A）：锅食谱单项预演行用「{成品名} · {工序}」；设施级预演行沿原「{原料名} · {工序}」。开工后绑定目标物品为第一份主食材。
+    /// </summary>
+    [Test]
+    public void MT_PreviewLabels_SingleUsesProductName_FullKeepsOriginal()
+    {
+        var (s, pot) = PotOnFire("clean_water", 10);
+        E.DebugLearnAllKnowledge(s);
+        s.Skills["cooking"].Level = 5;
+        E.DebugPotRecipeKit(s);
+        Ok(E.DoInstant(s, InstantRequest.LoadPotRecipe("pot_hardtack", pot.InstanceId)));
+        var p = E.AllProcesses(s).Single(x => x.InputInstanceIds != null);
+        Assert.That(E.PreviewCookWait(s, null, p.ProcessId).Targets.Single().Label, Is.EqualTo("远行硬饼 · 烘制"));
+        Assert.That(E.PreviewCookWait(s).Targets.Single(t => t.ProcessId == p.ProcessId).Label, Is.EqualTo("谷物 · 烘制"));
+        Start(s, ActionRequest.WaitCookOne(null, p.ProcessId));
+        Assert.That(s.Main!.CookTargetItems, Is.EqualTo(new[] { p.TargetInstanceId }), "存档里的绑定目标物品与进程同序");
+    }
+
     // ───────────── 文案对逐字稿 ─────────────
 
     /// <summary>R405：本批玩家文字与逐字稿原文一致（逐字稿 2026-11-19 D4—D10、2026-11-20 D25–D31）。</summary>
