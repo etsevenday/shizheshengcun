@@ -73,7 +73,7 @@ public partial class GameSession
     /// <summary>工地页某项材料点「投入材料」：可投上限 ≥1 时打开数量窗（默认 1）；不能投时不打开（按钮本身置灰并写原因）。</summary>
     public void AskSiteInvest(string itemId)
     {
-        if (SiteViewNow is not { } v || E.SiteInvestMax(S, v.Id, itemId) < 1) return;
+        if (SiteViewNow is not { } v || E.SiteInvestMax(S, v.Id, itemId, CompanionSupply) < 1) return;
         SiteQtyItem = itemId;
         SiteQtyText = "1";
         Notify();
@@ -90,7 +90,8 @@ public partial class GameSession
     {
         if (SiteViewNow is not { } v || SiteQtyItem is not string item) return ActionResult.Fail(GameEngine.SiteMissingText);
         SiteQtyItem = null;
-        return EngineDo(() => E.InvestSite(S, v.Id, item, count, Guid.NewGuid().ToString("N")));
+        // B35a2b（Q1016）：按本机偏好授权（内核只在该工地显示复选框时才动同伴物）
+        return EngineDo(() => E.InvestSite(S, v.Id, item, count, Guid.NewGuid().ToString("N"), CompanionSupply));
     }
 
     /// <summary>「开始建造／继续建造」：带这处工地开工（单人原速度，开工后工地页留在中央进度浮窗下）。</summary>
@@ -127,7 +128,7 @@ public partial class GameSession
             if (_chain.Count == 0) _chainAt = null;
             if (next == null && Selected.Kind == SelectionKind.None) DetailTab = DetailTab.Character;
         }
-        if (SiteQtyItem is string item && (SiteViewNow is not { } v || E.SiteInvestMax(S, v.Id, item) < 1)) SiteQtyItem = null;
+        if (SiteQtyItem is string item && (SiteViewNow is not { } v || E.SiteInvestMax(S, v.Id, item, CompanionSupply) < 1)) SiteQtyItem = null;
         if (SitePickRecipe is string r && (Panel != "craft" || E.SitesForRecipeHere(S, r).Count < 2)) SitePickRecipe = null;
     }
 }

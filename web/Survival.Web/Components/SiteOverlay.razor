@@ -31,11 +31,17 @@ else if (Part == "center")
             <button class="secondary" data-pt="site-close" @onclick="Close">@G.PanelCloseLabel<EscCap On="@(G.EscOwner == EscOwner.Panel && G.SiteQtyItem == null)" /></button>
         </div>
         <div class="sub-body site-body" data-wheel="y">
+            @* B35a2b（S14 Q1016 A，合同 b35a2b-q1016 siteInput）：工地材料列表上方「允许使用同伴的材料」——任一尚缺材料有至少一份合格同伴来源即显示，
+               不要求凑齐；勾选后各项「投入材料」把合格同伴数量加到上限（本人随身→当前地面→同伴最临期批次）。拖卡路径仍只认被拖的本人／地面那张卡 *@
+            @if (e.SiteCompanionShown(s, v.Id))
+            {
+                <CompanionSupplyBox />
+            }
             <div class="site-mats">
                 @foreach (var m in v.Materials)
                 {
                     var item = m.ItemId;
-                    var why = e.SiteInvestBlocked(s, v.Id, item);
+                    var why = e.SiteInvestBlocked(s, v.Id, item, G.CompanionSupply);
                     <div class="site-mat @(m.Full ? "full" : "")" data-pt="site-mat" data-item="@item">
                         <span class="ir-icon">@Icons.Markup(item)</span>
                         <b data-pt="site-mat-line">@m.Line</b>
@@ -59,7 +65,7 @@ else if (Part == "center")
     </div>
     @if (G.SiteQtyItem is string qi)
     {
-        var max = e.SiteInvestMax(s, v.Id, qi);
+        var max = e.SiteInvestMax(s, v.Id, qi, G.CompanionSupply);
         var n = ParseQty();
         var invalid = n < 1 || n > max;
         <div class="modal-back" @onclick="G.CancelSiteInvest">

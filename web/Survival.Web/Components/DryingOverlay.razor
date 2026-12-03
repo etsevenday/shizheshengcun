@@ -113,7 +113,7 @@
                 <h3>@(pick is int p0 ? $"投到{CardStates.DryingSlotName(p0)}：选食谱" : "选食谱（默认投到第一个空位，也可先在上面选一位）")</h3>
                 @foreach (var rc in recipes)
                 {
-                    var o = e.DryingPreview(s, rc.Id, pick);
+                    var o = e.DryingPreview(s, rc.Id, pick, G.CompanionSupply);
                     var id = rc.Id;
                     var slotText = o.Slot >= 0 ? CardStates.DryingSlotName(o.Slot) : "没有空位";
                     <div class="sh-row dry-option @(o.Ok ? "" : "missing")" data-dry-recipe="@id">
@@ -122,9 +122,19 @@
                             <b>@rc.Name</b>
                             <span class="muted">@o.InputText → @o.OutputText · 被动@(Clock.Duration(o.Minutes))</span>
                         </div>
+                        @* B35a2b（S14 Q794、Q800）：来源区上方「允许使用同伴的材料」（沿 Q596 出现条件）；勾选后同伴批在本人／地面之后逐人逐真批
+                           「{姓名}×{n} · {保质}」（只读，不能手选），其下再列分配句「取用{姓名}的{材料名}×{数量}」 *@
+                        @if (o.CompanionShown)
+                        {
+                            <CompanionSupplyBox />
+                        }
                         @if (o.Ok)
                         {
                             <div class="tiny">投到@(slotText)，预计@(Clock.DayTime(o.FinishMinute))完成；会取：@for (var i = 0; i < o.Sources.Count; i++) {@(i > 0 ? "、" : "")<span class="dry-src">@o.Sources[i]</span>}</div>
+                            @foreach (var ct in o.CompanionTexts)
+                            {
+                                <div class="tiny" data-pt="dry-co-take">@ct</div>
+                            }
                         }
                         else
                         {
@@ -232,13 +242,14 @@
     private void Load(string recipeId, int slot)
     {
         var key = _confirmKey;
-        var r = G.EngineDo(() => G.E.StartDrying(G.S, recipeId, slot >= 0 ? slot : null, Guid.NewGuid().ToString("N"), key));
+        // B35a2b（Q794）：按本机偏好授权（内核只在显示复选框时才动同伴物，原子重验失败「材料来源已变化，请重新确认。」）
+        var r = G.EngineDo(() => G.E.StartDrying(G.S, recipeId, slot >= 0 ? slot : null, Guid.NewGuid().ToString("N"), key, key?.Contains(":co-") == true || key?.Contains(",co-") == true || key?.Contains("|co-") == true));
         if (r.Ok)
         {
             _confirm = null;
             G.DryingPickSlot = null;
         }
-        else if (r.Reason != GameEngine.DryingPreviewChanged) _confirm = null;   // 预览变了：留在确认处，显示新预览与“重新确认”
+        else if (r.Reason != GameEngine.DryingPreviewChanged && r.Reason != GameEngine.CompanionSupplyChangedText) _confirm = null;   // 预览变了：留在确认处，显示新预览与“重新确认”
     }
 
     /// <summary>B51c2a2（Q778）：「全部取出」带渲染时的整座计划快照戳，请求号按戳；计划变了由内核回「物品已变，请重选。」。</summary>
