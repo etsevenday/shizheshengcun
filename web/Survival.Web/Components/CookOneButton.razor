@@ -12,7 +12,8 @@
 {
     var single = opts.Count == 1 ? opts[0] : null;
     string? why = null;
-    if (single != null)
+    // 行动推进中（进度浮窗盖着）按钮本就不可点，不再逐段重算单项预演
+    if (single != null && !G.Running)
     {
         var plan = G.CookWaitPreview(single.FireKey, single.ProcessId);
         why = plan.Ok ? null : plan.Reason;
@@ -30,8 +31,8 @@
                 @foreach (var o in opts)
                 {
                     var opt = o;
-                    var plan = G.CookWaitPreview(opt.FireKey, opt.ProcessId);
-                    var rowWhy = plan.Ok ? null : plan.Reason;
+                    var plan = G.Running ? null : G.CookWaitPreview(opt.FireKey, opt.ProcessId);
+                    var rowWhy = plan == null || plan.Ok ? null : plan.Reason;
                     <button type="button" class="secondary cook-pick-row" data-pt="cook-pick-row" disabled="@(rowWhy != null || _starting || G.Running)" title="@rowWhy"
                             @onmouseenter="() => HoverOne(opt)" @onfocus="() => HoverOne(opt)" @onmouseleave="Unhover" @onblur="Unhover"
                             @onclick="() => Start(opt)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@opt.Label</button>
