@@ -82,7 +82,7 @@ public class B35a2bCompanionSupplyTests : TestBase
         Assert.That(GameEngine.CompanionSupplyChangedText, Is.EqualTo(Changed), "S14 Q596");
         Assert.That(GameEngine.CompanionAvailText(2), Is.EqualTo("同伴可用2"), "S14 Q596“同伴可用{数量}”");
         Assert.That(GameEngine.CompanionBatchChip("林青", 1, "保质到第2日 06:00"), Is.EqualTo("林青×1 · 保质到第2日 06:00"), "S14 Q800“{姓名}×{n} · {保质}”");
-        Assert.That(GameEngine.CompanionSupplyHelpText, Does.StartWith("在制造或设施工作区，若同伴材料能补齐缺口，可勾选‘允许使用同伴的材料’。"), "S14 Q596 系统说明新增句");
+        Assert.That(GameEngine.CompanionSupplyHelpText, Does.StartWith("在手工制作或设施工作区，若同伴材料能补齐缺口，可勾选‘允许使用同伴的材料’。"), "S14 Q596 系统说明新增句");
         // Q1018：预览省去中止去向提醒——内核不再有这句
         Assert.That(SourceText.Code(Path.Combine(SourceText.Root(), "src", "Core", "Engine", "GameEngine.CompanionSupply.cs")),
             Does.Not.Contain("中止后留在{地点}地面").And.Not.Contain((string)Q1019["snippets"]!["omitCompanionInterruptionNote"]!));

@@ -393,6 +393,6 @@ public class B35a2bCompanionSupplyUiTests : WebTestBase
     public void Help_CraftEntry_HasCompanionParagraph()
     {
         var paras = HelpCatalog.Topics.SelectMany(t => t.Entries).Select(x => x.Paragraphs(E, S).ToList()).Single(p => p.Contains(GameEngine.CompanionSupplyHelpText));
-        Assert.That(paras.Last(), Does.StartWith("在制造或设施工作区，若同伴材料能补齐缺口，可勾选‘允许使用同伴的材料’。"));
+        Assert.That(paras.Last(), Does.StartWith("在手工制作或设施工作区，若同伴材料能补齐缺口，可勾选‘允许使用同伴的材料’。"));
     }
 }

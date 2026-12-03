@@ -91,7 +91,7 @@ namespace Survival.Core.Engine
         /// <summary>Q1019 selectPatchKitHint。</summary>
         public const string PatchKitHintText = "选择修补包（不选则默认用能恢复最多、消耗最少的一包）";
         /// <summary>Q596 系统说明新增句（原样）。</summary>
-        public const string CompanionSupplyHelpText = "在制造或设施工作区，若同伴材料能补齐缺口，可勾选‘允许使用同伴的材料’。优先使用你和当前地面的材料，同伴只补不足部分，先取最快到期的有效批次。实际开工才转移并预留同伴材料；取消或中止后，未消耗的同伴材料留在原工作地点地面。勾选会长期保留，直到手动取消。";
+        public const string CompanionSupplyHelpText = "在手工制作或设施工作区，若同伴材料能补齐缺口，可勾选‘允许使用同伴的材料’。优先使用你和当前地面的材料，同伴只补不足部分，先取最快到期的有效批次。实际开工才转移并预留同伴材料；取消或中止后，未消耗的同伴材料留在原工作地点地面。勾选会长期保留，直到手动取消。";
 
         // ───────────── 供料者与来源 ─────────────
 
