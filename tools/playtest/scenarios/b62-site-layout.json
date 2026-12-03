@@ -1,0 +1,27 @@
+{
+  "desc": "B62 工地页材料槽与「材料来源」能不能看全（试玩发现，先红）。有同伴时工地页多一行「允许使用同伴的材料」，材料槽区只剩很矮的一条纵滚区：1280x720 下槽里的「木材 0/4」与「投入材料」被下方「自动填充」一行盖住，点槽展开的「材料来源」整块在滚动区外看不见；1600x900 只露出半行「材料来源」；1920x1080 最后一组也被切掉一截。期望：打开工地页时每个槽的材料名、数量与「投入材料」完整可见，点未满槽后展开的「材料来源」（还缺、当前可补、各组）完整可见。来源：doc/开发记录/B62 工地自动填充与来源概况.md（B62.1 R386、R351）；S09 D26；Q1169 A（在槽下方展开）",
+  "batch": "B62",
+  "fixture": "companion-supply",
+  "steps": [
+    { "use": "continue" },
+    { "key": "c" },
+    { "click": "[data-tab=build]" },
+    { "click": "[data-recipe=shelter]" },
+    { "click": "pt=site-place" },
+    { "key": "Escape", "while": "[data-recipe]", "max": 3 },
+    { "click": "pt=site-card" },
+    { "expect": "pt=site-panel >> pt=co-supply", "label": "有同伴复选框（最挤的情形）" },
+    { "shot": "site-open", "mask": [".sl-now", ".event"] },
+    { "expect": "pt=site-autofill", "inView": true },
+    { "expect": "[data-pt=site-mat][data-item=wood] >> pt=site-slot-art", "inView": true, "label": "木材槽图可见", "optional": true },
+    { "expect": "[data-pt=site-mat][data-item=wood] >> pt=site-mat-line", "inView": true, "label": "木材槽「木材 0/4」完整可见" },
+    { "expect": "[data-pt=site-mat][data-item=wood] >> pt=site-invest", "inView": true, "label": "木材槽「投入材料」完整可见" },
+    { "expect": "[data-pt=site-mat][data-item=fiber] >> pt=site-mat-line", "inView": true },
+    { "expect": "[data-pt=site-mat][data-item=fiber] >> pt=site-invest", "inView": true },
+    { "click": "[data-pt=site-mat][data-item=wood] >> pt=site-mat-line", "label": "点木材槽展开材料来源" },
+    { "shot": "src-open", "mask": [".sl-now", ".event"] },
+    { "expect": "[data-pt=site-src][data-item=wood] >> .site-src-title", "inView": true, "label": "「材料来源」标题可见" },
+    { "expect": "[data-pt=site-src][data-item=wood] >> pt=site-src-fill", "inView": true, "label": "「当前可补4」可见" },
+    { "expect": "[data-pt=site-src][data-item=wood] >> pt=site-src-group", "nth": 1, "inView": true, "label": "最后一组「同伴×2」可见" }
+  ]
+}

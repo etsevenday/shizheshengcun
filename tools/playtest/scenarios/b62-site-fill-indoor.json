@@ -1,0 +1,33 @@
+{
+  "desc": "B62 安全屋屋内工地的材料来源组名（Q1171 暂用 A「屋内地面×{n}」）。临时营地安全屋屋内，地面放一批物资后放置屋内火堆工地（石块4、木材2）：石块槽「还缺4」「当前可补4」「屋内地面×4」，木材槽「屋内地面×2」；屋内自动填充照常投入。来源：doc/开发记录/B62 工地自动填充与来源概况.md（B62.1 R351、暂用文案 2）",
+  "batch": "B62",
+  "fixture": "house-bed",
+  "steps": [
+    { "use": "continue" },
+    { "key": "Escape", "until": "text==保存并返回标题", "max": 6 },
+    { "click": "text==调试：在当前地面放一批物资" },
+    { "key": "Escape", "while": "text==保存并返回标题", "max": 3 },
+    { "expect": "pt=shelf-ground", "text": "屋内地面", "label": "起点核对：人在屋内" },
+    { "key": "c" },
+    { "click": "[data-tab=build]" },
+    { "click": "[data-recipe=safehouse_fire]" },
+    { "click": "pt=site-place" },
+    { "key": "Escape", "while": "[data-recipe]", "max": 3 },
+    { "click": "pt=site-card" },
+    { "expect": "pt=site-title", "textIs": "火堆工地", "label": "Q1012 设施名写火堆（B57b）" },
+    { "eval": "[...document.querySelectorAll('[data-pt=site-mat-line]')].map(e => e.textContent.trim()).join('|')", "equals": "石块 0/4|木材 0/2" },
+    { "click": "[data-pt=site-mat][data-item=stone] >> pt=site-mat-line" },
+    { "expect": "[data-pt=site-src][data-item=stone] >> pt=site-src-short", "textIs": "还缺4" },
+    { "expect": "[data-pt=site-src][data-item=stone] >> pt=site-src-fill", "textIs": "当前可补4" },
+    { "eval": "[...document.querySelectorAll('[data-pt=site-src][data-item=stone] [data-pt=site-src-group]')].map(e => e.textContent.trim()).join('|')", "equals": "屋内地面×4", "label": "Q1171 暂用 A「屋内地面×{n}」" },
+    { "click": "[data-pt=site-mat][data-item=wood] >> pt=site-mat-line" },
+    { "eval": "[...document.querySelectorAll('[data-pt=site-src][data-item=wood] [data-pt=site-src-group]')].map(e => e.textContent.trim()).join('|')", "equals": "屋内地面×2" },
+    { "expectNoText": "当前地面×", "in": "pt=site-panel" },
+    { "eval": "(e => (e && e.scrollIntoView({ block: 'center' }), true))(document.querySelector('[data-pt=site-src][data-item=wood]'))" },
+    { "shot": "indoor-src", "mask": [".sl-now", ".event"] },
+    { "click": "pt=site-autofill" },
+    { "expectText": "已投入石块×4、木材×2。" },
+    { "eval": "[...document.querySelectorAll('[data-pt=site-mat-line]')].map(e => e.textContent.trim()).join('|')", "equals": "石块 4/4|木材 2/2" },
+    { "expect": "pt=site-autofill-why", "textIs": "已投齐。" }
+  ]
+}
