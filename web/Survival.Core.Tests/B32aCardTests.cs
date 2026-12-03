@@ -170,7 +170,10 @@ public class B32aCardTests : TestBase
     {
         var d = Web("Components", "DetailPanel.razor");
         Assert.That(d, Does.Contain("var hover = sel.Kind == SelectionKind.Resource && G.HoverPreview is { Type: ActionType.Gather, ToolInstanceId: null, BareHands: false } hp && hp.TargetId == sel.Id"));
-        Assert.That(d, Does.Contain("else if (hover != null && G.Panel == null)"));
+        // B66 试玩修复（S11 D7「开始前右栏只预估所选实际目标」）：原「else if (hover != null && G.Panel == null)」改为 hoverShown——仍是“没有面板时显示悬停预测”，
+        // 只多火堆加工菜单里单项「等这一项」一种例外；本条要验的“已选中资源自己的采集键不接管”在上一行 hover 判定，不变
+        Assert.That(d, Does.Contain("var hoverShown = hover != null && (G.Panel == null || cookOneHover);"));
+        Assert.That(d, Does.Contain("else if (hoverShown)"));
     }
 
     // ───────────── Q348 分组 ─────────────

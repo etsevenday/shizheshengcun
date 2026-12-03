@@ -490,8 +490,11 @@
 .cook-pick .cook-pick-title { font-size: var(--fs-aux); }
 .cook-pick .cook-pick-row { width: auto; text-align: left; white-space: normal; }
 .cook-pick .cook-pick-cancel { width: auto; align-self: flex-start; }
-/* B66（S11 D31）：受热进度旁的热源行，辅助字号、可换行 */
-.heat-src { display: block; font-size: var(--fs-aux); white-space: normal; color: var(--muted, inherit); }
+/* B66（S11 D31）：受热进度旁的热源行，辅助字号、可换行。
+   试玩修复：加工位食材卡、锅页食材行是浅色纸面（#efe9d5／半透明白），原 var(--muted) 对比约 1.1:1 看不见——改用卡面正文墨色 var(--ink)；
+   末尾「燃料不足」「熄灭」等事实（.heat-note）加粗 */
+.heat-src, .pc-status.heat-src { display: block; font-size: var(--fs-aux); white-space: normal; color: var(--ink); }
+.heat-src .heat-note { font-weight: 700; }
 .fire-menu .fm-obj { display: flex; flex-direction: column; gap: 6px; }
 .fire-menu .fm-obj > .tbar { box-shadow: none; }
 .fire-menu .fm-src { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #00000022; }

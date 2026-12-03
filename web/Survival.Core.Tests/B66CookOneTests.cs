@@ -502,6 +502,20 @@ public class B66CookOneTests : BattleTestBase
         Assert.That(s.Main!.CookTargetItems, Is.EqualTo(new[] { p.TargetInstanceId }), "存档里的绑定目标物品与进程同序");
     }
 
+    /// <summary>
+    /// B66 试玩修复 3（样式规则源码断言，去注释）：热源行用卡面正文墨色 var(--ink)（浅色纸面上可读），不用 var(--muted)；字号为辅助字号 var(--fs-aux)（14px，不低于 12px 下限）；末尾事实加粗。
+    /// </summary>
+    [Test]
+    public void PlayFix_HeatSrcCss_InkColor_AuxSize()
+    {
+        var css = SourceText.Web("wwwroot/css/cards.css");
+        var rule = css.Split('\n').Single(l => l.StartsWith(".heat-src, .pc-status.heat-src {"));
+        Assert.That(rule, Does.Contain("color: var(--ink)").And.Contain("font-size: var(--fs-aux)").And.Not.Contain("--muted"));
+        Assert.That(css, Does.Contain(".heat-src .heat-note { font-weight: 700; }"));
+        Assert.That(SourceText.Web("wwwroot/css/app.css"), Does.Contain("--fs-aux: 14px;"));
+        Assert.That(SourceText.Web("Components/FoodCard.razor"), Does.Contain("<div class=\"heat-src\" data-pt=\"heat-src\">"), "不再叠 tiny 小字类");
+    }
+
     // ───────────── 文案对逐字稿 ─────────────
 
     /// <summary>R405：本批玩家文字与逐字稿原文一致（逐字稿 2026-11-19 D4—D10、2026-11-20 D25–D31）。</summary>

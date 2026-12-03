@@ -45,12 +45,30 @@
     {
         <div class="heat-track"><i style="width:@(Math.Min(100, proc.HeatDoneMinutes * 100 / Math.Max(1, proc.RequiredHeatMinutes)))%"></i></div>
         @* B66（S11 D31）：受热进度旁的真实关联热源与有依据的预估 *@
-        @if (e.HeatSourceOf(s, Item) is { } hs) { <div class="heat-src tiny" data-pt="heat-src">@hs.Text</div> }
+        @if (e.HeatSourceOf(s, Item) is { } hs) { <div class="heat-src" data-pt="heat-src">@HeatLine(hs)</div> }
     }
     @if (Item.ExpiresAt.HasValue) { <div class="ff-note">@Ui.FreshOf(e, s, Item)</div> }
 </div>
 
 @code {
+    /// <summary>
+    /// B66 试玩修复（S11 D31）：热源行——末尾的事实（「燃料不足」「熄灭」「未点燃」）单独加粗（.heat-note），全文与 HeatSourceInfo.Text 逐字相同。
+    /// 加工位食材卡与锅页食材／水行共用。
+    /// </summary>
+    public static RenderFragment HeatLine(HeatSourceInfo hs) => __builder =>
+    {
+        var text = hs.Text;
+        if (hs.Note is string note && text.EndsWith(note))
+        {
+            __builder.AddContent(0, text[..^note.Length]);
+            __builder.OpenElement(1, "b");
+            __builder.AddAttribute(2, "class", "heat-note");
+            __builder.AddContent(3, note);
+            __builder.CloseElement();
+        }
+        else __builder.AddContent(4, text);
+    };
+
     [Parameter, EditorRequired] public ItemInstance Item { get; set; } = null!;
     /// <summary>火堆加工位序号。</summary>
     [Parameter] public int? Slot { get; set; }

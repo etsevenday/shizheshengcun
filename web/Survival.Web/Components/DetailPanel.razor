@@ -27,8 +27,12 @@
     // 具体操作预测（动作键悬停、拖拽落点）与拖拽打开的行动预览优先，离开后回到最后有效的悬停对象。全屏战斗的悬停在战斗画面右侧（BattlePanel）。
     var peekKey = G.BattleFullscreen ? null : G.PeekKeyNow;
     if (PeekKey.KindOf(peekKey) is PeekKey.Foe or PeekKey.Ally) peekKey = null;
-    var peekShown = peekKey != null && !dragPreview && !(hover != null && G.Panel == null);
-    var shownTab = gearPeek != null || peekShown || (!battlePanel && hover != null && G.Panel == null) ? DetailTab.Object : tab;
+    // B66 试玩修复（S11 D7「开始前右栏只预估所选实际目标」）：火堆加工菜单（面板 fire）里悬停「等这一项」也在右栏显示单项预估；
+    // 只认带进程的单项等待请求，主层「等待加工」等其他面板内悬停仍按原规则不接管右栏
+    var cookOneHover = hover is { Type: ActionType.WaitCook, CookProcessId: not null } && G.Panel == GameSession.FireMenuPanel;
+    var hoverShown = hover != null && (G.Panel == null || cookOneHover);
+    var peekShown = peekKey != null && !dragPreview && !hoverShown;
+    var shownTab = gearPeek != null || peekShown || (!battlePanel && hoverShown) ? DetailTab.Object : tab;
 }
 
 @* B60（Q1038 C、Q1030）：中央行动进度浮窗在最上层时整栏 inert（遮罩外背景不取得焦点、不作读取提示的入口） *@
@@ -57,7 +61,7 @@
         @* 战斗与敌踪：指令预览 → 执行；选中目标详情（v0.5 §16） *@
         <BattlePanel />
     }
-    else if (hover != null && G.Panel == null)
+    else if (hoverShown)
     {
         @* 指向或聚焦动作按钮、拖拽悬停时的临时预测；离开后回到原页签（统一卡片案第 3 节、v0.7 第 4.1 节） *@
         <PreviewView Request="G.HoverPreview" Eyebrow="@($"预测 · {e.LocName(s.CurrentLocation)}")" Title="@G.HoverTitle" Confirmable="false" />

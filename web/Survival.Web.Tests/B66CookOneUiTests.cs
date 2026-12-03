@@ -192,6 +192,75 @@ public class B66CookOneUiTests : WebTestBase
         Assert.That(cut.Find(".fm-obj .pc-row.food [data-pt=heat-src]").TextContent, Is.EqualTo("热源：火堆"), "还在等水净化：只呈现可信部分（D31-02）");
     }
 
+    // ───────────── 试玩修复（M1245） ─────────────
+
+    /// <summary>
+    /// 试玩修复 1（S11 D7「开始前右栏只预估所选实际目标」）：火堆加工菜单（面板 fire）开着时，悬停加工位卡「等这一项」，
+    /// 完整右栏 DetailPanel 显示这一项的预估（行「生块根 · 烤制」，不写“全部完成才结束”）。
+    /// </summary>
+    [Test]
+    public void PlayFix_DetailPanel_HoverWaitOne_ShowsSinglePreviewUnderFireMenu()
+    {
+        var pot = PotOnFire("clean_water", 10);
+        RootsInPot(pot, 1);
+        RootInSlot();
+        Fire(180);
+        var cut = Menu();
+        var rail = Ctx.RenderComponent<DetailPanel>();
+        Assert.That(rail.FindAll("[data-pt=cook-plan]"), Is.Empty, "起点：右栏没有等待预估");
+
+        cut.Find(".fm-slot.food [data-pt=cook-one-btn]").TriggerEvent("onmouseenter", new MouseEventArgs());
+        rail.Render();
+        var plan = rail.Find("[data-pt=cook-plan]");
+        Assert.That(plan.QuerySelectorAll("[data-pt=cook-target]").Select(r => r.TextContent), Is.EqualTo(new[] { "生块根 · 烤制约30分钟" }), "目标行只有这一项");
+        Assert.That(plan.TextContent, Does.Not.Contain("全部完成").And.Not.Contain("水煮"), "只预估所选这一项");
+    }
+
+    /// <summary>配对（不改既有行为）：火堆加工菜单里悬停主层「等待加工」，右栏仍不被悬停预测接管（原规则：面板开着时悬停预测不进右栏）。</summary>
+    [Test]
+    public void PlayFix_Pair_DetailPanel_HoverFacilityWait_UnchangedUnderFireMenu()
+    {
+        RootInSlot();
+        Fire(180);
+        var cut = Menu();
+        var rail = Ctx.RenderComponent<DetailPanel>();
+        cut.Find(".fm-quick button.cook").TriggerEvent("onmouseenter", new MouseEventArgs());
+        Assert.That(G.HoverPreview?.Type, Is.EqualTo(ActionType.WaitCook), "起点核对：确有悬停预测");
+        rail.Render();
+        Assert.That(rail.FindAll("[data-pt=cook-plan]"), Is.Empty);
+    }
+
+    /// <summary>试玩修复 2：锅格展开「等哪一项」时，把选择层交给 survival.revealNearest 滚进菜单可视区（取消行标 data-reveal-last）；收起再开会再滚一次。</summary>
+    [Test]
+    public void PlayFix_PickLayer_RevealedOnOpen()
+    {
+        var pot = PotOnFire("clean_water", 10);
+        RootsInPot(pot, 2);
+        Fire(180);
+        var cut = Menu();
+        int Reveals() => Ctx.JSInterop.Invocations.Count(i => i.Identifier == "survival.revealNearest");
+        Assert.That(Reveals(), Is.EqualTo(0), "起点：未滚动");
+        cut.Find(".fm-slot.pot [data-pt=cook-one-btn]").Click();
+        Assert.That(Reveals(), Is.EqualTo(1), "展开即滚到可见");
+        Assert.That(cut.Find("[data-pt=cook-pick-cancel]").HasAttribute("data-reveal-last"), Is.True, "保证取消行在可视区");
+        cut.Find("[data-pt=cook-pick-cancel]").Click();
+        Assert.That(Reveals(), Is.EqualTo(1), "收起不滚");
+        cut.Find(".fm-slot.pot [data-pt=cook-one-btn]").Click();
+        Assert.That(Reveals(), Is.EqualTo(2), "再开再滚");
+    }
+
+    /// <summary>试玩修复 3：热源行末尾的「燃料不足」单独加粗（.heat-note），全文不变。</summary>
+    [Test]
+    public void PlayFix_HeatNote_Bold()
+    {
+        RootInSlot();
+        Fire(20);
+        var cut = Menu();
+        var line = cut.Find(".fm-slot.food [data-pt=heat-src]");
+        Assert.That(line.TextContent, Is.EqualTo("热源：火堆 · 还需受热30分钟 · 当前热源约可维持20分钟 · 燃料不足"));
+        Assert.That(line.QuerySelector(".heat-note")?.TextContent, Is.EqualTo("燃料不足"));
+    }
+
     /// <summary>S11 D7「开始前右栏只预估所选实际目标」：单项预演不写“全部完成才结束”“预计全部完成”，只列这一项；配对：设施级预演照原写。</summary>
     [Test]
     public void Preview_Single_OnlySelectedTarget_PairFull()
@@ -205,7 +274,7 @@ public class B66CookOneUiTests : WebTestBase
         var one = Ctx.RenderComponent<PreviewView>(p => p.Add(x => x.Request, ActionRequest.WaitCookOne(null, pid)));
         var plan = one.Find("[data-pt=cook-plan]");
         Assert.That(plan.TextContent, Does.Not.Contain("全部完成"));
-        Assert.That(plan.QuerySelectorAll(".cook-row").Count(r => r.TextContent.Contains("生块根 · 烤制")), Is.EqualTo(1));
+        Assert.That(plan.QuerySelectorAll("[data-pt=cook-target]").Select(r => r.TextContent), Is.EqualTo(new[] { "生块根 · 烤制约30分钟" }), "目标行只有这一项");
         Assert.That(plan.TextContent, Does.Not.Contain("水煮"), "不列同火源其他内容");
 
         var all = Ctx.RenderComponent<PreviewView>(p => p.Add(x => x.Request, ActionRequest.WaitCook()));

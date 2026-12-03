@@ -165,9 +165,11 @@ public class B42HoverPeekTests
     public void DetailPanel_PriorityAndTab()
     {
         var d = Web("Components/DetailPanel.razor");
-        Assert.That(d, Does.Contain("var peekShown = peekKey != null && !dragPreview && !(hover != null && G.Panel == null);"));
+        // B66 试玩修复（S11 D7）：原 !(hover != null && G.Panel == null) 收进 hoverShown（无面板时，外加火堆菜单里单项「等这一项」悬停），优先级顺序不变
+        Assert.That(d, Does.Contain("var hoverShown = hover != null && (G.Panel == null || cookOneHover);"));
+        Assert.That(d, Does.Contain("var peekShown = peekKey != null && !dragPreview && !hoverShown;"));
         Assert.That(d, Does.Contain("gearPeek != null || peekShown ||"));
-        var iHover = d.IndexOf("else if (hover != null && G.Panel == null)", StringComparison.Ordinal);
+        var iHover = d.IndexOf("else if (hoverShown)", StringComparison.Ordinal);
         var iPeek = d.IndexOf("else if (peekShown)", StringComparison.Ordinal);
         var iGear = d.IndexOf("else if (gearPeek != null)", StringComparison.Ordinal);
         Assert.That(iHover, Is.LessThan(iPeek));

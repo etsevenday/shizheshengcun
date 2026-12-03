@@ -176,7 +176,7 @@
             @if (one == null) { <div class="tiny muted">本次等待目标 · 全部完成才结束</div> }
             @foreach (var t in cw.Targets)
             {
-                <div class="cook-row"><span>@t.Label</span><b>@(t.EtaMinutes is int m ? $"约{Clock.Duration(m)}" : "燃料不足")</b></div>
+                <div class="cook-row" data-pt="cook-target"><span>@t.Label</span><b>@(t.EtaMinutes is int m ? $"约{Clock.Duration(m)}" : "燃料不足")</b></div>
             }
             @if (cw.Targets.Count == 0) { <div class="cook-row muted"><span>没有可加工的目标</span></div> }
             @if (one == null && cw.EstimatedMinutes is int all)

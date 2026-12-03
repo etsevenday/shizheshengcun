@@ -30,10 +30,10 @@
     {"note": "S11 D7：悬停加工位生块根的「等这一项」→ 右栏只预估这一项"},
     {"hover": ".fm-slot.food >> pt=cook-one-btn", "label": "悬停加工位卡「等这一项」"},
     {"eval": "JSON.stringify({plan: !!document.querySelector('.panel.detail [data-pt=cook-plan]'), rail: document.querySelector('.panel.detail').innerText.slice(0, 120)})", "noAssert": true, "label": "（记录）右栏此时显示什么"},
-    {"shot": "hover-one", "mask": [".sl-now", ".event", ".task-box"]},
+    {"shot": "hover-one", "park": false, "mask": [".sl-now", ".event", ".task-box"]},
     {"expect": ".panel.detail >> pt=cook-plan", "label": "S11 D7 开始前右栏只预估所选实际目标（右栏应出现等待预估）"},
-    {"expect": ".panel.detail >> pt=cook-plan >> .cook-row", "count": 1, "label": "只列这一项"},
-    {"expect": ".panel.detail >> pt=cook-plan >> .cook-row", "text": "生块根 · 烤制"},
+    {"expect": ".panel.detail >> pt=cook-plan >> pt=cook-target", "count": 1, "label": "只列这一项（目标行；“等待期间每小时”身体速率行不算目标）"},
+    {"expect": ".panel.detail >> pt=cook-plan >> pt=cook-target", "text": "生块根 · 烤制"},
     {"expectNoText": ["全部完成才结束", "预计全部完成", "水煮"], "in": ".panel.detail", "label": "不写全部完成、不列锅里的"}
   ]
 }
