@@ -400,7 +400,10 @@ namespace Survival.Core.Engine
             if (r.SiteId is not int siteId) return ActionResult.Fail(SiteMissingText);
             var stacks = SiteDropStacks(s, r);
             var itemId = stacks.FirstOrDefault()?.ItemId ?? r.GroupItemId ?? FindItem(s, r.InstanceId)?.ItemId ?? "";
-            return InvestSiteCore(s, siteId, itemId, r.Count, stacks);
+            // B62（Q1115 A、Q1134）：拖到材料槽的请求绑定该槽材料（ExpectItemId）；提交时拖错格或格满静默（原因为空）
+            if (r.ExpectItemId != null && itemId != r.ExpectItemId) return ActionResult.Fail(SlotQuietReason);
+            var res = InvestSiteCore(s, siteId, itemId, r.Count, stacks);
+            return r.ExpectItemId != null && !res.Ok && res.Reason == SiteFullText ? ActionResult.Fail(SlotQuietReason) : res;
         }
 
         /// <summary>拖卡投料的真实来源：被拖的这一张卡（同组或这一实例），只认随身与当前地面，排除预留／锁定／部署／腐败。</summary>
