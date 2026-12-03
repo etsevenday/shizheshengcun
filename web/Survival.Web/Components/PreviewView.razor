@@ -169,15 +169,17 @@
     @if (Request.Type == ActionType.WaitCook)
     {
         @* 等待烹饪预览（S11 §9、S14 §11.3）：本次目标（并行取最晚，不相加）、未纳入项及原因、燃料不足提示、等待期间身体速率（同普通等待） *@
-        var cw = G.CookWaitPreview();
-        <div class="cook-plan">
-            <div class="tiny muted">本次等待目标 · 全部完成才结束</div>
+        @* B66（S11 D7）：「等这一项」开始前右栏只预估所选实际目标——不写“全部完成才结束”与“预计全部完成”（设施级入口照旧） *@
+        var one = Request.CookProcessId;
+        var cw = one == null ? G.CookWaitPreview() : G.CookWaitPreview(Request.FireId, one);
+        <div class="cook-plan" data-pt="cook-plan">
+            @if (one == null) { <div class="tiny muted">本次等待目标 · 全部完成才结束</div> }
             @foreach (var t in cw.Targets)
             {
                 <div class="cook-row"><span>@t.Label</span><b>@(t.EtaMinutes is int m ? $"约{Clock.Duration(m)}" : "燃料不足")</b></div>
             }
             @if (cw.Targets.Count == 0) { <div class="cook-row muted"><span>没有可加工的目标</span></div> }
-            @if (cw.EstimatedMinutes is int all)
+            @if (one == null && cw.EstimatedMinutes is int all)
             {
                 <div class="cook-row total"><span>预计全部完成</span><b>@Clock.Duration(all)</b></div>
             }

@@ -2413,14 +2413,32 @@ public sealed partial class GameSession
     public CookWaitPlan CookWaitPreview() => CookWaitPreview(null);
 
     /// <summary>B57a（Q981）：某一座火堆的等待加工解析（fireKey 为空时为此刻操作的那一座，见 <see cref="FireKeyNow"/>）。</summary>
-    public CookWaitPlan CookWaitPreview(string? fireKey)
+    public CookWaitPlan CookWaitPreview(string? fireKey) => CookWaitPreview(fireKey, null);
+
+    /// <summary>B66（S11 D7）：processId 非空时为「等这一项」——只预估所选实际目标（开始前右栏）。</summary>
+    public CookWaitPlan CookWaitPreview(string? fireKey, string? processId)
     {
         var fk = fireKey ?? FireKeyNow;
-        if (_cookCache.ver == Version && _cookCache.loc == fk && _cookCache.plan != null) return _cookCache.plan;
-        var plan = E.PreviewCookWait(S, fk);
-        _cookCache = (Version, fk, plan);
-        return plan;
+        if (processId == null)
+        {
+            if (_cookCache.ver == Version && _cookCache.loc == fk && _cookCache.plan != null) return _cookCache.plan;
+            var plan = E.PreviewCookWait(S, fk);
+            _cookCache = (Version, fk, plan);
+            return plan;
+        }
+        // 同一界面版本里火堆菜单可能有几张卡各自的「等这一项」：按 火堆键|进程 各算一次
+        if (_cookOneVer != Version) { _cookOne.Clear(); _cookOneVer = Version; }
+        var key = fk + "|" + processId;
+        if (!_cookOne.TryGetValue(key, out var one)) _cookOne[key] = one = E.PreviewCookWait(S, fk, processId);
+        return one;
     }
+
+    private int _cookOneVer = -1;
+    private readonly Dictionary<string, CookWaitPlan> _cookOne = new();
+
+    /// <summary>B66（S11 D7）：开始「等这一项」（唯一目标直接绑定，或从「等哪一项」选中的那一行）；走原等待加工开工路径。</summary>
+    public Task<ActionResult> StartCookOne(CookOneOption o) =>
+        StartAction(ActionRequest.WaitCookOne(GameEngine.NullIfPlace(o.FireKey), o.ProcessId));
 
     private (int ver, GameState? state, string key, EngageRiskResult? risk) _riskCache = (-1, null, "", null);
 

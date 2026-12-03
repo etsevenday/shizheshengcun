@@ -1,0 +1,92 @@
+@inherits GameComponent
+
+@* B66（S11 D7、S13 D7、S01 D7；Q1046 原 C、Q1048 A）：火堆／柴炉加工位与锅页里指向实际加工目标的卡旁「等这一项」。
+   目标由内核 CookOneOptions 给：0 项不出（锅里纯烧水、成品、只存放、已腐败）；1 项直接绑定；多项（锅这一格同槽多进程）先开「等哪一项」，
+   每行「{物品名} · {工序}」，同名同工序按真实候选逐条列、无内部编号，可「取消」（取消不启动等待、不推进时间）。
+   开始走原等待加工开工路径（同一类主行动、原开工锁与退出规则）；悬停／聚焦在右栏只预估所选实际目标；不能开始时置灰、悬停写真实原因。
+   按钮阻止冒泡（不点穿成选中加工位或卡）。 *@
+@{
+    var opts = G.E.CookOneOptions(G.S, Card);
+}
+@if (opts.Count > 0)
+{
+    var single = opts.Count == 1 ? opts[0] : null;
+    string? why = null;
+    if (single != null)
+    {
+        var plan = G.CookWaitPreview(single.FireKey, single.ProcessId);
+        why = plan.Ok ? null : plan.Reason;
+    }
+    var off = why != null || _starting || G.Running;
+    <div class="cook-one" data-pt="cook-one" @onclick:stopPropagation="true">
+        <button type="button" class="secondary small-btn cook-one-btn" data-pt="cook-one-btn" disabled="@off" title="@why"
+                aria-haspopup="@(single == null ? "dialog" : null)" aria-expanded="@(single == null ? _picking.ToString().ToLowerInvariant() : null)"
+                @onmouseenter="() => HoverOne(single)" @onfocus="() => HoverOne(single)" @onmouseleave="Unhover" @onblur="Unhover"
+                @onclick="() => Click(single)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@GameEngine.CookOneLabel</button>
+        @if (single == null && _picking)
+        {
+            <div class="cook-pick" role="dialog" aria-label="@GameEngine.CookPickTitle" data-pt="cook-pick">
+                <div class="cook-pick-title"><b>@GameEngine.CookPickTitle</b></div>
+                @foreach (var o in opts)
+                {
+                    var opt = o;
+                    var plan = G.CookWaitPreview(opt.FireKey, opt.ProcessId);
+                    var rowWhy = plan.Ok ? null : plan.Reason;
+                    <button type="button" class="secondary cook-pick-row" data-pt="cook-pick-row" disabled="@(rowWhy != null || _starting || G.Running)" title="@rowWhy"
+                            @onmouseenter="() => HoverOne(opt)" @onfocus="() => HoverOne(opt)" @onmouseleave="Unhover" @onblur="Unhover"
+                            @onclick="() => Start(opt)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@opt.Label</button>
+                }
+                <button type="button" class="secondary cook-pick-cancel" data-pt="cook-pick-cancel"
+                        @onclick="Cancel" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@GameEngine.CookPickCancel</button>
+            </div>
+        }
+        @if (_fail != null) { <div class="tiny warn-text cook-one-why" data-pt="cook-one-fail">@_fail</div> }
+    </div>
+}
+
+@code {
+    /// <summary>火堆加工位里的卡（直烤食材、煅烧批、锅）或锅里的食材卡。</summary>
+    [Parameter, EditorRequired] public ItemInstance Card { get; set; } = null!;
+
+    private bool _picking;
+    private bool _starting;
+    private string? _fail;
+
+    private void HoverOne(CookOneOption? o)
+    {
+        if (o == null) return;
+        G.Hover(ActionRequest.WaitCookOne(GameEngine.NullIfPlace(o.FireKey), o.ProcessId), GameEngine.CookOneActionLabel(o.Name));
+    }
+
+    private void Unhover() => G.Hover(null);
+
+    private async Task Click(CookOneOption? single)
+    {
+        _fail = null;
+        if (single != null) await Start(single);
+        else _picking = !_picking;
+    }
+
+    private void Cancel()
+    {
+        _picking = false;
+        G.Hover(null);
+    }
+
+    private async Task Start(CookOneOption o)
+    {
+        if (_starting || G.Running) return;
+        _starting = true;
+        try
+        {
+            _picking = false;
+            G.Hover(null);
+            var r = await G.StartCookOne(o);
+            _fail = r.Ok ? null : r.Reason;
+        }
+        finally
+        {
+            _starting = false;
+        }
+    }
+}

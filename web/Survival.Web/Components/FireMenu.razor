@@ -135,12 +135,16 @@
                                         @if (e.IsPot(it))
                                         {
                                             <PotCard Pot="it" OnPick="sel => PickInSlot(si, it, sel)" />
+                                            @* B66（S11 D7）：锅这一格同槽多进程——锅里有可等的食材加工时给「等这一项」，唯一直接绑定、多项先「等哪一项」；只烧水时不出（Q1046） *@
+                                            <CookOneButton Card="it" />
                                         }
                                         else
                                         {
                                             @* BM5b1（S14 Q601）：主层才可把这份加工位食材拖到同火源另一位的锅；触屏／键盘等价入口「移入锅（加工位{目标序号}）」——
                                                只在另一位确有锅时出现，独立激活才提交（聚焦不执行、不作无来源默认 Enter），不能移入时禁用并显示原具体原因 *@
                                             <FoodCard Item="it" Slot="@(si + 1)" NoDrag="@(level != 0)" OnPick="_ => G.FireMenuPickSlot(si)" />
+                                            @* B66（S11 D7）：加工位里正在加工的直烤食材／煅烧批旁「等这一项」 *@
+                                            <CookOneButton Card="it" />
                                             @if (level == 0 && e.MoveToPotOptionFor(s, si) is { } mv)
                                             {
                                                 var mvWhy = busy && mv.Reason == null ? "行动进行中，暂不能整理物品" : mv.Reason;

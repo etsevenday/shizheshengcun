@@ -482,6 +482,16 @@
 .fire-menu .fm-move { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .fire-menu .fm-move-btn { width: auto; }
 .fire-menu .fm-move-why { white-space: normal; }
+/* B66（S11 D7）：加工位卡与锅页食材行旁「等这一项」——按内容定宽；多个候选时下方展开「等哪一项」选择层（每行一项、末尾取消） */
+.cook-one { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.cook-one .cook-one-btn { width: auto; }
+.cook-one .cook-one-why { white-space: normal; }
+.cook-pick { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #00000022; min-width: 0; }
+.cook-pick .cook-pick-title { font-size: var(--fs-aux); }
+.cook-pick .cook-pick-row { width: auto; text-align: left; white-space: normal; }
+.cook-pick .cook-pick-cancel { width: auto; align-self: flex-start; }
+/* B66（S11 D31）：受热进度旁的热源行，辅助字号、可换行 */
+.heat-src { display: block; font-size: var(--fs-aux); white-space: normal; color: var(--muted, inherit); }
 .fire-menu .fm-obj { display: flex; flex-direction: column; gap: 6px; }
 .fire-menu .fm-obj > .tbar { box-shadow: none; }
 .fire-menu .fm-src { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #00000022; }

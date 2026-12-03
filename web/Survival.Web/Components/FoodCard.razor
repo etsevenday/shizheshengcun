@@ -44,6 +44,8 @@
     @if (proc != null && !spoiled)
     {
         <div class="heat-track"><i style="width:@(Math.Min(100, proc.HeatDoneMinutes * 100 / Math.Max(1, proc.RequiredHeatMinutes)))%"></i></div>
+        @* B66（S11 D31）：受热进度旁的真实关联热源与有依据的预估 *@
+        @if (e.HeatSourceOf(s, Item) is { } hs) { <div class="heat-src tiny" data-pt="heat-src">@hs.Text</div> }
     }
     @if (Item.ExpiresAt.HasValue) { <div class="ff-note">@Ui.FreshOf(e, s, Item)</div> }
 </div>
