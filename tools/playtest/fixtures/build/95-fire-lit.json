@@ -1,0 +1,16 @@
+{ "desc": "造 fixture：晾制架局面（drying-rack）地面放一批调试物资，火堆投木材1、点火（5分钟）走完。给 b66-cook-one-pot「D30-01 两位各烤一份」一段当开局（原来每任务现做 10 步）。试玩场景提速第 4 步加",
+  "fixture": "drying-rack",
+  "steps": [
+    { "use": "continue" },
+    { "key": "Escape", "until": "text==保存并返回标题", "max": 6 },
+    { "click": "text==调试：在当前地面放一批物资" },
+    { "key": "Escape", "while": "text==保存并返回标题", "max": 3 },
+    { "click": "#fire-card >> text==投入木材" },
+    { "click": "#fire-card >> text==点燃" },
+    { "click": "text=随身 · 耐久", "label": "选打火器" },
+    { "click": "text=点火（5分钟）" },
+    { "waitGone": "text=行动进行中", "timeout": 60000 },
+    { "expect": "pt=shelf-ground >> pt=card-raw_root", "label": "地面有生块根" },
+    { "use": "save-to-title" },
+    { "saveFixture": "fire-lit", "note": "drying-rack＋地面一批调试物资（生块根×3、木材等）＋临时营地火堆投木材1已点燃（点火5分钟已走完），加工位空" }
+  ] }

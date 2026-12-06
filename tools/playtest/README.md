@@ -29,7 +29,7 @@ node tools/playtest/run.mjs
 - 不带参数跑 `scenarios/` 下全部（下划线开头的不算）；也可写文件名或名字：`run.mjs b53a-discard smoke-panels`。
 - 常用选项：`--base <地址>`（默认用 `serve.mjs start` 为本仓库 publish/local/wwwroot 记下的实际地址，没有就 http://localhost:5199）、`--quick`（快速档，见下）、`--sizes 1280x720`（只跑一档；场景自己写了 `sizes` 的不受它限制）、`--jobs 8`（默认 8）、`--keep-going`（某步失败后继续）、`--headful`（看着它跑）、`--update-baseline`（界面有意改动后重置截图基线）。
 - 退出码：全部通过 0，否则 1。控制台最后打印摘要；同样内容写在 `out/runs/<时间>/summary.txt`，完整记录在 `results.json`。
-- 端口：Chrome 调试口默认 9350（`PLAYTEST_RUN_PORT` 可改），与 `cdp.mjs` 的 9333 不冲突，可以同时用。
+- 端口：Chrome 调试口默认 9350（`PLAYTEST_RUN_PORT` 可改），与 `cdp.mjs` 的 9333 不冲突，可以同时用。**同时跑两个 `run.mjs`（如全量在跑时另试一个场景）必须给后起的那个设别的口**（`PLAYTEST_RUN_PORT=9361 node tools/playtest/run.mjs …`），否则两边抢同一个口，先起的那次会没有结果（2026-12-07 实测）。
 - **不要和变异测试（`tools/stryker-batch.py`）同时跑**：两边都吃 CPU，场景的固定等待会被挤歪；B71 首轮同时跑，全量 102 项用了 827 秒，偶发失败也更多。
 
 ### 快速档与三档全量（2026-12-06 起）
@@ -142,6 +142,9 @@ node tools/playtest/run.mjs
 | `camp-bed` | 新局＋临时营地遮蔽棚与已建成床垫（同区可用床位），地面剩调试物资余料（`build/70-camp-bed.json`） |
 | `house-bed` | 新局＋临时营地安全屋屋内已铺床垫、人在屋内；营地外部区无棚无床（露天）（`build/80-house-bed.json`） |
 | `old58-cook-drying` | **58 版旧档**（用 B59a 包 ff8ee888 造，造法见 `fixtures/build-old58/`，不在 `build/` 顺序重造里）：晾制架工位2余料生肉、火堆锅里生肉受热中 |
+| `fire-lit` | `drying-rack`＋地面一批调试物资＋火堆投木材1已点燃（点火 5 分钟已走完），加工位空（`build/95-fire-lit.json`） |
+| `fire-pot-roots` | `drying-rack`＋地面一批调试物资＋火堆投木材1已点燃；净水 1000 的锅在火堆加工位、锅里两份生块根，加工位2一份生块根（`build/96-fire-pot-roots.json`） |
+| `pot-recipe-fire` | `drying-rack`＋烹饪 5 级＋学会全部做法＋地面锅食谱材料（谷物3、盐1、生肉1）；净水 1000 的锅在火堆加工位（未放食材），火堆投木材2已点燃（`build/97-pot-recipe-fire.json`） |
 | `old59-build-paused` | **59 版旧档**（用 B57b 前的基线包 d00a6ab4 造，造法见 `fixtures/build-old59/`，不在 `build/` 顺序重造里）：临时营地遮蔽棚建造推进 5 分钟后因健康偏低暂停（59 版没有工地，材料由行动预留），主角健康 0.3 |
 
 重造（按文件名顺序串行跑，后面的以前面的为起点）：
@@ -161,9 +164,21 @@ node tools/playtest/run.mjs tools/playtest/fixtures/build --jobs 1 --write-fixtu
 
 ## 写场景的经验
 
-- 一条路线一个场景，按「批次＋主题」命名（`b53a-discard.json`），`desc` 写来源（开发记录哪一节）。坏了先看 `summary.txt` 的失败步与 `fail/` 截图，多半是选择器要改，不用重写整条路线。
+- 先按上面「控制场景增长」判断能不能并进已有场景；要新建时按「批次＋主题」命名（`b53a-discard.json`），`desc` 写覆盖的规则与来源（开发记录哪一节）。坏了先看 `summary.txt` 的失败步与 `fail/` 截图，多半是选择器要改，不用重写整条路线。
 - 断言写「玩家能看到的结果」：数量变化、日志句、按钮可用与否、`inView`。只点不断言的场景会假绿。
 - 写新场景时先用 `dump` 看页面上有哪些元素、哪些带 `data-pt`。
+
+## 控制场景增长（2026-12-07 起，试玩代理写场景时必须照做）
+
+场景库 61 个、三档全量约 12 分钟，每批还会加场景。写或改场景前先按下面顺序判断，做法写进报告：
+
+1. **先找能并进去的已有场景**：`grep -l` 本批改动涉及的功能词／Q 号／`data-pt`，看 `scenarios/` 里有没有**同一功能、同一起点存档（或同一开局）**的场景。有就在它里面加一段步骤（`{"note": "Bxx Qnnn：…"}` 开头），不新建文件。只有局面和功能都不同（起点存档不同、且测的不是同一块界面／规则）才新建 `<批次号小写>-<主题>.json`。
+2. **同一批的几个小场景共用开局**：两个以上场景开头有相同的铺垫（读同一存档后同样的开发入口、拖放、点火、建造……超过约 5 步），就把铺垫做成存档：写 `fixtures/build/NN-名字.json`（顶层写 `"fixture": "起点存档"`，末尾 `{"use": "save-to-title"}`＋`{"saveFixture": "名字", "note": "局面说明"}`），只跑它：`node tools/playtest/run.mjs tools/playtest/fixtures/build/NN-名字.json --jobs 1 --sizes 1280x720 --write-fixtures`（**用要推送的那个基准包跑**，存档版本跟着包走），再让各场景 `"fixture": "名字"` 或中途 `{"loadSave": "名字"}`。开局相同、各自只有几步断言的场景直接合并成一个。
+3. **被新规则取代的旧断言就地改**：旧场景里与新规则冲突的步骤，在原处改成新期望（label 写依据的 Q 号），不另起一个场景、也不把旧的留着注释掉。整个场景都被取代时删掉旧场景文件，开发记录写明「删除 xxx.json，由 yyy.json 第 n 段取代（Qnnn）」。
+4. **文件头写清覆盖范围**：`desc` 里列出本场景覆盖的规则（Q 号、策划案条款或开发记录小节），合并或追加段落时同步补上。以后判断能不能合并、某条规则改了要动哪个场景，就靠这一行。
+5. **单场景用时上限**：三档合计 **150 秒**以内（全量并发 8 下 `results.json` 里该场景三个任务 `ms` 之和；约单档 50 秒）。超了先把重复铺垫拆成存档（第 2 条），再去掉不必要的固定 `wait` 数字（改成等元素出现／消失），还超就按局面拆成两个场景。2026-12-07 时超过的 13 个（b57b-sites、bm12-minor、b66-cook-one-pot、b60a-retreat、b60a-page-return、bm13-drink-fill、b60-progress-mask、b56-水量100毫升、b35a2a-fuel-stock、b68-help-pages、b59b-pot-recipe、b66-cook-one、b59b-roast-freeze）是存量，动到它们时顺手按这条收。
+6. **不和游戏时钟赛跑**：在一次行动的进度浮窗期间做的检查，一段只放几步（慢速下 4 小时睡眠只撑约 17 秒，拖拽、截图一步就要 2—7 秒），段末加一步 `{"expect": "pt=cprog-float"}` 确认行动还没结束，再点浮窗里的「跳过动画」结束本段；检查多就分几段、每段新开一次行动（例：`b60-progress-mask` 睡眠段）。行动多出来的游戏时间会改变后面局面（夜里、对白）时，读回存档再接着做。
+7. **断言只增不减**：合并、拆段、改存档开局时，原有每条 `expect`／`expectText`／`expectNoText`／`eval`／`shot` 都要留着（可以挪位置），报告里给前后断言步数对照。
 
 ## 2026-11-19 调整
 

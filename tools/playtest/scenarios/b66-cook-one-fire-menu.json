@@ -1,0 +1,29 @@
+{
+  "desc": "B66 火源工位（试玩发现的两处，开局相同合并成一个场景；试玩场景提速第 4 步由 b66-cook-one-hover＋b66-cook-one-pickview 合并，开局 22 步改用存档 fire-pot-roots）。覆盖：①S11 D7「开始前右栏只预估所选实际目标」——火堆菜单里悬停加工位「等这一项」，右栏只列这一项的等待预估（不写“全部完成才结束”“预计全部完成”、不列锅里的）（B66 本地试玩结论 问题1）；②B66 开发假设 3「等哪一项」就地展开在锅格「等这一项」下方，选择层不滚动即完整可见（问题2）。来源：doc/开发记录/B66 火源工位.md",
+  "batch": "B66",
+  "fixture": "fire-pot-roots",
+  "watch": [],
+  "steps": [
+    { "use": "continue" },
+    { "click": "#fire-card .k2-art", "label": "打开火堆加工菜单（存档里锅装净水、放了两份生块根，加工位2一份生块根，火已点燃）" },
+    { "expect": ".fm-slot.food", "count": 1, "label": "起点核对：加工位2一份生块根" },
+    { "expect": ".fm-slot.pot >> pt=cook-one-btn", "label": "起点核对：锅里已有食材（Q1046 锅格才有「等这一项」）" },
+    { "click": ".fm-slot.pot .pc-head", "label": "进锅页（原两场景开局末尾的核对）" },
+    { "expect": "#fm-obj .pc-row.food", "count": 2 },
+    { "key": "Escape", "until": ".fm-quick", "max": 3, "label": "回到火堆主层" },
+
+    { "note": "S11 D7：悬停加工位生块根的「等这一项」→ 右栏只预估这一项" },
+    { "hover": ".fm-slot.food >> pt=cook-one-btn", "label": "悬停加工位卡「等这一项」" },
+    { "eval": "JSON.stringify({plan: !!document.querySelector('.panel.detail [data-pt=cook-plan]'), rail: document.querySelector('.panel.detail').innerText.slice(0, 120)})", "noAssert": true, "label": "（记录）右栏此时显示什么" },
+    { "shot": "hover-one", "park": false, "mask": [".sl-now", ".event", ".task-box"] },
+    { "expect": ".panel.detail >> pt=cook-plan", "label": "S11 D7 开始前右栏只预估所选实际目标（右栏应出现等待预估）" },
+    { "expect": ".panel.detail >> pt=cook-plan >> pt=cook-target", "count": 1, "label": "只列这一项（目标行；“等待期间每小时”身体速率行不算目标）" },
+    { "expect": ".panel.detail >> pt=cook-plan >> pt=cook-target", "text": "生块根 · 烤制" },
+    { "expectNoText": ["全部完成才结束", "预计全部完成", "水煮"], "in": ".panel.detail", "label": "不写全部完成、不列锅里的" },
+
+    { "note": "B66 开发假设 3：点锅格「等这一项」，「等哪一项」就地展开、直接看得到（不再滚动菜单）" },
+    { "click": ".fm-slot.pot >> pt=cook-one-btn", "label": "锅格「等这一项」" },
+    { "expect": "pt=cook-pick", "inView": true, "label": "选择层不滚动即完整可见、不被遮住" },
+    { "shot": "pick-open", "mask": [".sl-now", ".event"] }
+  ]
+}

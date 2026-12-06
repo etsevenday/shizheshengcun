@@ -63,9 +63,9 @@ dotnet test web/Survival.sln
   1. 留言原文（去掉称呼等个人信息）和你改了什么、改在哪几个文件。
   2. 怎么起服务器：`preview_start {name: "web-fb"}`（5190 端口，专给试玩会话用，避免和主会话抢端口）。
   3. 怎么回到出问题的那一刻：`feedback-inbox/<目录>/save.json` 写入 `localStorage.survival.save.v1` 后刷新、点“继续”；也要从新开局再走一遍相关操作。
-  4. **脚本为主**（2026-11-24 用户定）：先把留言问题的复现与修复验证写成场景 `tools/playtest/scenarios/fb-<编号>.json` 并三档跑通（`node tools/playtest/run.mjs fb-<编号>`，不加 `--quick`；用法 `tools/playtest/README.md`；起点优先用现成 fixture，留言的 save.json 不便转成 fixture 时再手走），AI 只看场景截图里与留言相关的画面；场景写不了的部分才手点。
+  4. **脚本为主**（2026-11-24 用户定）：先把留言问题的复现与修复验证写成场景 `tools/playtest/scenarios/fb-<编号>.json` 并三档跑通（`node tools/playtest/run.mjs fb-<编号>`，不加 `--quick`；用法 `tools/playtest/README.md`；起点优先用现成 fixture，留言的 save.json 不便转成 fixture 时再手走），AI 只看场景截图里与留言相关的画面；场景写不了的部分才手点。**控制场景增长（2026-12-07 起，必须照做，细则见 `tools/playtest/README.md`「控制场景增长」）**：先 `grep` 已有场景，留言涉及的功能已有同起点存档的场景（含以前的 `fb-*`）就在里面加一段（`note` 写留言编号），不新建 `fb-<编号>.json`；修复改了旧规则的，把旧场景里被取代的断言就地改掉，不留旧的；`desc` 列覆盖的留言编号／Q 号；单场景三档合计不超过 150 秒，超了把铺垫改成存档或把固定 `wait` 改成等元素；进度浮窗期间的检查分段、段末断言浮窗仍在再跳过动画；原有断言一条不少。
   5. 要检查什么：留言里的问题是否消失；相关的其他路径是否还正常（例如改了拾取就同时试拖拽、箭头、数量框）；控制台（`read_console_messages`）有无报错；1280×720 下有无裁切。
-  6. 禁止事项：除场景文件外不改任何文件、不提交、不 mark 留言、不去线上地址玩。
+  6. 禁止事项：除场景文件（含为场景造的 `tools/playtest/fixtures/` 存档与 `fixtures/build/` 造法）外不改任何文件、不提交、不 mark 留言、不去线上地址玩。
   7. 报告格式：每项“通过／未通过”，未通过的写复现步骤、看到的现象、截图。
 
 等它结束（应用会在它结束时唤醒本会话），读它的报告，**自己核对一遍**再下结论：未通过的回第 3 步改，改完再起一轮试玩；两轮仍不过就把现象整理好问用户。
