@@ -7,8 +7,10 @@
 //   node tools/playtest/run.mjs [场景文件或目录…] [选项]
 //     默认跑 tools/playtest/scenarios/ 下所有 .json（下划线开头的除外）
 //     --base <网址>        游戏地址根（默认：serve.mjs start 为本仓库 publish/local/wwwroot 记下的实际地址，没有就 http://localhost:5199），场景里的 open 路径接在后面
-//     --sizes 1280x720,…   分辨率（默认 1280x720,1600x900,1920x1080；场景可自己限定）
-//     --jobs <n>           同时跑几个（场景×分辨率）任务，默认 3
+//     --sizes 1280x720,…   分辨率（默认 1280x720,1600x900,1920x1080；场景自己写了 sizes 的按场景的，不受这里限制）
+//     --quick              快速档：每个场景只跑最挤的一档（--sizes 里面积最小的，默认 1280x720；自带 sizes 的场景取它列的最小一档）；
+//                          摘要第一行标明「快速档」。只给打包后的首轮回归用，推送前必须对最终包跑三档全量（不加 --quick）
+//     --jobs <n>           同时跑几个（场景×分辨率）任务，默认 8（2026-12-06 起；以前 3。和变异测试同时跑会拖慢、易出偶发失败）
 //     --out <目录>         输出根（默认 tools/playtest/out，已 gitignore）；本次结果在 <out>/runs/<时间>/
 //     --update-baseline    本次截图直接覆盖基线（界面有意改动后用）
 //     --write-fixtures     允许 saveFixture 步把存档写回 tools/playtest/fixtures/（造存档局面用）
@@ -29,7 +31,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ───────────── 参数 ─────────────
 const argv = process.argv.slice(2);
-const opt = { files: [], base: 'http://localhost:5199', sizes: '1280x720,1600x900,1920x1080', jobs: 3, out: join(HERE, 'out') };
+const opt = { files: [], base: 'http://localhost:5199', sizes: '1280x720,1600x900,1920x1080', jobs: 8, out: join(HERE, 'out') };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   if (a === '--base') opt.base = argv[++i];
@@ -40,6 +42,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--write-fixtures') opt.writeFixtures = true;
   else if (a === '--headful') opt.headful = true;
   else if (a === '--keep-going') opt.keepGoing = true;
+  else if (a === '--quick') opt.quick = true;
   else if (a.startsWith('--')) { console.error('未知选项 ' + a); process.exit(2); }
   else opt.files.push(a);
 }
@@ -48,7 +51,11 @@ if (!process.argv.includes('--base')) {
   try { opt.base = JSON.parse(readFileSync(currentFile(resolve(HERE, '..', '..', 'publish', 'local', 'wwwroot')), 'utf8')).url; } catch { }
 }
 opt.base = opt.base.replace(/\/+$/, '');
-const SIZES = opt.sizes.split(',').map(s => s.trim()).filter(Boolean);
+const area = s => s.split('x').reduce((a, b) => a * Number(b), 1);
+const smallest = list => [...list].sort((a, b) => area(a) - area(b))[0];
+// 快速档：每个场景只跑最挤的一档（默认 1280x720；场景自己写了 sizes 的取它自己列的最小一档）
+const SIZES = (l => opt.quick ? [smallest(l)] : l)(opt.sizes.split(',').map(s => s.trim()).filter(Boolean));
+const sizesOf = sc => sc.sizes ? (opt.quick ? [smallest(sc.sizes)] : sc.sizes) : SIZES;
 const PORT = Number(process.env.PLAYTEST_RUN_PORT || 9350);
 const CHROMES = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].filter(Boolean);
@@ -546,9 +553,11 @@ async function main() {
   const d = new Date(), p2 = n => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
   const runDir = join(opt.out, 'runs', stamp); mkdirSync(runDir, { recursive: true });
-  const queue = []; for (const sc of scs) for (const size of (sc.sizes || SIZES).filter(s => SIZES.includes(s) || sc.sizes)) queue.push([sc, size]);
+  // 场景自己写了 sizes 的不受 --sizes 限制（快速档下取它自己列的最小一档）
+  const queue = []; for (const sc of scs) for (const size of sizesOf(sc)) queue.push([sc, size]);
+  const QUICK = opt.quick ? `【快速档：每个场景只跑 ${SIZES[0]}（自带分辨率的场景只跑它列的最小一档），不是三档全量，不能作推送依据】` : '';
   const t0 = Date.now(); const quit = await launch(); const results = [];
-  console.log(`跑 ${scs.length} 个场景 × 分辨率 = ${queue.length} 个任务，并发 ${opt.jobs}，结果目录 ${runDir}`);
+  console.log(`${QUICK}跑 ${scs.length} 个场景 × 分辨率 = ${queue.length} 个任务，并发 ${opt.jobs}，结果目录 ${runDir}`);
   try {
     await Promise.all(Array.from({ length: Math.min(opt.jobs, queue.length) }, async () => {
       while (queue.length) {
@@ -560,10 +569,10 @@ async function main() {
   } finally { await quit(); }
   results.sort((a, b) => a.scenario.localeCompare(b.scenario) || a.size.localeCompare(b.size, undefined, { numeric: true }));
   const total = Date.now() - t0;
-  const summary = { base: opt.base, startedAt: stamp, totalMs: total, jobs: results.length, passed: results.filter(r => r.ok).length, results };
+  const summary = { base: opt.base, startedAt: stamp, quick: !!opt.quick, concurrency: opt.jobs, totalMs: total, jobs: results.length, passed: results.filter(r => r.ok).length, results };
   writeFileSync(join(runDir, 'results.json'), JSON.stringify(summary, null, 1));
-  // 给人／代理看的摘要
-  const lines = [`试玩场景回归 ${stamp}  ${opt.base}  用时 ${(total / 1000).toFixed(1)} 秒  通过 ${summary.passed}/${summary.jobs}`, ''];
+  // 给人／代理看的摘要（快速档在第一行开头标明，免得被当成全量）
+  const lines = [`${QUICK}试玩场景回归 ${stamp}  ${opt.base}  并发 ${opt.jobs}  用时 ${(total / 1000).toFixed(1)} 秒  通过 ${summary.passed}/${summary.jobs}`, ''];
   for (const r of results) {
     lines.push(`${r.ok ? '✔' : '✘'} ${r.scenario} @${r.size}  ${(r.ms / 1000).toFixed(1)}s`);
     if (r.failed) lines.push(`    失败：${r.failed}`);
@@ -572,6 +581,7 @@ async function main() {
   writeFileSync(join(runDir, 'summary.txt'), lines.join('\n') + '\n');
   console.log('\n' + lines.join('\n'));
   console.log(`\n结果：${join(runDir, 'results.json')}`);
+  if (QUICK) console.log(QUICK);
   process.exitCode = summary.passed === summary.jobs ? 0 : 1;
 }
 main().catch(e => { console.error('失败：' + (e.stack || e.message)); process.exit(1); });

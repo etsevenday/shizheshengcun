@@ -1,6 +1,6 @@
 # 可重放试玩场景（tools/playtest）
 
-`run.mjs` 一个进程跑完一组场景：本机 Chrome 无头运行，每个「场景 × 分辨率」用独立的浏览器上下文（存档互不干扰），默认 3 个任务并行。零依赖，只要 Node 18+ 和 Chrome／Edge。
+`run.mjs` 一个进程跑完一组场景：本机 Chrome 无头运行，每个「场景 × 分辨率」用独立的浏览器上下文（存档互不干扰），默认 8 个任务并行（2026-12-06 起，以前 3）。零依赖，只要 Node 18+ 和 Chrome／Edge。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -27,9 +27,20 @@ node tools/playtest/run.mjs
 ```
 
 - 不带参数跑 `scenarios/` 下全部（下划线开头的不算）；也可写文件名或名字：`run.mjs b53a-discard smoke-panels`。
-- 常用选项：`--base <地址>`（默认用 `serve.mjs start` 为本仓库 publish/local/wwwroot 记下的实际地址，没有就 http://localhost:5199）、`--sizes 1280x720`（只跑一档）、`--jobs 3`、`--keep-going`（某步失败后继续）、`--headful`（看着它跑）、`--update-baseline`（界面有意改动后重置截图基线）。
+- 常用选项：`--base <地址>`（默认用 `serve.mjs start` 为本仓库 publish/local/wwwroot 记下的实际地址，没有就 http://localhost:5199）、`--quick`（快速档，见下）、`--sizes 1280x720`（只跑一档；场景自己写了 `sizes` 的不受它限制）、`--jobs 8`（默认 8）、`--keep-going`（某步失败后继续）、`--headful`（看着它跑）、`--update-baseline`（界面有意改动后重置截图基线）。
 - 退出码：全部通过 0，否则 1。控制台最后打印摘要；同样内容写在 `out/runs/<时间>/summary.txt`，完整记录在 `results.json`。
 - 端口：Chrome 调试口默认 9350（`PLAYTEST_RUN_PORT` 可改），与 `cdp.mjs` 的 9333 不冲突，可以同时用。
+- **不要和变异测试（`tools/stryker-batch.py`）同时跑**：两边都吃 CPU，场景的固定等待会被挤歪；B71 首轮同时跑，全量 102 项用了 827 秒，偶发失败也更多。
+
+### 快速档与三档全量（2026-12-06 起）
+
+| | 命令 | 跑什么 | 用时（61 个场景，本机） | 能不能作推送依据 |
+| --- | --- | --- | --- | --- |
+| 快速档 | `node tools/playtest/run.mjs --quick` | 每个场景只跑最挤的 1280×720 一档；场景自己写了 `sizes` 的（如带 1366×768 的）只跑它列的最小一档 | 约 4 分钟（2026-12-06 实测 248 秒，并发 8） | **不能** |
+| 三档全量 | `node tools/playtest/run.mjs` | 每个场景 1280×720、1600×900、1920×1080 三档（自带 `sizes` 的按它自己列的） | 约 12 分钟（2026-12-06 实测 726 秒，并发 8） | 能（对最终包跑、无失败、无「错」） |
+
+- 快速档的摘要第一行（控制台和 `summary.txt`）开头写着「【快速档：…不能作推送依据】」，`results.json` 里 `"quick": true`。
+- 流程里的用法（`/git-watch` §4.1、`/design-dev` 第 4、5、7 步、`/feedback` 第 4 步）：打包后的**首轮回归**跑快速档，尽早发现回归；试玩代理写的**新场景**仍要三档跑通；**推送前必须对最终包跑三档全量**，无失败、无「错」才能推。首轮之后没修过、包没变，也要对这个包补跑一次三档全量——快速档结果、对更早的包跑的结果都不算。
 
 ## 每一步后自动检查
 
@@ -157,3 +168,8 @@ node tools/playtest/run.mjs tools/playtest/fixtures/build --jobs 1 --write-fixtu
 - `serve.mjs start` 不写端口时，5199 被别的程序（或另一份包）占着会自动换下一个空闲端口并打印实际地址；以前只看“能访问”就说已在运行，可能拿别的包去试。服务响应带 `X-Survival-Root` 头，用来认出是不是同一目录。
 - `expectText`／`expectNoText`／`expect … text` 只认玩家看得见的文字：`.sr-only` 这类只给读屏、渲染成 ≤1px 的文字不算。
 - `shot` 的 `mask` 截图后按 `data-pt-masked` 标记恢复被隐藏的元素。
+
+## 2026-12-06 调整
+
+- `--jobs` 默认从 3 改成 8（用户定；实测见 `doc/开发记录/试玩场景库试点.md` 第 11 节）。
+- 加 `--quick` 快速档（见上「快速档与三档全量」）；摘要第一行多写了并发数。
