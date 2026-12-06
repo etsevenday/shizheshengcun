@@ -106,7 +106,7 @@ node tools/playtest/run.mjs
 | wait／waitGone | `{"wait": 500}`、`{"wait": "选择器"}`、`{"waitGone": "text=行动进行中", "timeout": 90000}` | 等出现／消失 |
 | expect | `{"expect": "选择器", "text": "…", "textIs": "…", "count": 2, "absent": true, "disabled": false, "inView": true}` | 条件不满足时在 `timeout`（默认 4000）内重试；`inView` 不滚动、要求完整可见且没被盖住 |
 | expectText／expectNoText | `{"expectText": ["…", "…"], "in": "选择器"}` | 页面（或范围内）文字包含／不包含 |
-| eval | `{"eval": "JS 表达式", "equals": 值}` | 不写 `equals` 时要求为真；`"noAssert": true` 只记录值 |
+| eval | `{"eval": "JS 表达式", "equals": 值}` | 不写 `equals` 时要求为真；`"noAssert": true` 只记录值；结果要等过渡／异步渲染才成立时写 `"timeout": 毫秒`，限时内轮询到成立为止，到点仍不成立照常失败 |
 | shot | `{"shot": "名字", "mask": ["选择器"], "clip": "选择器", "threshold": 0.002, "settle": 400}` | 截图并与基线比；`mask` 把会变的区域藏掉（如存档时间），`clip` 只截某个元素 |
 | dump | `{"dump": "名字"}` | 把可交互元素（含 `data-pt`、坐标、禁用／视口外／被盖住）和页面文字写到 `dumps/`，写场景时找选择器用 |
 | note | `{"note": "…"}` | 只是分段说明 |
