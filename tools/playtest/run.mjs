@@ -450,7 +450,10 @@ class Job {
         break;
       }
       case 'eval': {
-        const val = await this.ev(`(async () => (${a}))()`); rec.value = val;
+        // timeout：结果要等过渡／异步渲染才成立时用——在限时内轮询到为真（或等于 equals）为止，到点仍不成立照常失败；不写 timeout 只取一次
+        let val = await this.ev(`(async () => (${a}))()`);
+        for (const end = Date.now() + (st.timeout || 0); Date.now() < end && !('equals' in st ? JSON.stringify(val) === JSON.stringify(st.equals) : val);) { await sleep(100); val = await this.ev(`(async () => (${a}))()`); }
+        rec.value = val;
         if ('equals' in st) { if (JSON.stringify(val) !== JSON.stringify(st.equals)) throw new Error(`eval 结果 ${JSON.stringify(val)}，应为 ${JSON.stringify(st.equals)}`); }
         else if (!st.noAssert && !val) throw new Error(`eval 为假：${a}`);
         break;

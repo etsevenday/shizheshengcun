@@ -51,7 +51,7 @@
     { "expect": ".city-info .ci-head b", "textIs": "鉴定所", "label": "右列所选建筑" },
     { "eval": "document.querySelectorAll('line.road.on').length >= 1 && document.querySelectorAll('.road-tag').length === document.querySelectorAll('line.road.on').length", "label": "3 选中：最短路线描金，分钟标签只在这些边上" },
     { "eval": "[...document.querySelectorAll('line.road')].map(l => (l.getAttribute('class') || '').trim() + ':' + getComputedStyle(l).stroke + '/' + getComputedStyle(l).strokeWidth).join(' | ')", "noAssert": true, "label": "（记录）道路描边" },
-    { "eval": "[...document.querySelectorAll('line.road.on')].every(l => parseFloat(getComputedStyle(l).strokeWidth) > Math.max(...[...document.querySelectorAll('line.road:not(.on)')].map(x => parseFloat(getComputedStyle(x).strokeWidth)), 0))", "label": "所选路线加粗描金（比其余路线粗）" },
+    { "eval": "[...document.querySelectorAll('line.road.on')].every(l => parseFloat(getComputedStyle(l).strokeWidth) > Math.max(...[...document.querySelectorAll('line.road:not(.on)')].map(x => parseFloat(getComputedStyle(x).strokeWidth)), 0))", "timeout": 1000, "label": "所选路线加粗描金（比其余路线粗）" },
     { "eval": "/第\\d+日 · 营区广场/.test(document.body.innerText)", "label": "点楼不移动位置" },
     { "click": ".city-bldg[data-node=h03_workshop]", "label": "楼心按钮选营区工坊" },
     { "expect": "pt=city-depart", "disabled": false, "inView": true, "label": "相邻楼可出发" },
