@@ -28,6 +28,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // 与 serve.mjs 的 currentFile 同一算法（不能 import serve.mjs：它顶层会起服务）
 const currentFile = dir => join(tmpdir(), `survival-serve-root-${createHash('md5').update(dir.toLowerCase()).digest('hex').slice(0, 8)}.json`);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 第 3 步（2026-12-07）：轮询间隔（locate／waitFor／等加载／等禁用解除，原来 150—200ms）与「DOM 安静」判定时长
+const POLL = 50, QUIET = 80;
 
 // ───────────── 参数 ─────────────
 const argv = process.argv.slice(2);
@@ -127,6 +129,11 @@ async function launch() {
 
 // ───────────── 页面内工具（每个新文档注入） ─────────────
 const PAGE_LIB = String.raw`(() => { if (window.__pt) return;
+// 界面稳定判断（2026-12-07 第 3 步）：记下 DOM 最近一次变化、最近一次滚动的时间（MutationObserver 只看变化发生的时刻，不看内容）
+let lastDom = performance.now(), lastScroll = performance.now();
+try { new MutationObserver(() => { lastDom = performance.now(); }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) { }
+addEventListener('scroll', () => { lastScroll = lastDom = performance.now(); }, { capture: true, passive: true });
+const frame = () => new Promise(r => requestAnimationFrame(() => r(performance.now())));
 const vis = el => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false;
   const st = getComputedStyle(el); return st.visibility !== 'hidden' && st.display !== 'none' && st.opacity !== '0'; };
 const desc = el => { if (!el || !el.tagName) return String(el); let s = el.tagName.toLowerCase();
@@ -175,6 +182,33 @@ function hitInfo(el) {
 }
 window.__pt = {
   desc, findAll,
+  // 至少过 minFrames 帧，且 DOM（含滚动）连续 quietMs 没变就返回；一直在变（进度条刷新等）到 maxMs 为止。
+  // extra：额外条件（图片解码完、字体加载完，截图用）
+  async quiet(quietMs, maxMs, minFrames, extra) {
+    const t0 = performance.now(); let n = 0, now = t0;
+    for (; ;) {
+      now = await frame(); n++;
+      if (n >= (minFrames || 2) && now - lastDom >= quietMs && (!extra || (document.fonts.status === 'loaded' && [...document.images].every(i => i.complete))))
+        return { ms: Math.round(now - t0), capped: false };
+      if (now - t0 >= maxMs) return { ms: Math.round(now - t0), capped: true };
+    }
+  },
+  // 出手前等目标停稳：同一个元素（没被重画替换）的矩形连续两帧不变、最近 50ms 没有滚动，且 DOM 安静 50ms
+  // （DOM 一直在变的话矩形稳住 100ms 也算：行动进度窗期间进度条一直刷新，等久了场景会和游戏时钟赛跑）；最多 maxMs，到点照样出手（之后遮挡照常检查）。
+  // 试过去掉「DOM 安静」只看矩形：第 2、3 遍全量 b36b-city-outline 等出新失败，撤回
+  async steady(spec, nth, maxMs) {
+    const t0 = performance.now(); let el = null, prev = null, same = 0, since = t0;
+    for (; ;) {
+      const now = await frame();
+      if (!el || !el.isConnected) { el = findAll(spec)[nth || 0] || null; prev = null; same = 0; }
+      const r = el && el.getBoundingClientRect(); const k = r ? [r.x, r.y, r.width, r.height].map(v => Math.round(v * 2)).join(',') : 'none';
+      if (k === prev) same++; else { same = 0; since = now; } prev = k;
+      if (el && same >= 2 && now - lastScroll >= 50 && (now - lastDom >= 50 || now - since >= 100)) return { ms: Math.round(now - t0), capped: false, hit: { found: true, ...hitInfo(el) } };
+      if (now - t0 >= maxMs) return { ms: Math.round(now - t0), capped: true, hit: el && el.isConnected ? { found: true, ...hitInfo(el) } : null };
+    }
+  },
+  // 对白遮罩：没有「下一句」、也没有可见的 .dlg-focus（淡出期间 visibility 仍是 visible，照样挡点击）
+  dlgClear() { return !document.querySelector('[data-dlg-next]') && ![...document.querySelectorAll('.dlg-focus')].some(e => getComputedStyle(e).visibility === 'visible'); },
   locate(spec, nth, scroll) {
     const all = findAll(spec); const el = all[nth || 0]; if (!el) return { found: false, count: all.length };
     // 像玩家一样先把它滚进来：不完整可见或中心被盖住就滚到容器中间（只滚它所在的滚动容器链）
@@ -280,12 +314,23 @@ class Job {
     while (Date.now() < end) {
       // index.html 的载入占位是 #app > .boot，Blazor 渲染后被替换
       try { if (await this.ev(`document.readyState === 'complete' && !!document.querySelector('#app') && !document.querySelector('#app > .boot') && (document.querySelector('#app').innerText || '').trim().length > 0`)) { await this.settle(); return; } } catch { }
-      await sleep(200);
+      await sleep(POLL);
     }
     throw new Error('页面加载超时（60 秒）');
   }
-  // Blazor 渲染是异步的：等两帧再给 120ms
-  async settle(ms = 120) { try { await this.ev('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))'); } catch { } await sleep(ms); }
+  // 等界面稳定（第 3 步，原来是固定的「两帧＋ms」）：至少两帧，DOM 与滚动连续 QUIET 毫秒没变就继续；
+  // 一直在变（行动进度条刷新等）就等满原来的「两帧＋ms」为止——不比原来慢，也不比原来早停
+  async settle(ms = 120, quietMs = QUIET) {
+    let r; try { r = await this.pt(`quiet(${Math.min(quietMs, ms)}, ${ms + 33}, 2)`); } catch { await sleep(ms); return; }
+    this.waitStat('settle', r);
+  }
+  async settleFixed(ms) { try { await this.ev('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))'); } catch { } await sleep(ms); }
+  // 场景里明写的 "settle": 毫秒 仍按固定等待（写的人要的就是那么久）
+  async settleStep(st, ms) { if (st.settle != null) { await this.settle(0); await sleep(st.settle); } else await this.settle(ms); }
+  // 断言类步骤（expect／expectText／expectNoText／eval 是一次性或「成立即过」的判断）离上一个动作不早于原来的「两帧＋150ms」：
+  // 动作的效果若晚到（Task.Delay、JS 互调往返），原来是靠这段固定等待接住的，提前判断可能把「还没变」当成「没变」
+  async sinceAct(ms = 183) { const left = (this.actAt || 0) + ms - Date.now(); if (left > 0) { await sleep(left); this.waitStat('assertGap', { ms: left }); } }
+  waitStat(kind, r) { const s = (this.waits ||= {})[kind] ||= { n: 0, ms: 0, capped: 0 }; s.n++; s.ms += r.ms || 0; if (r.capped) s.capped++; }
 
   async locate(spec, nth = 0, timeout = 5000, scroll = true) {
     const end = Date.now() + timeout; let last;
@@ -293,14 +338,24 @@ class Job {
       last = await this.pt(`locate(${JSON.stringify(spec)}, ${nth}, ${scroll})`);
       if (last.found) { if (scroll) last = await this.pt(`locate(${JSON.stringify(spec)}, ${nth}, false)`); return last; }
       if (Date.now() > end) throw new Error(`找不到 ${spec}${nth ? ' 第' + nth + '个' : ''}（${last.count} 个匹配）`);
-      await sleep(150);
+      await sleep(POLL);
     }
+  }
+  // 出手（点击／悬停／拖拽）前：等目标矩形停稳（平移、滚动、重画替换、过渡收尾），最多 1 秒；再重新定位取坐标与遮挡。
+  // 停稳后仍被盖住照样报「点击目标被盖住」——只是不再在它还在动的时候判
+  async steadyLocate(spec, nth = 0, timeout = 5000) {
+    let h = await this.locate(spec, nth, timeout);
+    if (Array.isArray(spec)) return h;
+    const r = await this.pt(`steady(${JSON.stringify(spec)}, ${nth}, 1000)`); this.waitStat('steady', r);
+    if (r.hit) return r.hit;   // 停稳那一刻的坐标、遮挡、禁用
+    try { h = await this.locate(spec, nth, 1000, false); } catch { }
+    return h;
   }
   async mouse(type, x, y, extra = {}) {
     await send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1, pointerType: 'mouse', ...extra }, this.sid);
   }
   async clickAt(x, y) { await this.mouse('mouseMoved', x, y); await this.mouse('mousePressed', x, y); await this.mouse('mouseReleased', x, y); }
-  async point(t, nth) { if (Array.isArray(t)) return { x: t[0], y: t[1] }; const h = await this.locate(t, nth); return h; }
+  async point(t, nth) { if (Array.isArray(t)) return { x: t[0], y: t[1] }; return this.steadyLocate(t, nth || 0); }
   async key(k) {
     const parts = k.split('+'); const key = parts.pop(); const mods = parts.reduce((m, p) => m | ({ alt: 1, ctrl: 2, meta: 4, shift: 8 }[p.toLowerCase()] || 0), 0);
     const one = key.length === 1;
@@ -315,8 +370,11 @@ class Job {
   async dismissDialogue(st) {
     if (this.sc.autoDialogue === false || st.dialogue) return;
     let n = 0;
-    while (n < 60 && (await this.pt(`locate('[data-dlg-next]', 0, false)`)).found) { await this.key('Space'); await this.settle(); n++; }
-    if (n) { this.dialogues = (this.dialogues || 0) + n; await sleep(300); }   // 对白遮罩 .dlg-focus 淡出约 140ms，期间仍挡点击
+    // 读对白的每一下仍用原来的固定「两帧＋120ms」：对白退场影子（140ms×动画速度）期间 DOM 不变，按「安静」判断会过早再按空格，
+    // 空格落到退场后拿到焦点的按钮上（第 3 步试过，b60a-page-return 慢速下会误开系统说明）
+    while (n < 60 && (await this.pt(`locate('[data-dlg-next]', 0, false)`)).found) { await this.key('Space'); await this.settleFixed(120); n++; }
+    // 对白遮罩 .dlg-focus 淡出约 140ms，期间仍挡点击：原来固定等 300ms，现在等到遮罩真的不可见（最多仍 300ms）
+    if (n) { this.dialogues = (this.dialogues || 0) + n; const t = Date.now(); while (Date.now() - t < 300 && !(await this.pt('dlgClear()'))) await sleep(30); this.waitStat('dialogue', { ms: Date.now() - t }); }
   }
   issue(kind, sev, key, detail, stepNo) {
     const k = kind + '|' + key; if (this.issues.has(k)) { this.issues.get(k).count++; return; }
@@ -324,7 +382,7 @@ class Job {
   }
   async waitFor(pred, timeout, what) {
     const end = Date.now() + timeout;
-    for (; ;) { const v = await pred(); if (v === true) return; if (Date.now() > end) throw new Error(typeof v === 'string' ? v : what); await sleep(150); }
+    for (; ;) { const v = await pred(); if (v === true) return; if (Date.now() > end) throw new Error(typeof v === 'string' ? v : what); await sleep(POLL); }
   }
 
   // 执行一步
@@ -335,7 +393,7 @@ class Job {
     switch (v) {
       case 'open': await this.navigate(opt.base + (a.startsWith('/') ? a : '/' + a)); break;
       case 'reload': this.loaded = false; await send('Page.reload', { ignoreCache: false }, this.sid); for (let i = 0; i < 200 && !this.loaded; i++) await sleep(50); await this.waitReady(); break;
-      case 'size': { const [w, h] = a.split('x').map(Number); await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, this.sid); this.w = w; this.h = h; await this.settle(300); break; }
+      case 'size': { const [w, h] = a.split('x').map(Number); await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }, this.sid); this.w = w; this.h = h; await this.settle(300, 100); break; }
       case 'loadSave': await this.loadSave(a); break;
       case 'saveFixture': {
         if (!opt.writeFixtures) { rec.skipped = '未加 --write-fixtures'; break; }
@@ -346,10 +404,11 @@ class Job {
         rec.wrote = a + '.json'; break;
       }
       case 'click': case 'dblclick': case 'rclick': {
-        let h = await this.locate(a, st.nth || 0, st.timeout ?? 5000);
+        let h = await this.steadyLocate(a, st.nth || 0, st.timeout ?? 5000);
         // 禁用时等它变可用（对白锁、行动收尾等），期间照样读掉插进来的对白
         for (const end = Date.now() + (st.timeout ?? 5000); h.disabled && !st.allowDisabled && Date.now() < end;) {
-          await sleep(200); await this.dismissDialogue(st); h = await this.locate(a, st.nth || 0, 2000);
+          await sleep(POLL); await this.dismissDialogue(st); h = await this.locate(a, st.nth || 0, 2000);
+          if (!h.disabled) h = await this.steadyLocate(a, st.nth || 0, 2000);
         }
         rec.target = h.desc;
         if (h.disabled && !st.allowDisabled) throw new Error(`${a} 是禁用的${h.title ? '（悬停：' + h.title + '）' : ''}`);
@@ -359,6 +418,7 @@ class Job {
         else { await this.clickAt(h.x, h.y); if (v === 'dblclick') { await this.mouse('mousePressed', h.x, h.y, { clickCount: 2 }); await this.mouse('mouseReleased', h.x, h.y, { clickCount: 2 }); } }
         break;
       }
+      // 悬停后的 250ms 保留固定：悬停提示由计时器延后弹出（app.js 260ms 等），弹出前 DOM 不变，按「安静」判断会提前走
       case 'hover': { const p = await this.point(a, st.nth); await this.mouse('mouseMoved', p.x, p.y); await sleep(250); break; }
       case 'drag': {
         const p1 = await this.point(a, st.nth); const p2 = await this.point(st.to, st.toNth);
@@ -372,7 +432,8 @@ class Job {
         const N = st.steps || 12, gap = st.stepMs || 16;   // "steps"／"stepMs"：放慢拖动（模拟人手，试贴边自动滚动）；"noRelocate": true 不重取落点
         for (let i = 1; i <= N; i++) {
           // 起拖后界面可能重排（选中源卡、落点高亮、面板内容变化），落点在第 4 步后按当时位置重新取一次（不滚动）
-          if (!st.noRelocate && (i === 4 || i === N - 1) && typeof st.to === 'string') { if (i === N - 1) await sleep(200); try { const q = await this.locate(st.to, st.toNth || 0, 1000, false); if (q.found !== false && q.x != null) Object.assign(p2, at(q)); } catch { } }
+          // 第 N-1 步前原来固定等 200ms 让落点重排完，现在等 DOM 安静 50ms（最多仍 200ms）
+          if (!st.noRelocate && (i === 4 || i === N - 1) && typeof st.to === 'string') { if (i === N - 1) { const r = await this.pt('quiet(50, 200, 2)'); this.waitStat('dragRelayout', r); } try { const q = await this.locate(st.to, st.toNth || 0, 1000, false); if (q.found !== false && q.x != null) Object.assign(p2, at(q)); } catch { } }
           await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p1.x + (p2.x - p1.x) * i / N, y: p1.y + (p2.y - p1.y) * i / N, button: 'left', buttons: 1, pointerType: 'mouse', modifiers: i === N ? mods : 0 }, this.sid); await sleep(gap);
         }
         if (st.holdEval) { await sleep(st.hold || 200); rec.holdValue = await this.ev(`(async () => (${st.holdEval}))()`); }
@@ -380,7 +441,7 @@ class Job {
         if (st.holdEval && 'holdEquals' in st && JSON.stringify(rec.holdValue) !== JSON.stringify(st.holdEquals)) throw new Error(`拖到落点未松手时 ${st.holdEval} 为 ${JSON.stringify(rec.holdValue)}，应为 ${JSON.stringify(st.holdEquals)}`);
         break;
       }
-      case 'wheel': { const p = await this.point(a, st.nth); await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: p.x, y: p.y, deltaX: st.dx || 0, deltaY: st.dy ?? 300, modifiers: st.shift ? 8 : 0 }, this.sid); await sleep(150); break; }
+      case 'wheel': { const p = await this.point(a, st.nth); await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: p.x, y: p.y, deltaX: st.dx || 0, deltaY: st.dy ?? 300, modifiers: st.shift ? 8 : 0 }, this.sid); await this.settle(150); break; }
       case 'key': for (let i = 0; i < (st.repeat || 1); i++) await this.key(a); break;
       case 'type': await send('Input.insertText', { text: a }, this.sid); break;
       case 'select': {
@@ -444,7 +505,8 @@ class Job {
     const { storage } = JSON.parse(readFileSync(f, 'utf8'));
     // 先停在同源的一个不存在的静态文件上（不启动游戏），写好 localStorage 再进游戏
     const cur = await this.ev('location.origin').catch(() => '');
-    if (cur !== new URL(opt.base).origin) { await send('Page.navigate', { url: opt.base + '/__pt_blank.txt' }, this.sid); await sleep(300); }
+    // 原来固定等 300ms，现在等这个空白页的 load 事件（最多 3 秒）
+    if (cur !== new URL(opt.base).origin) { this.loaded = false; await send('Page.navigate', { url: opt.base + '/__pt_blank.txt' }, this.sid); for (let i = 0; i < 100 && !this.loaded; i++) await sleep(30); }
     await this.ev(`(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('survival.')) localStorage.removeItem(k);
       const s = ${JSON.stringify(storage)}; for (const k in s) localStorage.setItem(k, s[k]); return true; })()`);
     await this.navigate(opt.base + (this.sc.url || '/?dev=1'));
@@ -454,7 +516,9 @@ class Job {
     if (st.mask) await this.ev(`(() => { for (const spec of ${JSON.stringify(st.mask)}) for (const el of window.__pt.findAll(spec)) { el.style.setProperty('visibility', 'hidden', 'important'); el.setAttribute('data-pt-masked', ''); } return true; })()`);
     // 鼠标挪到左上角（避免上一步点击留下的悬停态让截图时有时无），等动画收尾
     if (st.park !== false) await this.mouse('mouseMoved', 0, 0);
-    await this.settle(st.settle ?? 400);
+    // 原来固定「两帧＋400ms」；现在 DOM 与滚动安静 100ms、图片解码完、字体加载完就截（最多仍「两帧＋400ms」）。场景明写 settle 的仍固定等
+    if (st.settle != null) await this.settleStep(st, 0);
+    else { const r = await this.pt(`quiet(100, ${400 + 33}, 2, true)`); this.waitStat('shot', r); }
     const p = {};
     if (st.clip) { await this.locate(st.clip, 0, 3000, false); p.clip = await this.ev(`(() => { const r = window.__pt.findAll(${JSON.stringify(st.clip)})[0].getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, scale: 1 }; })()`); }
     const r = await send('Page.captureScreenshot', { format: 'png', ...p }, this.sid);
@@ -482,7 +546,14 @@ class Job {
     const errs = this.errs.splice(0);
     const allow = (this.sc.allowErrors || []).map(s => new RegExp(s));
     for (const e of errs) if (!allow.some(r => r.test(e))) this.issue('控制台错误', 'error', e.slice(0, 120), e, no);
-    let c; try { c = await this.pt(`check(${JSON.stringify(this.sc.watch || [])}, ${this.sc.minFont ?? 12})`); } catch (e) { return; }
+    const call = `check(${JSON.stringify(this.sc.watch || [])}, ${this.sc.minFont ?? 12})`;
+    let c; const t = Date.now(); try { c = await this.pt(call); } catch (e) { return; }
+    this.waitStat('check', { ms: Date.now() - t });
+    // 界面稳定后比原来早查：查出布局类问题（关键元素被盖、横向溢出、截断、字号）时，等到原来的时刻（离动作两帧＋150ms）再查一次，以那一次为准——
+    // 短行动的进度遮罩、刚弹出的浮层在原来的时刻已经撤了，早查会误报（第 3 步第 2 遍全量 b35a2b-companion-craft 三档误报「开始制作被进度遮罩盖住」）
+    if ((c.watch.length || c.overflow.length || c.clipped.length || c.smallFonts.length) && this.actAt && Date.now() - this.actAt < 183) {
+      await this.sinceAct(); try { c = await this.pt(call); } catch (e) { return; } this.waitStat('recheck', { ms: 0 });
+    }
     if (c.errorUi) this.issue('Blazor 错误条', 'error', 'blazor-error-ui', '页面底部出现 Blazor 未处理异常提示条', no);
     for (const o of c.overflow) this.issue('横向溢出', 'error', o.el, `${o.el} 超出视口（left ${o.left}，right ${o.right}，视口宽 ${this.w}）`, no);
     for (const wv of c.watch) this.issue('关键元素不可见', 'error', wv.spec + '|' + wv.desc,
@@ -508,18 +579,22 @@ class Job {
           // 要测对白本身时场景写 "autoDialogue": false，或在这一步写 "dialogue": true
           const verb = Object.keys(st).find(k => VERBS.has(k));
           const talk = !['wait', 'note', 'dump', 'shot', 'saveFixture', 'open', 'reload', 'loadSave'].includes(verb);
-          if (talk) await this.dismissDialogue(st);
+          if (talk) { const t = Date.now(); await this.dismissDialogue(st); this.waitStat('dlgBefore', { ms: Date.now() - t }); }
           if (st.while || st.until) {
             // 重复本步：while 指的元素还在就继续／until 指的元素出现就停（最多 max 次，默认 50）
             const spec = st.while || st.until, want = !!st.while;
             const go = async () => (await this.pt(`locate(${JSON.stringify(spec)}, 0, false)`)).found === want;
             let n = 0; const max = st.max ?? 50;
-            while (n < max && await go()) { rec = await this.step(st, no); await this.settle(st.settle ?? 150); n++; }
+            // 重复步之间仍用原来的固定「两帧＋150ms」：判断条件的界面若是延时出现（Task.Delay 150ms 等），提前判「还没出现」会多按一次
+            while (n < max && await go()) { rec = await this.step(st, no); this.actAt = Date.now(); await this.settleFixed(st.settle ?? 150); n++; }
             if (await go()) throw new Error(`重复 ${max} 次后 ${spec} ${want ? '仍在' : '仍没出现'}`);
             rec = rec || { no, verb }; rec.repeated = n;
-          } else rec = await this.step(st, no);
-          if (!['wait', 'note', 'dump', 'shot', 'saveFixture', 'expect', 'expectText', 'expectNoText', 'eval'].includes(rec.verb)) await this.settle(st.settle ?? 150);
-          if (talk) await this.dismissDialogue(st);
+          } else {
+            if (ASSERTS.has(verb)) await this.sinceAct();
+            rec = await this.step(st, no);
+          }
+          if (!['wait', 'note', 'dump', 'shot', 'saveFixture', 'expect', 'expectText', 'expectNoText', 'eval'].includes(rec.verb)) { this.actAt = Date.now(); await this.settleStep(st, 150); }
+          if (talk) { const t = Date.now(); await this.dismissDialogue(st); this.waitStat('dlgAfter', { ms: Date.now() - t }); }
           await this.autoCheck(no, st);
           rec.ok = true;
         } catch (e) {
@@ -539,9 +614,10 @@ class Job {
     finally { await this.close(); }
     const issues = [...this.issues.values()];
     return { scenario: sc.name, file: relative(join(HERE, '..', '..'), sc.file).replace(/\\/g, '/'), size: this.size, ok: !failed && !issues.some(i => i.sev === 'error'),
-      failed, ms: Date.now() - t0, autoDialogueLines: this.dialogues || 0, issues, steps: this.steps };
+      failed, ms: Date.now() - t0, autoDialogueLines: this.dialogues || 0, waits: this.waits || {}, issues, steps: this.steps };
   }
 }
+const ASSERTS = new Set(['expect', 'expectText', 'expectNoText', 'eval']);
 const VERBS = new Set(['open', 'reload', 'size', 'loadSave', 'saveFixture', 'click', 'dblclick', 'rclick', 'hover', 'drag', 'wheel', 'key', 'type', 'select', 'wait', 'waitGone', 'expectText', 'expectNoText', 'expect', 'eval', 'shot', 'dump', 'note']);
 
 // ───────────── 主流程 ─────────────
