@@ -91,7 +91,7 @@ public class B61a2bMutationGapTests : TestBase
     }
 
     /// <summary>
-    /// 容量只认配方里唯一的水产物：多一项非水产物照样 2,000；有两项水产物不挂（不猜哪项进滤水器）；配方不在不挂也不报错；
+    /// 容量只认配方里唯一的水产物：多一项非水产物照样 2,000；有两项水产物不挂（不猜哪项进滤水器）；配方不在不挂也不报错；每份体积取产物本身的（别的物品改了不影响）；
     /// 配置里已写好 canteen 的不覆盖（开发记录 B61a2b.3 开发假设 5）。
     /// </summary>
     [Test]
@@ -108,6 +108,11 @@ public class B61a2bMutationGapTests : TestBase
         var none = RawConfig();
         FilterRecipeJson(none).Remove();
         Assert.That(FilterVessel(none), Is.Null, "配方不在");
+
+        var vol = RawConfig();
+        var first = (JObject)((JArray)vol["items"]!).First(i => (string?)i["id"] != Clean);   // 起点：配置里排在前面的另一种水的每份体积改成 50
+        first["unitVolumeMl"] = 50;
+        Assert.That(FilterVessel(vol)?.CapacityMl, Is.EqualTo(2000), "每份体积取产物净水自己的 100 毫升");
 
         var own = RawConfig();
         var item = (JObject)((JArray)own["items"]!).Single(i => (string?)i["id"] == Filter);
@@ -359,12 +364,31 @@ public class B61a2bMutationGapTests : TestBase
 
     private void UseTabletOk(GameState s, params ItemInstance[] cs) => Ok(E.DoInstant(s, InstantRequest.UseTablet(Ids(cs))));
 
-    /// <summary>取消一件不存在的容器：拒「容器已变，请重选。」，不抛异常。</summary>
+    /// <summary>取消一件不存在的容器（另有一批在处理中）：拒「容器已变，请重选。」，不抛异常，那一批不动。</summary>
     [Test]
     public void Tablet_CancelUnknown_Changed()
     {
         var s = Fresh();
+        E.CreateItems(s, "purification_tablet", 1, ItemInstance.Carried);
+        var jug = Make(s, Canteen, ItemInstance.Carried, Dirty, 2000);
+        UseTabletOk(s, jug);
         Assert.That(E.DoInstant(s, InstantRequest.CancelTablet(999999)).Reason, Is.EqualTo(Changed));
+        Assert.That(E.IsPurifying(s, jug), Is.True);
+    }
+
+    /// <summary>一批净水片占一个新编号（批次号取下一个实例号），之后新建的物品实例号不与已有的重复。</summary>
+    [Test]
+    public void Tablet_BatchId_TakesFreshId()
+    {
+        var s = Fresh();
+        E.CreateItems(s, "purification_tablet", 1, ItemInstance.Carried);
+        var jug = Make(s, Canteen, ItemInstance.Carried, Dirty, 2000);
+        var next = s.NextInstanceId;
+        UseTabletOk(s, jug);
+        Assert.That((s.PurifyBatches.Single().BatchId, s.NextInstanceId), Is.EqualTo((next, next + 1)));
+        var later = E.CreateItems(s, "cloth", 1, ItemInstance.Carried).Single();
+        Assert.That(s.Items.Count(i => i.InstanceId == later.InstanceId), Is.EqualTo(1));
+        Assert.That(later.InstanceId, Is.Not.EqualTo(s.PurifyBatches.Single().BatchId));
     }
 
     /// <summary>
@@ -382,10 +406,13 @@ public class B61a2bMutationGapTests : TestBase
         var b2 = Make(s, Bottle, ItemInstance.Carried, Dirty, 500);
         Assert.That(E.DiscardViewOf(s, DiscardTarget.PotWater(pot.InstanceId, Dirty)).Blocked, Is.Null, "对照：放片前可丢");
         Assert.That(E.MaxPutInFire(s, pot, out var why0), Is.EqualTo(1), why0);
+        Assert.That(E.ResolveDrop(s, DropSource.Parse($"card:{pot.Owner}|pot|{pot.InstanceId}")!, DropTarget.Parse($"fire:{s.Ground}")!).Ok, Is.True, "对照：放片前可拖上火堆");
         UseTabletOk(s, pot, b1, b2);
         Assert.That(E.DiscardViewOf(s, DiscardTarget.PotWater(pot.InstanceId, Dirty)).Blocked, Is.EqualTo(Locked));
         Assert.That(E.MaxPutInFire(s, pot, out var why), Is.EqualTo(0));
         Assert.That(why, Is.EqualTo(Locked));
+        var drop = E.ResolveDrop(s, DropSource.Parse($"card:{pot.Owner}|pot|{pot.InstanceId}")!, DropTarget.Parse($"fire:{s.Ground}")!);
+        Assert.That((drop.Ok, drop.Silent), Is.EqualTo((false, true)), "Q1138 A：拖到火堆静默");
     }
 
     /// <summary>存档副本（GameState.Clone）里的净水片批次是独立副本：改副本绑定的容器不影响原局。</summary>
@@ -540,7 +567,7 @@ public class B61a2bMutationGapTests : TestBase
     // ───────────── 旧档在办、无容器记录的换水与救助水（Q1053 撤水卡；00 总则 04） ─────────────
 
     /// <summary>
-    /// 旧档在办换净水（报价 5 份、没有容器记录）：结果句物品段沿 B61a1「瓶装净水×1」，重量按 5 份×100 克＝0.50 公斤（配置 clean_water 100 克／份），照旧写放在当前地面。
+    /// 旧档在办换净水（报价 5 份、没有容器记录）：结果句物品段沿 B61a1「瓶装净水×1」，重量按 5 份×100 克＝0.50 公斤（配置 clean_water 100 克／份），照旧写放在当前地面，后接原「按第{报价日}日报价，计入第{开工日}日额度（已用1/{日额}包）」。
     /// </summary>
     [Test]
     public void Trade_Legacy_ResultText_Bottled()
@@ -558,7 +585,7 @@ public class B61a2bMutationGapTests : TestBase
         s.Main!.LockedItemIds.Clear();
         Run(s);
         ReadDialogues(s);
-        Assert.That(s.Log.Any(l => l.Text.Contains("瓶装净水×1（普通，0.50公斤）已放在") && l.Text.Contains("地面（不会自动入包）")), Is.True,
+        Assert.That(s.Log.Any(l => l.Text.Contains("瓶装净水×1（普通，0.50公斤）已放在") && l.Text.Contains("地面（不会自动入包）；按第") && l.Text.Contains("日额度（已用1/")), Is.True,
             string.Join("\n", s.Log.TakeLast(5).Select(l => l.Text)));
     }
 
