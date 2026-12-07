@@ -161,17 +161,30 @@ namespace Survival.Core.Engine
 
         /// <summary>
         /// 完成时核销配方预留的净水（Q1108／Q1177）：各容器只扣本单预留的毫升，容器留原处、取空也保留。
-        /// 容器已不在或水已不够时只扣实有的（开发假设：预留期间别的入口都不能动这部分水，只有容器随离队同伴消失这类情形）。
+        /// B61a2c（S10／S08 文首 Q1186 A）：只从原计划里仍可结算的容器扣（<see cref="WaterHoldSettleable"/>），单件扣「本单该件预留」与「实际可用」的较小量；
+        /// 原容器失效或已随同伴离开的跳过，缺量不转扣其他容器或同伴；结算后本单预留全部解除。成品照出由调用方照常处理（不因缺水判失败）。
         /// </summary>
         private void ConsumeWaterHolds(GameState s, ActionState a)
         {
             foreach (var h in a.WaterHolds)
             {
-                if (FindItem(s, h.ContainerId) is not ItemInstance c || IsPot(c)) continue;
+                if (FindItem(s, h.ContainerId) is not ItemInstance c || !WaterHoldSettleable(s, c)) continue;
                 var ml = Math.Min(h.Ml, c.LiquidMl);
                 if (ml > 0) TakeFromContainer(s, c, ml);
             }
             a.WaterHolds.Clear();
+        }
+
+        /// <summary>
+        /// B61a2c（Q1186 A「原容器随同伴离队或因其他原因失效……跳过」）：预留的这只容器完成时还能不能结算——
+        /// 不是锅；不在遗物／认领箱里（同伴死亡、退役带走）；在同伴随身时该同伴仍是合格同行供料者（离队成候补、留守等不再结算）。
+        /// 本人随身、地面等原处照常结算。
+        /// </summary>
+        private bool WaterHoldSettleable(GameState s, ItemInstance c)
+        {
+            if (IsPot(c) || c.InRemains) return false;
+            if (TryCarriedActor(c.Owner, out var actor) && actor != GameState.PlayerId) return IsCompanionSupplyOwner(s, c.Owner, out _);
+            return true;
         }
     }
 }

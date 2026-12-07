@@ -220,7 +220,8 @@ namespace Survival.Core.Engine
 
         /// <summary>
         /// Q727 工坊汇总（逐字稿 B51 表 workshopSummary／workshopIdle）：有加工批「{设施名} · 加工中{批数}批 · 最近{日期时刻}完成」（取全部在办批最早完成），
-        /// 无批「{设施名} · 空闲」；BM14（02 Q1031 A，暂用 A 句）：没有加工批、只剩余料条目时「{设施名} · 空闲 · 余料{条目数}」（如「陶窑 · 空闲 · 余料1」）。place 为设施所在区。
+        /// 无批「{设施名} · 空闲」；BM14（02 Q1031 A，暂用 A 句）：没有加工批、只剩余料条目时「{设施名} · 空闲 · 余料{条目数}」（如「陶窑 · 空闲 · 余料1」）；
+        /// B61a2c（S11 Q1185 A）：没有加工批、没有余料条目、只剩成品格时「{设施名} · 空闲 · 成品{格数}」。place 为设施所在区。
         /// </summary>
         public string StationSummary(GameState s, string place, string stationId)
         {
@@ -229,7 +230,11 @@ namespace Survival.Core.Engine
             var list = all.Where(IsProcessing).ToList();   // B51c2b（Q924）：余料条目不计加工中；B61a2a：成品格不计加工中
             if (list.Count > 0) return $"{name} · 加工中{list.Count}批 · 最近{Clock.DayTime(list.Min(b => StationBatchFinish(s, b)))}完成";
             var residual = all.Count(b => b.Residual);
-            return residual > 0 ? $"{name} · {IdleText} · {ResidualText}{residual}" : $"{name} · {IdleText}";
+            if (residual > 0) return $"{name} · {IdleText} · {ResidualText}{residual}";
+            // B61a2c（S11 B61a2a Q1185 A，暂用句）：无加工中批次、只剩已完工未接空的成品格时「{设施名} · 空闲 · 成品{n}」，n 为仍有成品的批格数（部分接水仍计一格）。
+            // 只有固定净水台有成品格（StationBatch.Finished）；同时有余料格与成品格的组合句策划案未写，沿上面余料句、成品不追加（开发记录 B61a2c 遗留 1）。
+            var finished = all.Count(b => b.Finished && StationBatchInputs(s, place, b).Count > 0);
+            return finished > 0 ? $"{name} · {IdleText} · {StationFinishedText}{finished}" : $"{name} · {IdleText}";
         }
 
         private string RecipeNameOf(string recipeId) => _recipes.TryGetValue(recipeId, out var rc) ? rc.Name : recipeId;
