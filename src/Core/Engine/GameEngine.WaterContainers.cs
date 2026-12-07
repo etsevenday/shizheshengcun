@@ -146,7 +146,7 @@ namespace Survival.Core.Engine
 
         /// <summary>
         /// 第 3 天补给检查与远行准备的容器净水份数（S10 B61a「净水计数与负重」、Q1055 A）：根位置符合 inPlace 的水瓶与分量水壶，
-        /// 各件内净水每满 100 毫升计 1 份（逐件向下取整）。锅水与水卡由调用方沿原口径另计。
+        /// 各件内净水每满 100 毫升计 1 份（逐件向下取整）。锅水与水卡由调用方沿原口径另计。B61a2b（Q1139 A）：便携滤水器的存水同样计入（同一套液体字段）。
         /// </summary>
         public int CleanWaterPortionsIn(GameState s, Func<string, bool> inPlace) =>
             s.Items.Where(i => CanteenOf(i) != null && i.LiquidId == "clean_water" && i.LiquidMl > 0 && inPlace(PlaceOf(s, i)))
@@ -180,6 +180,7 @@ namespace Survival.Core.Engine
             if (!(c.Owner == ItemInstance.Carried || c.Owner == s.Ground)) return false;
             if (c.ReservedBy != null || IsLocked(s, c)) return false;
             if (IsPot(c) && PotContents(s, c.InstanceId).Any(i => i.ReservedBy != null)) return false;
+            if (IsPurifying(s, c)) return false;   // B61a2b（Q1127／Q1138）：净水片处理中不能添水、取水或再参与净化
             return true;
         }
 
@@ -230,7 +231,7 @@ namespace Survival.Core.Engine
         /// 本人随身与当前区地面的可用容器（随身在前，同处按实例号）。只作候选的来源，是否合格看 <see cref="WaterIntakeMl"/>。
         /// </summary>
         private List<ItemInstance> WaterContainersHere(GameState s) =>
-            s.Items.Where(i => WaterContainerUsable(s, i))
+            s.Items.Where(i => WaterContainerUsable(s, i) && !IsFilter(i))   // B61a2b（Q1128／Q1142）：滤水器只作水源，不作装水目标
                 .OrderBy(i => i.Owner == ItemInstance.Carried ? 0 : 1).ThenBy(i => i.InstanceId).ToList();
 
         /// <summary>

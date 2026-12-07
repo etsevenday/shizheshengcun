@@ -380,6 +380,7 @@ namespace Survival.Core.Engine
             // 设施自动加工：按段首快照给合格目标 +5 受热分钟，达标即原地转化；不替换、不暂停角色主行动
             AdvanceFacilities(s, snap);
             AdvanceStationBatches(s);   // B17：陶窑、固定净水台的被动批次（同一世界时钟，离开也继续）
+            AdvancePurifyBatches(s);   // B61a2b（Q1127）：净水片批次跟随容器按世界时间到点
             AdvanceDrying(s);   // B22c（Q170）：晾制架八位被动晾制（同一世界时钟，离开也继续）
             // BM5b2（Q610）：本段受热保护／熟成与晾制失败都结算后，再把本段截止已到、未受保护的物品转为腐败物
             ConvertDueSpoilage(s);
@@ -613,8 +614,13 @@ namespace Survival.Core.Engine
                     ConsumeStationFuelHolds(s, a.ActionId);   // B35a2a（Q799）：本座燃料预留完成时一次核销
                     if (a.SiteId is int doneSite) RemoveSite(s, doneSite);   // B57b（Q980-02）：只核销本工地材料、移除这处工地
                     var made = new List<string>();
+                    var intoFilter = false;
                     foreach (var kv in rc.Outputs)
                     {
+                        // B61a2b（S10 Q1107）：滤芯处理脏水的净水进所选滤水器（FilterIntoVessel 已写好产物句时跳过）
+                        if (FilterOutput(s, a, rc, kv.Key, kv.Value * batch) is string filtered) { made.Add(filtered); intoFilter = true; continue; }
+                        // B61a2b（S10 B61a Q1053 撤水卡）：旧档在办的净水片／滤芯处理（无绑定滤水器）完成时，净水按同总量装成水瓶放在当前地面
+                        if (GrantPackaged(s, kv.Key, kv.Value * batch, s.Ground, null) is string bottled) { made.Add(bottled); continue; }
                         // 制造产物按“普通制造”来源定品质（A05 §4：普通制造默认绿色1条，B4 H4）
                         var crafted = CreateItems(s, kv.Key, kv.Value * batch, s.Ground, false, null, Config.Equipment.CraftOrigin == "" ? null : Config.Equipment.CraftOrigin);
                         made.Add($"{ItemName(kv.Key)}+{kv.Value * batch}{QualitySuffix(crafted)}");
@@ -636,7 +642,7 @@ namespace Survival.Core.Engine
                     ClearAction(s, a);
                     var text = rc.FacilityResult != null
                         ? $"{rc.Name.Replace("建", "").Replace("铺", "")}已完成（{made.Last()}）。"
-                        : rc.IsRepair ? $"{string.Join("，", made)}。"
+                        : rc.IsRepair || intoFilter ? $"{string.Join("，", made)}。"   // B61a2b：净水存进滤水器，不说放在地面
                         : $"{string.Join("，", made)}；产物已放在{ZoneName(s, s.Ground)}地面。";
                     if (rc.FacilityResult != null && FacilityDoneText(s, rc) is string doneText) text = doneText + $"（{made.Last()}）";
                     if (rc.Id == "shelter") text = "遮蔽棚建成：营地可遮蔽睡眠，休息时额外恢复精神。";
@@ -702,7 +708,7 @@ namespace Survival.Core.Engine
             var here = s.CurrentLocation;
             var res = _res[a.TargetId];
             if (res.IsCampaign) return CompleteClaim(s, a, res);
-            if (a.DrawContainerId != null) return CompleteDraw(s, a, res);   // B61a1：散水装进所选容器；旧档在办（无容器记录）沿下面原兼容落水卡
+            if (a.DrawContainerId != null) return CompleteDraw(s, a, res);   // B61a1：散水装进所选容器；旧档在办（无容器记录）走下面，B61a2b 起改发等量水瓶
             var rs = s.Resources[res.NodeId];
             var made = new List<string>();
             // B22（R03 D7.1）：地牢实例普通箱的产物记本实例来源（可封存）
@@ -711,8 +717,8 @@ namespace Survival.Core.Engine
             {
                 rs.Reserved -= a.ReservedResourceUnits;
                 var kv = res.Outputs.First();
-                // B61a1（S10 B61a）：原瓶装补给点发水卡的改发同水种同总量的水瓶（散水源只有旧档在办才走到这里，沿原落水卡）
-                if ((res.BulkWater ? null : GrantPackaged(s, kv.Key, a.ReservedResourceUnits, here, origin)) is string bottles) made.Add(bottles);
+                // B61a1（S10 B61a）：原瓶装补给点发水卡的改发同水种同总量的水瓶；B61a2b（Q1053 撤水卡）：散水源只有旧档在办（无容器记录）才走到这里，同样改发水瓶
+                if (GrantPackaged(s, kv.Key, a.ReservedResourceUnits, here, origin) is string bottles) made.Add(bottles);
                 else
                 {
                     CreateItems(s, kv.Key, a.ReservedResourceUnits, here, rewardOrigin: origin);
@@ -730,7 +736,7 @@ namespace Survival.Core.Engine
                 foreach (var kv in res.Outputs)
                 {
                     // B61a1（S10 B61a）：物资箱原发水卡的改发水瓶
-                    if ((res.BulkWater ? null : GrantPackaged(s, kv.Key, kv.Value, here, origin)) is string bottles) { made.Add(bottles); continue; }
+                    if (GrantPackaged(s, kv.Key, kv.Value, here, origin) is string bottles) { made.Add(bottles); continue; }
                     CreateItems(s, kv.Key, kv.Value, here, res.Scavenged, rewardOrigin: origin);
                     made.Add($"{ItemName(kv.Key)}+{kv.Value}");
                 }

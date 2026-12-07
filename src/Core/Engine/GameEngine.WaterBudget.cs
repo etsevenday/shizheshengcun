@@ -22,7 +22,8 @@ namespace Survival.Core.Engine
         public const string Insufficient = "饮水预算不足，建议补充净水或先处理脏水。";
         public const string Disclaimer = "未计战斗拖延、额外停留、未来病情变化与拾取，不保证全程安全。";
 
-        public const string TreatMain = "处理后才可饮用：随身脏水{D}毫升；按现有净水片/滤芯，最多可处理{V}毫升（每批2000毫升，需完整20份脏水）。";
+        /// <summary>B61a2b（S10 Q1140 A 主句原文）：去掉「需完整20份脏水」，写「每批2000毫升」。</summary>
+        public const string TreatMain = "处理后才可饮用：随身脏水{D}毫升；按现有净水片/滤芯，最多可处理{V}毫升（每批2000毫升）。";
         public const string TreatNoMaterials = "随身没有可用的净水片或滤芯，暂不能按耗材处理脏水。";
         public const string TreatSmallBatch = "随身可用脏水不足2000毫升，未凑足一批。";
         public const string TreatNoFilter = "滤芯{C}份暂不计入：需要可用滤水器";
@@ -87,8 +88,12 @@ namespace Survival.Core.Engine
         public int Tablets { get; set; }
         /// <summary>Q234 C：可用滤芯整份。</summary>
         public int Cartridges { get; set; }
-        /// <summary>Q234 F：有可用滤水器。</summary>
+        /// <summary>Q234 F：有可用滤水器（B61a2b Q1140：合法空滤水器，存水的不算）。</summary>
         public bool HasFilter { get; set; }
+        /// <summary>B61a2b（Q1140）：净水片可成的完整批数（整件凑足 2,000 毫升，与滤芯批次不重复取水）。</summary>
+        public int TabletBatches { get; set; }
+        /// <summary>B61a2b（Q1140）：滤芯可成的完整批数（滤芯数、合法空滤水器数、能独自供足一批的容器数三者约束）。</summary>
+        public int FilterBatches { get; set; }
         /// <summary>Q234 V：耗材可处理量毫升，不计入现有净水。</summary>
         public int TreatableMl { get; set; }
         /// <summary>当前同行随身有未锁未预留的锅（Q267 boiling）。</summary>
@@ -150,16 +155,19 @@ namespace Survival.Core.Engine
 
         private bool WaterFree(GameState s, ItemInstance i) => i.ReservedBy == null && !IsLocked(s, i);
 
-        /// <summary>全队随身这种水的毫升：水卡、壶液、锅液各算一次，未锁未预留；封存、候补、地面、屋柜不计。</summary>
+        /// <summary>
+        /// 全队随身这种水的毫升：水卡、瓶／壶／滤水器液、锅液各算一次，未锁未预留；封存、候补、地面、屋柜不计。
+        /// B61a2b（S10 Q1140 A）：正在用净水片的容器既不算可用脏水也不算现有净水；瓶、壶、滤水器只算未被配方预留的水。
+        /// </summary>
         private int CarriedWaterMl(GameState s, string waterId)
         {
             var owners = PartyCarriedOwners(s);
             var total = 0;
-            foreach (var i in s.Items.Where(x => owners.Contains(x.Owner) && WaterFree(s, x)))
+            foreach (var i in s.Items.Where(x => owners.Contains(x.Owner) && WaterFree(s, x) && !IsPurifying(s, x)))
             {
                 if (IsCanteen(i))
                 {
-                    if (i.LiquidId == waterId) total += i.LiquidMl;
+                    if (i.LiquidId == waterId) total += ContainerFreeMl(s, i);
                 }
                 else if (IsPot(i))
                 {
@@ -188,10 +196,14 @@ namespace Survival.Core.Engine
                 DirtyMl = CarriedWaterMl(s, "dirty_water"),
                 Tablets = CarriedUsable(s, "purification_tablet"),
                 Cartridges = CarriedUsable(s, "filter_cartridge"),
-                HasFilter = s.Items.Any(i => owners.Contains(i.Owner) && _items[i.ItemId].ToolTag == "water_filter" && WaterFree(s, i) && !(i.Durability <= 0)),
-                HasFreePot = s.Items.Any(i => owners.Contains(i.Owner) && IsPot(i) && WaterFree(s, i)),
+                HasFilter = PartyEmptyFilters(s, owners) > 0,
+                HasFreePot = s.Items.Any(i => owners.Contains(i.Owner) && IsPot(i) && WaterFree(s, i) && !IsPurifying(s, i)),   // B61a2b：净水片处理中的锅不算空闲锅
             };
-            b.TreatableMl = TreatBatchMl * Math.Min(b.DirtyMl / TreatBatchMl, b.Tablets + (b.HasFilter ? b.Cartridges : 0));
+            // B61a2b（S10 Q1140 A、Q1176 A，取代 Q234「一只滤水器可支持多批」与按脏水总量直接换算）：按全队随身合法物资估算互不重复取水的最多完整批次
+            var (tablets, filters) = TreatableBatches(s, owners, b.Tablets, b.Cartridges);
+            b.TabletBatches = tablets;
+            b.FilterBatches = filters;
+            b.TreatableMl = TreatBatchMl * (tablets + filters);
 
             if (b.RouteBaseMinutes == null || !ExploreEstimateTrusted(dungeonId))
             {
@@ -221,6 +233,77 @@ namespace Survival.Core.Engine
                 b.Enough = b.StockMl >= b.TotalHighMl;
             }
             return b;
+        }
+
+        /// <summary>全队随身的合法空滤水器只数（Q1140：存水的、被占用的不算）。</summary>
+        private int PartyEmptyFilters(GameState s, HashSet<string> owners) =>
+            s.Items.Count(i => owners.Contains(i.Owner) && IsFilter(i) && WaterFree(s, i) && i.LiquidMl <= 0 && ContainerHeldMl(s, i) == 0);
+
+        /// <summary>
+        /// 净水片与滤芯可同时成立、互不重复取水的最多完整批次（S10 Q1140 A、Q1176 A）：
+        /// <list type="bullet">
+        /// <item>可用脏水容器：全队随身、未锁未预留、不在净水片处理中的瓶、壶、锅（不含滤水器），按其未预留的脏水计。</item>
+        /// <item>滤芯批数 ≤ 滤芯数、合法空滤水器数、能独自供足一批（≥2,000 毫升）的容器数；每只空滤水器本次只计一批。</item>
+        /// <item>净水片批数 ≤ 片数，且须用剩下的容器按 Q1136 整件凑出正好 2,000 毫升的组（同一容器只进一组）。</item>
+        /// </list>
+        /// 在所有分给滤芯的批数里取两者之和最大的一种。只读，不改库存。
+        /// </summary>
+        private (int Tablets, int Filters) TreatableBatches(GameState s, HashSet<string> owners, int tablets, int cartridges)
+        {
+            var unit = WaterUnitMl(DirtyWaterId);
+            var target = TreatBatchMl / unit;
+            var boxes = s.Items.Where(i => owners.Contains(i.Owner) && IsWaterContainer(i) && !IsFilter(i) && WaterFree(s, i) && !IsPurifying(s, i)
+                                           && ContainerLiquid(s, i) == DirtyWaterId)
+                .Select(i => (Units: ContainerFreeMl(s, i) / unit, Whole: ContainerFreeMl(s, i) == ContainerMl(s, i)))
+                .Where(x => x.Units > 0).OrderByDescending(x => x.Units).ToList();
+            var single = boxes.Where(x => x.Units >= target).ToList();
+            var maxFilter = Math.Min(Math.Min(cartridges, PartyEmptyFilters(s, owners)), single.Count);
+            var bestT = 0;
+            var bestF = 0;
+            for (var f = 0; f <= maxFilter; f++)
+            {
+                // 分给滤芯的是 f 只能独自供足一批的容器（都在列表最前：按毫升从大到小）
+                var rest = boxes.Skip(f).Where(x => x.Whole).Select(x => x.Units).ToList();
+                var t = tablets <= 0 ? 0 : Math.Min(tablets, MaxExactGroups(rest, target, new Dictionary<string, int>()));
+                if (t + f > bestT + bestF) { bestT = t; bestF = f; }
+            }
+            return (bestT, bestF);
+        }
+
+        /// <summary>这些整件容器（整份数）最多能分成几组、每组合计正好 target（每只最多进一组，可剩下不用）。</summary>
+        private static int MaxExactGroups(List<int> units, int target, Dictionary<string, int> memo)
+        {
+            var list = units.Where(u => u > 0 && u <= target).OrderByDescending(u => u).ToList();
+            if (list.Sum() < target) return 0;
+            var key = string.Join(",", list);
+            if (memo.TryGetValue(key, out var hit)) return hit;
+            var first = list[0];
+            var rest = list.Skip(1).ToList();
+            var best = MaxExactGroups(rest, target, memo);
+            foreach (var pick in ExactSubsets(rest, target - first))
+            {
+                var left = new List<int>(rest);
+                foreach (var k in pick.OrderByDescending(k => k)) left.RemoveAt(k);
+                best = Math.Max(best, 1 + MaxExactGroups(left, target, memo));
+            }
+            memo[key] = best;
+            return best;
+        }
+
+        /// <summary>从按大到小排好的 list 里挑合计正好 need 的下标组（同值只按一种组合列）。need 为 0 时只有空组。</summary>
+        private static IEnumerable<List<int>> ExactSubsets(List<int> list, int need, int start = 0)
+        {
+            if (need == 0) { yield return new List<int>(); yield break; }
+            for (var i = start; i < list.Count; i++)
+            {
+                if (i > start && list[i] == list[i - 1]) continue;
+                if (list[i] > need) continue;
+                foreach (var tail in ExactSubsets(list, need - list[i], i + 1))
+                {
+                    tail.Insert(0, i);
+                    yield return tail;
+                }
+            }
         }
 
         /// <summary>逐人、库存、缺口与结论的行（Q266）。</summary>

@@ -97,9 +97,12 @@ public class B61a1WaterUiTests : WebTestBase
         Assert.That(cut.Markup, Does.Not.Contain("好想用来装点什么。"));
     }
 
-    /// <summary>S12 D6：水瓶卡下只有饮水入口，没有水壶的「装入」「倒出」；空瓶连饮水入口也没有。水壶对照仍有装水按钮。</summary>
+    /// <summary>
+    /// S12 D6：水瓶卡下只有饮水入口，没有水壶的「装入」「倒出」；空瓶连饮水入口也没有。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡、B61a2a 遗留 1）：原对照「水壶照旧有『装入净水』」，现水壶的装入／倒出也撤下，只剩容量说明与饮水入口。
+    /// </summary>
     [Test]
-    public void CardActions_BottleDrinkOnly_EmptyNothing_CanteenHasFill()
+    public void CardActions_BottleDrinkOnly_EmptyNothing_CanteenNoFillEither()
     {
         E.CreateItems(S, "clean_water", 3, ItemInstance.Carried);
         var b = Make("water_bottle", ItemInstance.Carried, "clean_water", 300);
@@ -113,9 +116,12 @@ public class B61a1WaterUiTests : WebTestBase
         var cut2 = Ctx.RenderComponent<CardActions>(p => p.Add(x => x.Sel, Tool(e)));
         Assert.That(cut2.FindAll("[data-drink-entry]"), Is.Empty, "空瓶不能喝");
 
-        var jug = Make("ration_canteen", ItemInstance.Carried);
+        var jug = Make("ration_canteen", ItemInstance.Carried, "clean_water", 300);
         var cut3 = Ctx.RenderComponent<CardActions>(p => p.Add(x => x.Sel, Tool(jug)));
-        Assert.That(cut3.FindAll("[data-pt=canteen-fill]").Count, Is.GreaterThanOrEqualTo(1), "对照：水壶照旧有「装入净水」");
+        Assert.That(cut3.FindAll("[data-canteen]").Count, Is.EqualTo(1), "水壶仍有容量说明");
+        Assert.That(cut3.FindAll("[data-drink-entry]").Count, Is.EqualTo(1), "水壶仍可饮水");
+        Assert.That(cut3.FindAll("[data-pt=canteen-fill]"), Is.Empty, "水壶不再有「装入」");
+        Assert.That(cut3.FindAll("[data-pt=canteen-pour]"), Is.Empty, "水壶不再有「倒出到随身／地面」");
     }
 
     /// <summary>

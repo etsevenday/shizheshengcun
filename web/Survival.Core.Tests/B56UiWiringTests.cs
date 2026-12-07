@@ -32,7 +32,7 @@ public class B56UiWiringTests
     {
         var card = Web("Components/CardActions.razor");
         Assert.That(card, Does.Contain("e.Item(m.ItemId).Kind == \"water\"").And.Contain("<DrinkBox InstanceId=\"@m.UseId.Value\" />"), "水卡与锅水");
-        Assert.That(card, Does.Contain("<DrinkBox InstanceId=\"@cid\" />"), "水壶");
+        Assert.That(card, Does.Contain("<DrinkBox InstanceId=\"@cInst.InstanceId\" />"), "水壶");   // B61a2b 改：水壶装入／倒出撤下后不再有 _cOp 分支与 cid 局部变量（S10 B61a Q1053），改按实例号
         Assert.That(card, Does.Not.Contain("CanteenSipText").And.Not.Contain("按500毫升装倒"), "旧一口 250／按 500 装倒撤下");
         var pause = Web("Components/PauseLayer.razor");
         var c = Q975Q979();

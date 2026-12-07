@@ -111,62 +111,18 @@
             @* B61a1（S12 D6：瓶装水在既有饮水入口进行）：水瓶卡下只放饮水入口（自选饮水窗）；B61a2a 起与壶、锅之间互倒走详情「倒入…」或拖放（Q1109），给同行者喝走下方食饮入口（Q1133） *@
             @if (bInst.LiquidId != null && bInst.LiquidMl > 0) { <DrinkBox InstanceId="@bInst.InstanceId" /> }
         }
+        else if (m.Instance is ItemInstance fInst && e.IsFilter(fInst))
+        {
+            @* B61a2b（S10 Q1128 B）：便携滤水器存水可直接自饮（自选饮水窗）；接水走详情「接出…」或拖到瓶、壶、锅；给同行者喝走下方食饮入口 *@
+            @if (fInst.LiquidId != null && fInst.LiquidMl > 0) { <DrinkBox InstanceId="@fInst.InstanceId" /> }
+        }
         else if (m.Instance is ItemInstance cInst && e.IsCanteen(cInst))
         {
             @* B16（R49，S10 X4、A07 X1.5）：分量水壶只装同一种水。B56（S10 文首 B53a Q929）：壶内饮用走自选饮水窗（N×100毫升、一次5分钟），不再固定一口250；
-               装入／倒出按 02 Q978 A 定稿数量窗（标题「装水」「倒出」，默认1份、旁写「{毫升}毫升」、按钮「确认{数量}」）；单位句按 Q976 B 定稿「每份100毫升。」 *@
-            var cid = cInst.InstanceId;
-            var cc = e.Item(cInst.ItemId).Canteen!;
+               单位句按 Q976 B 定稿「每份100毫升。」。B61a2b（S10 B61a Q1053 撤水卡）：撤下「装入{水名}」（水卡装壶）与「倒出到随身／地面」（倒成水卡）及其数量窗，
+               瓶、壶、锅之间互倒走详情「倒入…」或拖放（Q1109） *@
             <div class="ca-note" data-canteen title="只装同一种水，不混装；@(CanteenRuleNote)不能放进火堆或锅里">@e.CanteenLabel(cInst) · 只装同种水；@CanteenRuleNote</div>
-            @if (_cOp == null && cInst.LiquidId != null && cInst.LiquidMl > 0) { <DrinkBox InstanceId="@cid" /> }
-            <div class="tbar-row keep-row canteen-ops">
-                @foreach (var wid in cc.Accepts)
-                {
-                    var src = e.CanteenFillSource(s, wid);   // 随身优先、其次当前地面（BM13 起取堆逻辑移进内核，规则不变）
-                    if (src == null) continue;
-                    var fmax = e.MaxFillCanteen(s, src, cInst, out var fwhy);
-                    var srcId = src.InstanceId;
-                    var fkey = $"fill:{srcId}";
-                    <button type="button" class="tbar-go alt" data-pt="canteen-fill" data-water="@wid" disabled="@(fwhy != null || moveBusy)" aria-expanded="@(_cOp == fkey ? "true" : "false")" title="@(fwhy ?? CanteenFillTitle)"
-                            @onclick="() => OpenCanteenOp(fkey)">装入@(e.ItemName(wid))</button>
-                }
-                @foreach (var zone in new[] { ItemInstance.Carried, s.Ground })
-                {
-                    var z = zone;
-                    var pmax = e.MaxPourCanteen(s, cInst, z, out var pwhy);
-                    var pkey = $"pour:{z}";
-                    <button type="button" class="tbar-go alt" data-pt="canteen-pour" data-zone="@(z == ItemInstance.Carried ? "carried" : "ground")" disabled="@(pwhy != null || moveBusy)" aria-expanded="@(_cOp == pkey ? "true" : "false")" title="@(pwhy ?? CanteenPourTitle)"
-                            @onclick="() => OpenCanteenOp(pkey)">倒出到@(z == ItemInstance.Carried ? "随身" : "地面")</button>
-                }
-            </div>
-            @if (_cOp != null)
-            {
-                var fill = _cOp.StartsWith("fill:");
-                var fsrc = fill && int.TryParse(_cOp.Substring(5), out var fsid) ? e.FindItem(s, fsid) : null;
-                var pzone = fill ? null : _cOp.Substring(5);
-                string? owhy = null;
-                var omax = fill ? (fsrc == null ? 0 : e.MaxFillCanteen(s, fsrc, cInst, out owhy)) : e.MaxPourCanteen(s, cInst, pzone!, out owhy);
-                if (fill && fsrc == null) owhy = DiscardCopy.Changed;
-                var unitMl = e.Item(fill ? (fsrc?.ItemId ?? "clean_water") : (cInst.LiquidId ?? "clean_water")).UnitVolumeMl ?? cc.TransferMl;
-                var on = CParse();
-                var oinvalid = owhy == null && (on < 1 || on > omax);
-                <div class="ca-drink" role="group" aria-label="@(fill ? CanteenFillTitle : CanteenPourTitle)" data-canteen-op="@(fill ? "fill" : "pour")">
-                    <div class="ca-drink-head"><b>@(fill ? CanteenFillTitle : CanteenPourTitle)</b></div>
-                    @* BM13（02 Q1011 A）：标题下写所选这一堆的实际归属、水名与整份数；上限仍是 min(这堆整份数, 壶内空余) *@
-                    @if (fill && fsrc != null) { <div class="ca-note" data-pt="canteen-fill-source">@e.FillSourceText(fsrc)</div> }
-                    <div class="tbar-row">
-                        <button type="button" class="tbar-step" aria-label="减少" @onclick="() => CStep(-1, omax)">−</button>
-                        <input type="text" inputmode="numeric" value="@_cText" @oninput="COnInput" aria-label="@(fill ? CanteenFillTitle : CanteenPourTitle)" />
-                        <button type="button" class="tbar-step" aria-label="增加" @onclick="() => CStep(1, omax)">+</button>
-                        <span class="tbar-qlabel">@DrinkCopy.AmountText(Math.Max(0, on) * unitMl)</span>
-                        @* 开发假设：不贴 data-enter——卡下已有移动主确认，再贴就成两个、回车失效；与旧喝一口按钮一样只点按 *@
-                        <button type="button" class="tbar-go" data-pt="canteen-op-confirm" disabled="@(owhy != null || oinvalid || moveBusy)"
-                                @onclick="() => CanteenGo(cid, fill, fsrc?.InstanceId, pzone, on)">确认@(on)</button>
-                    </div>
-                    @if (owhy != null) { <div class="ca-note bad">@owhy</div> }
-                    else if (oinvalid) { <div class="ca-note bad">@FacilityQty(omax)</div> }
-                </div>
-            }
+            @if (cInst.LiquidId != null && cInst.LiquidMl > 0) { <DrinkBox InstanceId="@cInst.InstanceId" /> }
         }
 
         @if ((m.UseId ?? (m.Instance is ItemInstance fi && e.IsCanteen(fi) ? fi.InstanceId : null)) is int feedId && e.FeedEntry(s, feedId) is FeedEntryInfo fe)
@@ -410,39 +366,6 @@
                 <div class="ca-note @(c.Resets.Count > 0 || c.Spoils.Count > 0 ? "warn" : "")">@c.Text@(c.Spoils.Count > 0 ? takeLabel : "")@(zone == ItemInstance.Carried ? $" · 拾取后随身{Ui.Kg(c.CarriedGramsAfter)}公斤" : "") · 不耗时</div>
             }
         }
-        else if (m.Mode == Mode.Decant)
-        {
-            var water = m.Instance!;
-            var zone = Target(m);
-            var max = e.MaxDecant(s, water, zone, out var why);
-            if (moveBusy) why = "行动进行中，暂不能整理物品";
-            var n = Parse();
-            var invalid = n < 1 || n > Math.Max(1, max);
-            <TargetPicker Value="@zone" Here="@s.Ground" OnPick="v => target = v" />
-            @if (why == null)
-            {
-                <div class="tbar-row">
-                    @if (max > 1)
-                    {
-                        <span class="tbar-qlabel">@ShellKeys.Qty <kbd class="kc">@ShellKeys.Digits</kbd></span>
-                        <button type="button" class="tbar-step" aria-label="减少" @onclick="() => SetN(Math.Max(1, Parse() - 1))">−</button>
-                        <input @ref="input" type="text" inputmode="numeric" value="@text" @oninput="OnInput" @onfocus="() => _qtyEditing = true" @onblur="() => _qtyEditing = false" aria-label="转移数量" />
-                        <button type="button" class="tbar-step" aria-label="增加" @onclick="() => SetN(Math.Min(max, Parse() + 1))">+</button>
-                    }
-                    <button type="button" class="tbar-go" data-enter aria-keyshortcuts="@(invalid ? null : max > 1 && _qtyEditing ? "Enter" : "Space Enter")" disabled="@invalid" @onclick="() => Decant(water, zone, max > 1 ? n : 1)">取出@(e.ItemName(water.ItemId))@(max > 1 ? (invalid ? "" : $"{n}份") : "1份")到@(zone == ItemInstance.Carried ? "随身" : "地面")<EnterCap On="@(!HideEnterCap && !invalid)" Edit="@(max > 1 && _qtyEditing)" /></button>
-                </div>
-                <div class="ca-note">每份@(e.PotConfig(m.PotInstance!).UnitMl)毫升 · 可取@(max)份 · 不耗时</div>
-            }
-            else
-            {
-                <div class="tbar-row"><button type="button" class="tbar-go" disabled>取出@(e.ItemName(water.ItemId))1份到@(zone == ItemInstance.Carried ? "随身" : "地面")</button></div>
-                @* 与上面自用按钮的原因相同（如被水煮预留）时只写一次（试玩修复 B9） *@
-                @if (!m.UseId.HasValue || G.Preview(ActionRequest.UseInstance(m.UseId.Value)).Reason != why)
-                {
-                    <div class="ca-note bad">@why</div>
-                }
-            }
-        }
         else if (m.Mode == Mode.None && !m.UseId.HasValue)
         {
             <div class="ca-note">@m.Hint</div>
@@ -454,7 +377,7 @@
 @code {
     /// <summary>BM8 试玩修复（S14 Q660 情境表）：焦点在数量框里（正在编辑数量）时空格归输入、只有 Enter 提交，键帽标「Enter」；否则唯一确认标「空格」（Enter 兼容）。</summary>
     private bool _qtyEditing;
-    private enum Mode { None, Stack, Single, TakeOut, Decant }
+    private enum Mode { None, Stack, Single, TakeOut, PotWater }
 
     /// <summary>操作条模型：对象、来源、可转移数量与方式、可自用的实例。</summary>
     private sealed record Model(string Key, string ItemId, string Icon, string Name, string From, int Available, Mode Mode)
@@ -499,33 +422,7 @@
 
     // B56（02 Q976 B 定稿）：水壶装倒提示的单位句只换成「每份100毫升。」，容量与只装同种水等原规则保留
     private const string CanteenRuleNote = "每份100毫升。";
-    // B56（02 Q978 A 定稿）：水壶装入／倒出数量窗标题沿原专窗动作名
-    private const string CanteenFillTitle = "装水";
-    private const string CanteenPourTitle = "倒出";
-    private string? _cOp;
-    private string _cText = "1";
-
     private static string FacilityQty(int max) => GameEngine.QtyRangeText(max);
-
-    private void OpenCanteenOp(string key)
-    {
-        _cOp = _cOp == key ? null : key;
-        _cText = "1";
-    }
-
-    private int CParse() => int.TryParse(_cText.Trim(), out var v) ? v : 0;
-
-    private void COnInput(ChangeEventArgs ev) => _cText = new string((ev.Value?.ToString() ?? "").Where(char.IsDigit).ToArray());
-
-    private void CStep(int d, int max) => _cText = Math.Clamp(CParse() + d, 1, Math.Max(1, max)).ToString();
-
-    private void CanteenGo(int canteenId, bool fill, int? srcId, string? zone, int n)
-    {
-        if (G.E.IsBusy(G.S) || G.Running) return;
-        var res = fill && srcId is int sid ? G.Instant(InstantRequest.FillCanteen(sid, canteenId, n))
-            : !fill && zone != null ? G.Instant(InstantRequest.PourCanteen(canteenId, zone, n)) : null;
-        if (res != null && res.Ok) { _cOp = null; _cText = "1"; }
-    }
 
     private ElementReference input;
     private string text = "1";
@@ -558,7 +455,7 @@
                 var water = pot == null ? null : e.PotLiquids(s, pot.InstanceId).FirstOrDefault(w => w.ItemId == sel.Id);
                 if (pot == null || water == null || !Here(pot)) return null;
                 return new Model($"liq:{pot.InstanceId}:{water.ItemId}", water.ItemId, water.ItemId, e.ItemName(water.ItemId),
-                    $"{e.WherePath(s, pot)}／{e.ItemName(pot.ItemId)}", water.Count, Mode.Decant)
+                    $"{e.WherePath(s, pot)}／{e.ItemName(pot.ItemId)}", water.Count, Mode.PotWater)
                 { Instance = water, PotInstance = pot, UseId = UseOf(water), Owner = water.Owner, Total = water.Count, Reserved = water.ReservedBy != null ? water.Count : 0 };
             }
             case SelectionKind.Tool when sel.InstanceId is int id:
@@ -613,7 +510,7 @@
         return null;
     }
 
-    private string Target(Model m) => target ?? (m.Mode == Mode.Decant || m.Mode == Mode.TakeOut
+    private string Target(Model m) => target ?? (m.Mode == Mode.TakeOut
         ? (m.Instance != null && G.E.PlaceOf(G.S, m.Instance) == ItemInstance.Carried ? G.S.Ground : ItemInstance.Carried)
         : ItemInstance.Carried);
 
@@ -703,14 +600,5 @@
     {
         if (G.E.IsBusy(G.S) || G.Running) return;
         G.TransferOne(it.Owner, it.ItemId, it.InstanceId, zone);
-    }
-
-    private void Decant(ItemInstance water, string zone, int n)
-    {
-        if (G.E.IsBusy(G.S) || G.Running) return;
-        var liquid = water.ItemId;
-        var res = G.Instant(InstantRequest.Decant(water.InstanceId, zone, n));
-        // 锅里这种水取完了：选中跟到目标区的同类堆（新卡或并入已有堆），不留“假选中”（试玩修复 B1）
-        if (res.Ok && Sel == null && G.Selected.Kind == SelectionKind.None) G.FollowToGroup(zone, liquid);
     }
 }

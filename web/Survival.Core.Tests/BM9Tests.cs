@@ -174,8 +174,9 @@ public class BM9Tests : B41cTestBase
         var fm = Web("Components", "FireMenu.razor");
         Assert.That(Regex.Matches(fm, Regex.Escape("aria-keyshortcuts=\"@(!go ? null : _qtyEditing ? \"Enter\" : \"Space Enter\")\" disabled=\"@(!go)\"")).Count, Is.EqualTo(2));
         Assert.That(Regex.Matches(fm, Regex.Escape("<EnterCap On=\"@(go && cap)\" Edit=\"@_qtyEditing\" />")).Count, Is.EqualTo(2), "屏幕键帽仍按 Q584");
+        // B61a2b 改（S10 B61a Q1053 撤水卡）：锅水「取出」成水卡那一层（max > 1 && _qtyEditing 那条）随撤卡去掉，只剩转移确认一处
         Assert.That(Web("Components", "CardActions.razor"), Does.Contain("aria-keyshortcuts=\"@(goOff ? null : goEdit ? \"Enter\" : \"Space Enter\")\" disabled=\"@goOff\"")
-            .And.Contain("aria-keyshortcuts=\"@(invalid ? null : max > 1 && _qtyEditing ? \"Enter\" : \"Space Enter\")\" disabled=\"@invalid\""));
+            .And.Not.Contain("aria-keyshortcuts=\"@(invalid ? null : max > 1 && _qtyEditing ? \"Enter\" : \"Space Enter\")\" disabled=\"@invalid\""));
         Assert.That(Web("Components", "DropQuantity.razor"), Does.Contain("aria-keyshortcuts=\"@(invalid ? null : _qtyEditing ? \"Enter\" : \"Space Enter\")\""));
         Assert.That(Web("Components", "GearGive.razor"), Does.Contain("aria-keyshortcuts=\"@(p.Blocked != null ? null : p.ShowQuantity && _qtyEditing ? \"Enter\" : \"Space Enter\")\""));
         var bs = Web("Components", "BattleScreen.razor");
@@ -222,7 +223,7 @@ public class BM9Tests : B41cTestBase
 
     private void WaterBatch(GameState s)
     {
-        E.CreateItems(s, "dirty_water", 20, s.Ground);   // B56：ex_station_water 脏水 4→20（W100-Q929-11），×5 保持原 2000 毫升
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // B56：ex_station_water 脏水 4→20（W100-Q929-11），×5 保持原 2000 毫升
         E.CreateItems(s, "filter_media", 1, ItemInstance.Carried);
         var r = E.StartStationBatch(s, "ex_station_water", $"q842-{++_seq}", 1);
         Assert.That(r.Ok, Is.True, r.Reason);
@@ -238,7 +239,7 @@ public class BM9Tests : B41cTestBase
         for (var i = 0; i < 4; i++) { WaterBatch(s); AdvanceTo(s, s.GameMinute + 30); }   // 净水台每批 3，四批完成用满 12
         Assume.That(Clock.Day(s.GameMinute), Is.EqualTo(day), "布场：仍在同一日");
         Assert.That(s.Player.DailyCounts[$"{day}|stationXp|crafting"], Is.EqualTo(12));
-        E.CreateItems(s, "dirty_water", 20, s.Ground);   // B56：ex_station_water 脏水 4→20（W100-Q929-11），×5 保持原 2000 毫升
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // B56：ex_station_water 脏水 4→20（W100-Q929-11），×5 保持原 2000 毫升
         E.CreateItems(s, "filter_media", 1, ItemInstance.Carried);
         Assert.That(E.StationBatchXpPreview(s, rc, 1), Is.EqualTo(GameEngine.StationXpDailyFullText), "新批");
         Assert.That(GameEngine.StationXpDailyFullText, Is.EqualTo("今日可获得生产制造经验已满"));
@@ -259,11 +260,11 @@ public class BM9Tests : B41cTestBase
     {
         var s = Workshop();
         var rc = Cfg.Recipes.Single(r => r.Id == "ex_station_water");
-        E.CreateItems(s, "dirty_water", 20, s.Ground);   // B56：ex_station_water 脏水 4→20（W100-Q929-11），×5 保持原 2000 毫升
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // B56：ex_station_water 脏水 4→20（W100-Q929-11），×5 保持原 2000 毫升
         E.CreateItems(s, "filter_media", 1, ItemInstance.Carried);
         Assert.That(E.StationBatchXpPreview(s, rc, 1), Does.Contain("制造经验+3"), "未满：原句");
         for (var i = 0; i < 4; i++) WaterBatch(s);   // 四批在途、同刻完成，预计占满 12
-        E.CreateItems(s, "dirty_water", 20, s.Ground);   // B56：ex_station_water 脏水 4→20（W100-Q929-11），×5 保持原 2000 毫升
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // B56：ex_station_water 脏水 4→20（W100-Q929-11），×5 保持原 2000 毫升
         E.CreateItems(s, "filter_media", 1, ItemInstance.Carried);
         var preview = E.StationBatchXpPreview(s, rc, 1);
         Assert.That(preview, Does.Contain("预计已满12").And.Contain("先完成的在途批次预计占12"), "在途占额：原句");

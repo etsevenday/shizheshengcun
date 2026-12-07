@@ -67,9 +67,12 @@ public class B16PlaytestFixTests : TestBase
     {
         var s = New();
         E.DebugLearnAllKnowledge(s);
-        E.CreateItems(s, "dirty_water", 20, s.CurrentLocation);   // B56：ex_tablet_water 脏水 4→20（W100-Q929-11），保持 2000 毫升
-        E.CreateItems(s, "purification_tablet", 1, s.CurrentLocation);
-        var p = E.Preview(s, ActionRequest.Craft("ex_tablet_water"));
+        // B61a2b（S10 B61a2 Q1136 A）：净水片改为容器原位净化、不再走制作预估；固定等待制作只剩滤芯处理脏水，改用它验「无基础工作量说明」。
+        // 原：20 份脏水卡＋净水片预估 ex_tablet_water。现：2,000 毫升脏水的分量水壶作来源＋便携滤水器＋滤芯（Q1107 B、Q1137 A）。
+        var src = WaterCanteen(s);
+        E.CreateItems(s, "filter_cartridge", 1, s.CurrentLocation);
+        E.CreateItems(s, "water_filter", 1, s.CurrentLocation);
+        var p = E.Preview(s, ActionRequest.FilterWater(src.InstanceId));
         Assert.That(p.Notes, Has.None.Contains("基础工作量"));
         Assert.That(p.EstimatedMinutes, Is.EqualTo(20));
         Assert.That(p.IsWork, Is.False);

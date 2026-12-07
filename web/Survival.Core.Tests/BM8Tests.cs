@@ -319,11 +319,11 @@ public class BM8Tests : B41cTestBase
         const string foc = "@onfocus=\"() => _qtyEditing = true\" @onblur=\"() => _qtyEditing = false\"";
         var ca = Web("Components", "CardActions.razor");
         Assert.That(ca, Does.Not.Contain("Edit=\"true\""), "不再无条件标 Enter");
-        Assert.That(System.Text.RegularExpressions.Regex.Matches(ca, System.Text.RegularExpressions.Regex.Escape(foc)).Count, Is.EqualTo(2), "转移与倒出两个数量框跟踪编辑焦点");
+        Assert.That(System.Text.RegularExpressions.Regex.Matches(ca, System.Text.RegularExpressions.Regex.Escape(foc)).Count, Is.EqualTo(1), "转移数量框跟踪编辑焦点");   // B61a2b 改期望 2→1（S10 B61a Q1053：锅水取出成水卡的数量框随该层撤下）
         Assert.That(ca, Does.Contain("var goEdit = m.Mode == Mode.Stack && _qtyEditing;"), "单件（无数量框）永不标 Enter");
         Assert.That(ca, Does.Contain("aria-keyshortcuts=\"@(goOff ? null : goEdit ? \"Enter\" : \"Space Enter\")\""), "BM9（Q710）：不可用时不报快捷键");
         Assert.That(ca, Does.Contain("Edit=\"@goEdit\""));
-        Assert.That(ca, Does.Contain("Edit=\"@(max > 1 && _qtyEditing)\""));
+        Assert.That(ca, Does.Not.Contain("Edit=\"@(max > 1 && _qtyEditing)\""), "B61a2b 改：锅水取出成水卡那一层随撤卡去掉（S10 B61a Q1053），原断言该确认标 Edit");
         foreach (var file in new[] { "FireMenu.razor", "DropQuantity.razor", "GearGive.razor" })
         {
             var src = Web("Components", file);

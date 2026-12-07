@@ -134,13 +134,12 @@ namespace Survival.Core.Engine
         {
             var reuse = StationReusable(s, rc).Take(Math.Max(0, batches)).ToList();
             if (reuse.Count == 0) return null;
-            // B61a2a（Q1141）：原格余水与从容器补的水另按 StationWaterLines 逐行列（「原格余水{毫升}毫升」＋来源行），这里只列非水余料与水卡部分
+            // B61a2a（Q1141）：原格余水与从容器补的水另按 StationWaterLines 逐行列（「原格余水{毫升}毫升」＋来源行），这里只列非水余料与非水补料
             var res = new List<(string Name, int Count)>();
             foreach (var b in reuse)
                 foreach (var i in StationBatchInputs(s, s.Ground, b).Where(i => !IsWaterItem(i.ItemId))) res.Add((ItemName(i.ItemId), i.Count));
-            var more = StationNeeds(s, rc, batches).Where(kv => kv.Value > 0)
-                .Select(kv => (Name: ItemName(kv.Key), Count: IsWaterItem(kv.Key) ? Math.Min(kv.Value, StationCardCount(s, kv.Key)) : kv.Value))
-                .Where(x => x.Count > 0).ToList();
+            var more = StationNeeds(s, rc, batches).Where(kv => kv.Value > 0 && !IsWaterItem(kv.Key))   // B61a2b（Q1053）：水只从容器补，另见来源行
+                .Select(kv => (Name: ItemName(kv.Key), Count: kv.Value)).ToList();
             if (res.Count == 0) return more.Count > 0 ? $"从随身与当前地面取{ItemListText(more)}" : null;
             return $"先用{ResidualText}{ItemListText(res)}" + (more.Count > 0 ? $"，再从随身与当前地面取{ItemListText(more)}" : "");
         }
@@ -416,14 +415,14 @@ namespace Survival.Core.Engine
         private List<ItemInstance> TakeStationSources(GameState s, string itemId, int need, List<CompanionTake>? companions = null)
         {
             var list = new List<ItemInstance>();
-            foreach (var b in UsableBatches(s, itemId, true).Where(i => !IsLocked(s, i)).ToList())
+            foreach (var b in UsableBatches(s, itemId, true).Where(i => !IsLocked(s, i) && !IsWaterItem(i.ItemId)).ToList())   // B61a2b（Q1053）：水不从散水卡取
             {
                 if (need <= 0) break;
                 var take = Math.Min(need, b.Count);
                 list.Add(take < b.Count ? SplitOff(s, b, take) : b);
                 need -= take;
             }
-            // B61a2a（Q1110）：水卡用完仍缺的水，从本人随身、当前地面的合格瓶、壶、离火锅按顺序取（最后一只只取所需）
+            // B61a2a（Q1110）：水从本人随身、当前地面的合格瓶、壶、离火锅按顺序取（最后一只只取所需）
             if (need > 0 && IsWaterItem(itemId))
             {
                 var boxes = TakeStationWaterFromContainers(s, itemId, need);

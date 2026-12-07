@@ -99,6 +99,7 @@ namespace Survival.Core.Save
         public const string Schema60 = "60";
         public const string Schema61 = "61";
         public const string Schema62 = "62";
+        public const string Schema63 = "63";
         /// <summary>schema 11 以前（B6 之前）的单场敌人上限 3：迁移进行中的旧战斗时作为它锁存的容量 C（Q62：旧战斗保持到结束）。</summary>
         public const int LegacyBattleCapacity = 3;
 
@@ -176,6 +177,7 @@ namespace Survival.Core.Save
             if (s.SchemaVersion == Schema60) From60To61(s, config);
             if (s.SchemaVersion == Schema61) From61To62(s, config);
             if (s.SchemaVersion == Schema62) From62To63(s);
+            if (s.SchemaVersion == Schema63) From63To64(s, config);
             RejudgeGates(s, config);
             AdoptEnemyCards(s, config);
             PurgeSafePlaceEnemies(s, config);   // B48（R05 Q636）：迁移完成后、呈现敌踪与接敌检查前清岗位安全地点残留敌人
@@ -1834,6 +1836,16 @@ namespace Survival.Core.Save
         /// </summary>
         private static void From62To63(GameState s)
         {
+            s.SchemaVersion = Schema63;
+        }
+
+        /// <summary>
+        /// B61a2b（S10 B61a Q1053「撤除独立的净水、脏水物资卡」；00 总则 04 旧档不提问、取保守做法）：散落的水卡就地装成等量水瓶，
+        /// 被在办行动预留的改成该行动对新瓶的毫升预留（见 GameState.CurrentSchema 说明）。静默，不写迁移说明。
+        /// </summary>
+        private static void From63To64(GameState s, GameConfig config)
+        {
+            new Engine.GameEngine(config).BottleLooseWater(s);
             s.SchemaVersion = GameState.CurrentSchema;
         }
 

@@ -121,9 +121,12 @@ public class V10NearbyExecTests : TestBase
         Assert.That(E.DoInstant(s, InstantRequest.FillPot(water.InstanceId, pot.InstanceId, 1)).Ok, Is.True);
         var grams = E.CarriedGrams(s);
         var inPot = E.PotLiquids(s, pot.InstanceId).Single();
-        Assert.That(E.DoInstant(s, InstantRequest.Decant(inPot.InstanceId, ItemInstance.Carried, 1)).Ok, Is.True);
+        // B61a2b（S10 B61a Q1053 撤水卡）：原「随身锅水倒出成随身水卡、总重不变」改为倒进随身空瓶（Q1109 互倒），同在随身转水不增重
+        var bottle = E.CreateItems(s, "water_bottle", 1, ItemInstance.Carried).Single();
+        grams = E.CarriedGrams(s);
+        Assert.That(E.DoInstant(s, InstantRequest.PourWater(pot.InstanceId, bottle.InstanceId, 0)).Ok, Is.True);
         Assert.That(E.PotLiquids(s, pot.InstanceId), Is.Empty);
-        Assert.That(s.Items.Any(i => i.ItemId == "clean_water" && i.Owner == ItemInstance.Carried), Is.True);
+        Assert.That((bottle.LiquidId, bottle.LiquidMl), Is.EqualTo(("clean_water", 100)));
         Assert.That(E.CarriedGrams(s), Is.EqualTo(grams));
     }
 }

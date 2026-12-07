@@ -188,7 +188,8 @@ namespace Survival.Core.Engine
         }
 
         private bool DiscardOccupied(GameState s, ItemInstance i) =>
-            i.ReservedBy != null || IsLocked(s, i) || (IsPot(i) && PotContents(s, i.InstanceId).Any(c => c.ReservedBy != null || IsLocked(s, c)));
+            i.ReservedBy != null || IsLocked(s, i) || (IsPot(i) && PotContents(s, i.InstanceId).Any(c => c.ReservedBy != null || IsLocked(s, c)))
+            || IsPurifying(s, i);   // B61a2b（S10 Q1138 A）：净水片处理中的容器整件永久丢弃沿占用提示拒绝
 
         /// <summary>这一件为什么不能永久丢弃的第一条原因（可以为 null）；全部原因见 <see cref="DiscardItemBlocks"/>。</summary>
         public string? DiscardItemBlock(GameState s, ItemInstance i) => DiscardItemBlocks(s, i).FirstOrDefault();
@@ -297,6 +298,7 @@ namespace Survival.Core.Engine
                 var unit = liquid != null ? _items[liquid].UnitVolumeMl ?? cfg.TransferMl : cfg.TransferMl;
                 var total = liquid != null ? c.LiquidMl : 0;
                 if (DiscardProcessing(s, c)) whys.Add(DiscardCopy.Processing);
+                if (IsPurifying(s, c)) whys.Add(PurifyCopy.Locked);   // B61a2b（Q1127）：处理中不能丢弃水
                 if (ContainerHeldMl(s, c) > 0) whys.Add(DiscardCopy.Busy);   // B61a2a（Q1108）：有配方预留的水时整只占用
                 if (DiscardOccupied(s, c)) whys.Add(DiscardCopy.Busy);
                 if (c.LoanSlot != null || !DiscardOwnerAllowed(s, c) || c.IsWorn) whys.Add(DiscardCopy.NoPermission);
@@ -311,6 +313,7 @@ namespace Survival.Core.Engine
             var purifying = AllProcesses(s).Any(p => p.Status != ProcessStatus.Done && p.TargetInstanceId == c.InstanceId);
             var freeUnits = waters.Count == 0 ? 0 : Math.Min(waters.Sum(w => w.Count), PotFreeWaterUnits(s, c));
             if (purifying || (all > 0 && freeUnits <= 0)) whys.Add(DiscardCopy.Processing);
+            if (IsPurifying(s, c)) whys.Add(PurifyCopy.Locked);   // B61a2b（Q1127）：净水片处理中的锅不能丢弃水
             if (IsLocked(s, c) || c.ReservedBy != null || waters.Any(w => w.ReservedBy != null || IsLocked(s, w))) whys.Add(DiscardCopy.Busy);
             if (c.LoanSlot != null || !DiscardOwnerAllowed(s, c)) whys.Add(DiscardCopy.NoPermission);
             if (whys.Count == 0 && all <= 0) whys.Add(DiscardCopy.NoWater);

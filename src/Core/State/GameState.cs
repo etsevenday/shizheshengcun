@@ -91,8 +91,11 @@ namespace Survival.Core.State
         /// "63" 起水装在容器里（B61a1，S10 B61a／D6）：散水取水绑定目的容器 ActionState.DrawContainerId／DrawUnits，鉴定所兑换与施济处救助净水绑定所选容器
         /// CityServiceTxn.WaterContainerId，水瓶水量记在实例 LiquidId／LiquidMl。62→63 只升版本：旧水卡原数量保留、不凭空加瓶；
         /// 旧版在办、没有容器记录的取水／兑换／救助沿原兼容（完成时仍把水卡落在当地地面）。
+        /// "64" 起水卡撤除（B61a2b，S10 B61a Q1053）、净水片在容器里后台计时（PurifyBatches，Q1127）、便携滤水器实例存水（LiquidId／LiquidMl，Q1107）：
+        /// 63→64 把散落的净水／脏水物资卡（随身、同伴随身、各地地面、柜里、封存等，不含锅里与设施批格里的水）就地按同水种、同总毫升装成水瓶（每瓶 500 毫升，最后一瓶按余量），
+        /// 被在办行动预留的那几张改成该行动对新水瓶的毫升预留（WaterHold），完成时照扣、取消即释放（开发记录 B61a2b 开发假设）。
         /// </summary>
-        public const string CurrentSchema = "63";
+        public const string CurrentSchema = "64";
 
         /// <summary>主角的 actorId（R08 §5：旧档主角创建 actorId 一次）。</summary>
         public const string PlayerId = "p0";
@@ -239,6 +242,8 @@ namespace Survival.Core.State
         public Dictionary<string, double> WorkCarry { get; set; } = new Dictionary<string, double>();
         public Dictionary<string, ResourceState> Resources { get; set; } = new Dictionary<string, ResourceState>();
         public List<ItemInstance> Items { get; set; } = new List<ItemInstance>();
+        /// <summary>B61a2b（S10 Q1127、Q1136、Q1179）：在办的净水片批次（绑定容器实例，按世界时间到点净化），存档 64。</summary>
+        public List<PurifyBatch> PurifyBatches { get; set; } = new List<PurifyBatch>();
 
         public ActionState? Main { get; set; }
         public ActionState? Sub { get; set; }
@@ -407,6 +412,7 @@ namespace Survival.Core.State
             c.Main = Main?.Clone();
             c.Sub = Sub?.Clone();
             c.StashedWork = StashedWork?.Clone();
+            c.PurifyBatches = PurifyBatches.Select(b => b.Clone()).ToList();
             c.ExploreCheckPending = ExploreCheckPending?.Clone();
             c.Progress = Progress.Clone();
             c.Log = new List<LogEntry>(Log);
@@ -1671,6 +1677,29 @@ namespace Survival.Core.State
             c.CookDone = new List<string>(CookDone);
             c.ReserveSources = ReserveSources == null ? null : new Dictionary<int, string>(ReserveSources);
             c.Stealth = Stealth?.Clone();
+            return c;
+        }
+    }
+
+    /// <summary>
+    /// B61a2b 一批净水片处理（S10 Q1113、Q1127、Q1136、Q1138、Q1179）：开工即耗 1 片、0 分钟；绑定所选容器实例，从用片时起按世界时间计
+    /// （不吃工作加速），到点把各容器里仍在的脏水原位转为等量净水。容器可照常搬动、交给同伴、入柜或封存，计时跟随实例。
+    /// </summary>
+    public sealed class PurifyBatch
+    {
+        public int BatchId { get; set; }
+        public string RecipeId { get; set; } = "";
+        public int StartMinute { get; set; }
+        /// <summary>到点的世界分钟（开工时刻＋配方原耗时）。</summary>
+        public int DoneMinute { get; set; }
+        /// <summary>绑定的容器实例（勾选顺序）。</summary>
+        public List<int> ContainerIds { get; set; } = new List<int>();
+        /// <summary>完成经验门类（开工快照，沿原配方 xpSkill）。</summary>
+        public string? XpSkill { get; set; }
+        public PurifyBatch Clone()
+        {
+            var c = (PurifyBatch)MemberwiseClone();
+            c.ContainerIds = new List<int>(ContainerIds);
             return c;
         }
     }

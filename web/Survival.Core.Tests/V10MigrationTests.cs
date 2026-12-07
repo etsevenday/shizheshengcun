@@ -33,7 +33,9 @@ public class V10MigrationTests : TestBase
         Assert.That(E.PotUnits(s, firePot.InstanceId), Is.EqualTo(10));   // B56 改期望：旧档锅里 2 份×500 毫升经 57→58 迁移成 10 份×100 毫升（M1083 SaveMigrator.From57To58，真实 1000 毫升不变）
         var proc = E.ProcessOf(s, firePot)!;
         Assert.That(proc.HeatDoneMinutes, Is.EqualTo(10), "保留受热进度");
-        Assert.That(s.Items.Select(i => i.InstanceId), Is.EquivalentTo(old["Items"]!.Select(i => (int)i["InstanceId"]!)));
+        // B61a2b 改（读档链经 63→64 散落水卡就地装成新水瓶，S10 B61a Q1053）：原比全部实例号；现比水卡以外的（锅里的水不是散卡、照旧保留）
+        Assert.That(s.Items.Where(i => i.ItemId != "water_bottle").Select(i => i.InstanceId),
+            Is.EquivalentTo(old["Items"]!.Where(i => !((string?)i["ItemId"] is "clean_water" or "dirty_water" && !((string?)i["Owner"] ?? "").StartsWith("pot:"))).Select(i => (int)i["InstanceId"]!)));
 
         // 旧档：不补新剧情与奖励，不启用饱饱输入；敌人与人物数据原样
         Assert.That(s.Story.Legacy, Is.True);

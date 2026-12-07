@@ -62,19 +62,16 @@ public class V11FiveCardTests : TestBase
         var pot = First(s, "pot");
         Assert.That(E.DoInstant(s, InstantRequest.FillPot(First(s, "clean_water", "camp").InstanceId, pot.InstanceId, 2)).Ok, Is.True);
         Assert.That(E.RootCardCount(s), Is.EqualTo(5), "锅与锅里的水合计1张");
+        // B61a2b（S10 B61a Q1053 撤水卡）：锅里的水不再取到随身／倒到地面成水卡（原「取到随身需空位、倒到地面不受卡位限制、用掉罐头后可取」三段删除），
+        // 拖到随身或地面静默、锅内容不变
         var water = E.PotLiquids(s, pot.InstanceId).Single();
-        var dec = E.DoInstant(s, InstantRequest.Decant(water.InstanceId, ItemInstance.Carried));
-        Assert.That(dec.Ok, Is.False, "随身锅里的水取到随身会成第六张卡（Q11 箭头）");
-        Assert.That(dec.Reason, Does.Contain("随身卡位已满"));
-        Assert.That(E.PotUnits(s, pot.InstanceId), Is.EqualTo(2), "失败不改变锅内容");
-        Assert.That(E.DoInstant(s, InstantRequest.Decant(water.InstanceId, "camp")).Ok, Is.True, "显式倒到地面不受卡位限制");
+        Assert.That(E.ResolveDrop(s, DropSource.Parse($"potchild:{water.InstanceId}")!, DropTarget.Parse("zone:carried", 0)!).Silent, Is.True);
+        Assert.That(E.PotUnits(s, pot.InstanceId), Is.EqualTo(2), "不改变锅内容");
 
         // 用掉最后一份罐头才释放卡位
         Assert.That(E.Start(s, ActionRequest.UseItem("canned_food")).Ok, Is.True);
         while (s.Main != null) E.Advance(s);
         Assert.That(E.RootCardCount(s), Is.EqualTo(4), "最后一份用掉释放卡位");
-        Assert.That(E.DoInstant(s, InstantRequest.Decant(E.PotLiquids(s, pot.InstanceId).Single().InstanceId, ItemInstance.Carried)).Ok, Is.True);
-        Assert.That(E.RootCardCount(s), Is.EqualTo(5));
 
         // 火堆里受热中的食材：随身满5张时取到随身整次拒绝，热进度与保护不变
         var t = New();

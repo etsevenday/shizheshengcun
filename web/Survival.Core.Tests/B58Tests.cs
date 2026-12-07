@@ -298,7 +298,7 @@ public class B58Tests : TestBase
         foreach (var i in s.Items) i.ShelfFullMinutes = null;   // 起点：62 前的旧档没有这一字段
 
         var m = SaveSerializer.Deserialize(AsSchema(s, "61"), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("63"));   // B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
+        Assert.That(m.SchemaVersion, Is.EqualTo("64"));   // B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
         int? Full(GameState g, ItemInstance i) => g.Items.Single(x => x.InstanceId == i.InstanceId).ShelfFullMinutes;
         Assert.That((Full(m, berry), Full(m, herb), Full(m, wood), Full(m, rot)), Is.EqualTo(((int?)1440, (int?)4320, (int?)null, (int?)null)));
         Assert.That(GameEngine.FreshnessLine(m, m.Items.Single(x => x.InstanceId == berry.InstanceId)), Is.EqualTo("新鲜度74%"), "(1080−5)/1440＝74.6%");

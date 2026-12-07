@@ -45,39 +45,41 @@ public class B51bTests : TestBase
     /// <summary>给当前地面放 batches 批净水原料；脏水带一个有限截止（现有配置的设施原料都无期限，用测试注入验证通用保质路径）。</summary>
     private void WaterInputs(GameState s, int batches, int? expiresIn = null)
     {
-        E.CreateItems(s, "dirty_water", 20 * batches, s.Ground);   // B56：每份100毫升，×5 保持原 2000 毫升／批（配方 ex_station_water 脏水20）
+        WaterCanteens(s, "dirty_water", 20 * batches, s.Ground);   // B56：每份100毫升，×5 保持原 2000 毫升／批（配方 ex_station_water 脏水20）
         E.CreateItems(s, "filter_media", batches, s.Ground);
         if (expiresIn is int m)
-            foreach (var i in s.Items.Where(i => i.ItemId == "dirty_water")) i.ExpiresAt = s.GameMinute + m;
+            foreach (var i in s.Items.Where(i => i.ItemId == "filter_media")) i.ExpiresAt = s.GameMinute + m;   // B61a2b：有期限输入改由滤材充当（水在容器里、批内水堆不带期限，S10 B61a Q1053）
     }
 
     // ───────────── Q701.1：设施批次输入暂停保质 ─────────────
 
-    /// <summary>Q701-A02（设施批）：投料即对本批有期限输入记 R＝E−S，在制越过原截止不腐败；取消在 C 恢复 C＋R 并接恢复句；未投入余料照常计时。</summary>
+    /// <summary>
+    /// Q701-A02（设施批）：投料即对本批有期限输入记 R＝E−S，在制越过原截止不腐败；取消在 C 恢复 C＋R；未投入余料照常计时。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡）：脏水改装在容器里，投料时批内水堆不带期限，原「有期限的脏水卡」改由有期限的滤材充当本批有期限输入；
+    /// 取出后滤材回本区地面（原断言脏水留格恢复 C＋R），余料改为另一份有期限的滤材。
+    /// </summary>
     [Test]
     public void Q701_StationInputs_PauseShelf_CancelRestores()
     {
         var s = Workshop();
         WaterInputs(s, 1, 20);
-        E.CreateItems(s, "dirty_water", 10, s.Ground);   // B56：每份100毫升，×5 保持原 1000 毫升
-        foreach (var i in s.Items.Where(i => i.ItemId == "dirty_water")) i.ExpiresAt = s.GameMinute + 20;
+        var spare = E.CreateItems(s, "filter_media", 1, s.Ground).Single();
+        spare.ExpiresAt = s.GameMinute + 20;
         var t0 = s.GameMinute;
         Ok(E.StartStationBatch(s, Water, "p1"));
-        var bound = s.Items.Where(i => InAnyBatch(i) && i.ItemId == "dirty_water").ToList();   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批，无地面预留标记）：原按 ReservedBy 认批
-        Assert.That(bound.Sum(i => i.Count), Is.EqualTo(20));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 4
+        var bound = s.Items.Where(i => InAnyBatch(i) && i.ItemId == "filter_media").ToList();
+        Assert.That(bound.Sum(i => i.Count), Is.EqualTo(1));
         Assert.That(bound.All(i => i.ShelfPausedMinutes == 20), Is.True, "本批输入 R＝E−S");
-        var free = s.Items.Single(i => i.ItemId == "dirty_water" && !InAnyBatch(i));   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批，无地面预留标记）：原按 ReservedBy 认批
-        Assert.That(free.ShelfPausedMinutes, Is.Null, "未投入余料不保护");
+        Assert.That(spare.ShelfPausedMinutes, Is.Null, "未投入余料不保护");
         AdvanceTo(s, t0 + 25);
-        Assert.That(s.Items.Where(i => InAnyBatch(i) && i.ItemId == "dirty_water").Sum(i => i.Count), Is.EqualTo(20), "在制越过原截止不转腐败物");   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 4   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批，无地面预留标记）：原按 ReservedBy 认批
-        Assert.That(s.Items.Any(i => i.ItemId == "dirty_water" && !InAnyBatch(i)), Is.False, "余料照常到期");
+        Assert.That(s.Items.Where(i => InAnyBatch(i) && i.ItemId == "filter_media").Sum(i => i.Count), Is.EqualTo(1), "在制越过原截止不转腐败物");
+        Assert.That(s.Items.Any(i => i.ItemId == "filter_media" && !InAnyBatch(i)), Is.False, "余料照常到期");
         var b = Batches(s, "water_station").Single();
         Ok(E.TakeStationBatch(s, s.Ground, "water_station", b.BatchId, E.StationTakeStamp(s, s.Ground, "water_station", b.BatchId), "p1c"));   // B51c2a1：原 CancelStationBatch（S11 Q870 B）
-        var back = s.Items.Where(i => i.ItemId == "dirty_water").ToList();
-        Assert.That(back.Sum(i => i.Count), Is.EqualTo(20));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 4
-        // B61a2a 改期望（S10 Q1111「未接部分仍作为脏水留在原批格」，取出时没选容器）：原断言脏水回到本区地面；现留在原批格（余料条目），同样恢复 C＋R
-        Assert.That(back.All(i => i.ShelfPausedMinutes == null && i.ExpiresAt == s.GameMinute + 20 && i.ReservedBy == null && i.Owner == ItemInstance.StationOwner(s.Ground, b.BatchId)), Is.True, "恢复 C＋R，脏水留格");
-        Assert.That(b.Residual, Is.True);
+        var back = s.Items.Where(i => i.ItemId == "filter_media").ToList();
+        Assert.That(back.Sum(i => i.Count), Is.EqualTo(1));
+        Assert.That(back.All(i => i.ShelfPausedMinutes == null && i.ExpiresAt == s.GameMinute + 20 && i.ReservedBy == null && i.Owner == s.Ground), Is.True, "恢复 C＋R");
+        Assert.That(b.Residual, Is.True, "脏水留格（S10 Q1111）");
         // B51c2a1 改期望（S11 Q876 B 清单、Q878 不接中止／成本尾句、Q882 不接保质恢复句）：原为取消日志全文；B61a2a：脏水不在地面清单里
         Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：滤材×1。"));
     }
@@ -92,7 +94,7 @@ public class B51bTests : TestBase
         Ok(E.StartStationBatch(s, Water, "p2", 2));
         AdvanceTo(s, t0 + 30);
         Assert.That(Sum(s, "clean_water"), Is.EqualTo(40));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 8
-        Assert.That(Sum(s, "dirty_water") + Sum(s, GameEngine.SpoiledMatterId), Is.EqualTo(0), "受保护原料直接核销，不转腐败物");
+        Assert.That(Sum(s, "filter_media") + Sum(s, GameEngine.SpoiledMatterId), Is.EqualTo(0), "受保护原料直接核销，不转腐败物");   // B61a2b：有期限输入改由滤材充当（原数脏水卡）
     }
 
     /// <summary>
@@ -159,22 +161,22 @@ public class B51bTests : TestBase
         q[2].Queued = true; q[2].DoneMinutes = 0;
         E.DebugLegacyStation56(s);   // B51c2a1：造旧档起点——57 前原料在地面按批预留
         foreach (var i in s.Items.Where(i => i.ReservedBy != null)) i.ShelfPausedMinutes = null;   // 原截止 E 一直保留（t0+100）
-        var late = s.Items.First(i => i.ReservedBy == q[2].BatchId && i.ItemId == "dirty_water");
+        var late = s.Items.First(i => i.ReservedBy == q[2].BatchId && i.ItemId == "filter_media");   // B61a2b：有期限输入改由滤材充当（原脏水卡，S10 B61a Q1053）
         late.ExpiresAt = s.GameMinute;
         var ids = q.Select(b => (b.BatchId, b.XpSnapshot)).ToList();
         // B56 起点：DebugLegacyStation56 已把水按旧每份500毫升还原（SaveMigrator.DebugToLegacyWaterUnits），读档链 57→58 再×5
         var obj = JObject.Parse(SaveSerializer.Serialize(s));
         obj["SchemaVersion"] = "54";
         var old = SaveSerializer.Deserialize(obj.ToString(), Cfg);
-        Assert.That(old.SchemaVersion, Is.EqualTo("63"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
+        Assert.That(old.SchemaVersion, Is.EqualTo("64"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
         var u = old.GameMinute;
         var nq = Batches(old, "water_station");
         Assert.That(nq.Select(b => (b.BatchId, b.XpSnapshot)), Is.EqualTo(ids), "批次 ID 与经验快照不变");
         Assert.That(nq.All(b => !b.Queued), Is.True, "没有等候批");
         Assert.That(nq.Select(b => b.DoneMinutes), Is.EqualTo(new[] { 20, 0, 0 }), "在办批保留进度、旧等候批不补进度");
         Assert.That((nq[1].StartMinute, nq[2].StartMinute), Is.EqualTo((u, u)));
-        var bound = BatchBound(old, nq[0].BatchId).Where(i => i.ItemId == "dirty_water").ToList();   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批，无地面预留标记）：原按 ReservedBy 认批
-        Assert.That(bound.Sum(i => i.Count), Is.EqualTo(20));   // B56 改期望：旧4份经 57→58 水份数×5（SaveMigrator.From57To58）：原 4
+        var bound = BatchBound(old, nq[0].BatchId).Where(i => i.ItemId == "filter_media").ToList();   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批，无地面预留标记）：原按 ReservedBy 认批
+        Assert.That(bound.Sum(i => i.Count), Is.EqualTo(1));   // B61a2b 改：有期限输入改由滤材充当（原脏水 20 份，B56 由 4 改 20；S10 B61a Q1053）
         Assert.That(bound.All(i => i.ShelfPausedMinutes == 80 && i.Owner == ItemInstance.StationOwner(old.Ground, nq[0].BatchId)), Is.True, "R＝旧E−U，不补偿已耗；56→57 移进设施");
         Assert.That(BatchBound(old, nq[2].BatchId).Where(i => i.ExpiresAt == u).All(i => i.ShelfPausedMinutes == null), Is.True, "U 时已到期的不保护");
 
@@ -203,7 +205,7 @@ public class B51bTests : TestBase
         Assert.That(s.SchemaVersion, Is.EqualTo("54"));
         Assert.That(Batches(s, "water_station").Select(b => (b.Queued, b.DoneMinutes)), Is.EqualTo(new[] { (false, 10), (true, 0) }));
         var back = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
-        Assert.That(back.SchemaVersion, Is.EqualTo("63"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
+        Assert.That(back.SchemaVersion, Is.EqualTo("64"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
         Assert.That(Batches(back, "water_station").Select(b => (b.Queued, b.DoneMinutes, b.StartMinute)),
             Is.EqualTo(new[] { (false, 10, Batches(s, "water_station")[0].StartMinute), (false, 0, back.GameMinute) }));
     }

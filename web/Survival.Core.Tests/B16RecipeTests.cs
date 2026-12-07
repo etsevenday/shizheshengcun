@@ -46,72 +46,85 @@ public class B16RecipeTests : TestBase
         Assert.That(Rc("make_wooden_spear").Inputs, Is.EqualTo(new Dictionary<string, int> { ["wood"] = 2, ["stone"] = 1, ["fiber"] = 2 }));
     }
 
-    /// <summary>ES03/CR：缺知识、缺工具、缺材料一律拒绝且零扣；知识不在时写来源。</summary>
+    /// <summary>
+    /// ES03/CR：缺知识、缺工具、缺材料一律拒绝且零扣；知识不在时写来源。
+    /// B61a2b 改：净水片改为对所选脏水容器原位放片（S10 B61a2 Q1136 A），知识门槛改在 TabletBlocked 上验，制作入口只回「选择脏水容器」；
+    /// 滤芯处理改为脏水来源容器＋滤水器（Q1107 B、Q1137 A）；差一批改为所选脏水 1,500 毫升（原 15 份水卡），报「所选脏水须正好2000毫升。」（12-07 次要按 A 暂用句）。
+    /// </summary>
     [Test]
     public void ES03_MissingKnowledgeToolOrMaterial_RejectZeroCost()
     {
         var s = New();
         s.Items.RemoveAll(i => i.ItemId is "dirty_water" or "purification_tablet");
-        E.CreateItems(s, "dirty_water", 20, s.CurrentLocation);   // B56：每份100毫升，×5 保持原 2000 毫升（ex_tablet_water／ex_cartridge_water 脏水 4→20，W100-Q929-11）
+        var c = WaterCanteen(s);   // 2,000 毫升脏水（配方原用量，W100-Q929-11）
         E.CreateItems(s, "purification_tablet", 1, s.CurrentLocation);
-        Assert.That(E.CanStart(s, ActionRequest.Craft("ex_tablet_water")), Does.Contain("远行基础做法"));
+        Assert.That(E.TabletBlocked(s, new[] { c.InstanceId }, false, null, out _), Does.Contain("远行基础做法"));
         s.Progress.Flags.Add("h03_notice_read");
-        Assert.That(E.CanStart(s, ActionRequest.Craft("ex_tablet_water")), Is.Null);
+        Assert.That(E.TabletBlocked(s, new[] { c.InstanceId }, false, null, out _), Is.Null);
+        Assert.That(E.CanStart(s, ActionRequest.Craft("ex_tablet_water")), Is.EqualTo("选择脏水容器"), "净水片不再作制作行动（Q1136 A）");
 
-        var t = Camp(("dirty_water", 20), ("filter_cartridge", 1));   // B56：每份100毫升，×5 保持原 2000 毫升（ex_tablet_water／ex_cartridge_water 脏水 4→20，W100-Q929-11）
+        var t = Camp(("filter_cartridge", 1));
+        var src = WaterCanteen(t);
         t.Items.RemoveAll(i => i.ItemId == "water_filter");
-        Assert.That(E.CanStart(t, ActionRequest.Craft("ex_cartridge_water")), Does.Contain("便携滤水器"));
-        var u = Camp(("dirty_water", 15), ("purification_tablet", 1));   // B56：×5 保持原 1500 毫升（差一批）
+        Assert.That(E.CanStart(t, ActionRequest.FilterWater(src.InstanceId)), Does.Contain("便携滤水器"));
+        var u = Camp(("purification_tablet", 1));
+        var half = WaterCanteen(u, ml: 1500);   // 差一批：1,500 毫升
         var before = u.Items.Sum(i => i.Count);
-        Assert.That(E.Start(u, ActionRequest.Craft("ex_tablet_water")).Ok, Is.False);
+        Assert.That(E.DoInstant(u, InstantRequest.UseTablet(new[] { half.InstanceId })).Reason, Is.EqualTo("所选脏水须正好2000毫升。"));
         Assert.That(u.Items.Sum(i => i.Count), Is.EqualTo(before));
+        Assert.That((half.LiquidId, half.LiquidMl), Is.EqualTo(("dirty_water", 1500)));
+        Assert.That(u.PurifyBatches, Is.Empty);
         Assert.That(u.Main, Is.Null);
     }
 
     /// <summary>
-    /// SUP03/ES04 前半：净水片 fixed_wait 固定 20 分钟（制造 10 级也不加速）、全队按等待；锁 4 份脏水+1 片，完成一次 4 份净水落当前地面。
-    /// B22a（Q166 选 B）起完成给烹饪 4（2L，每 500ml 1），不给制造等其他门类（原“不给经验”取消，详见 B22aTests）。
+    /// SUP03/ES04 前半：净水片固定 20 分钟（制造 10 级也不加速）。B22a（Q166 选 B）起完成给烹饪 4（2L，每 500ml 1），不给制造等其他门类。
+    /// B61a2b 改（S10 B61a2 Q1136 A、Q1113、Q1179）：不再锁卡开工、产物落地；改为对 2,000 毫升脏水的水壶放 1 片（0 分钟、不占行动），
+    /// 20 分钟后壶里原位变净水；原「每次只做1批」批数校验随制作入口撤下。
     /// </summary>
     [Test]
     public void SUP03_TabletWater_FixedWait20_NoSpeed_CookXp4()
     {
-        var s = Camp(("dirty_water", 20), ("purification_tablet", 2));   // B56：每份100毫升，×5 保持原 2000 毫升（ex_tablet_water／ex_cartridge_water 脏水 4→20，W100-Q929-11）
+        var s = Camp(("purification_tablet", 2));
+        var c = WaterCanteen(s);   // 2,000 毫升脏水（W100-Q929-11 原 2 升）
         s.Skills["crafting"].Level = 10;
         var xp = s.Skills.ToDictionary(k => k.Key, k => k.Value.Xp + k.Value.Level * 100000L);
-        var pv = E.Preview(s, ActionRequest.Craft("ex_tablet_water"));
-        Assert.That(pv.EstimatedMinutes, Is.EqualTo(20));
-        Assert.That(pv.XpGains, Has.Some.Contains("烹饪经验+4"));
+        Assert.That(E.FixedWaitWaterXpPreview(s, Rc("ex_tablet_water"), 1), Does.Contain("烹饪经验+4"));
         var t0 = s.GameMinute;
-        Start(s, ActionRequest.Craft("ex_tablet_water"));
-        Assert.That(s.Main!.FixedWait, Is.True);
-        Assert.That(s.Main.ReservedItemIds, Has.Count.GreaterThanOrEqualTo(2));
-        // B56（W100-Q929-11）：原 2 升进出变 20 新水份进出（原 4／4）
-        Assert.That(s.Items.Where(i => i.ItemId == "dirty_water" && i.ReservedBy != null).Sum(i => i.Count), Is.EqualTo(20));
-        Run(s);
-        Assert.That(s.GameMinute - t0, Is.EqualTo(20));
-        Assert.That(Count(s, "dirty_water"), Is.EqualTo(0));
-        Assert.That(Count(s, "clean_water", s.CurrentLocation), Is.EqualTo(20));
+        UseTablet(s, c);
+        Assert.That(s.GameMinute, Is.EqualTo(t0), "放片 0 分钟");
+        Assert.That(s.Main, Is.Null, "不占行动，可做别的事");
+        Assert.That(s.PurifyBatches, Has.Count.EqualTo(1));
+        Assert.That(s.PurifyBatches[0].DoneMinute - t0, Is.EqualTo(20), "固定 20 分钟，不吃制造加速");
         Assert.That(Count(s, "purification_tablet"), Is.EqualTo(1));
+        PassMinutes(s, 20);
+        Assert.That(s.GameMinute - t0, Is.EqualTo(20));
+        Assert.That((c.LiquidId, c.LiquidMl, c.Owner), Is.EqualTo(("clean_water", 2000, s.CurrentLocation)), "原容器原位变净水");
+        Assert.That(s.PurifyBatches, Is.Empty);
         xp["cooking"] += 4;   // B22a Q166：只加烹饪 4
         Assert.That(s.Skills.ToDictionary(k => k.Key, k => k.Value.Xp + k.Value.Level * 100000L), Is.EqualTo(xp));
-        Assert.That(E.CanStart(s, ActionRequest.Craft("ex_tablet_water", null, null, 2)), Does.Contain("每次只做1批"));
     }
 
-    /// <summary>SUP06/ES04：中途取消无产物，释放原水/耗材（返当前地面），时间不退；滤芯净水另需滤水器、不消耗工具。</summary>
+    /// <summary>
+    /// SUP06/ES04：中途取消无产物，释放原水/耗材，时间不退；滤芯净水另需滤水器、不消耗工具。
+    /// B61a2b 改（S10 B61a2 Q1107、Q1129 B）：脏水来源为 2,000 毫升脏水的水壶（原 20 份脏水卡），完成后净水全量存进滤水器（原落当前地面 20 份净水卡）。
+    /// </summary>
     [Test]
     public void SUP06_CartridgeWater_CancelReturns_ToolNotConsumed()
     {
-        var s = Camp(("dirty_water", 20), ("filter_cartridge", 1), ("water_filter", 1));   // B56：每份100毫升，×5 保持原 2000 毫升（ex_tablet_water／ex_cartridge_water 脏水 4→20，W100-Q929-11）
-        Start(s, ActionRequest.Craft("ex_cartridge_water"));
+        var s = Camp(("filter_cartridge", 1), ("water_filter", 1));
+        var src = WaterCanteen(s);
+        var filter = First(s, "water_filter");
+        Start(s, ActionRequest.FilterWater(src.InstanceId));
         Steps(s, 2);
         Assert.That(E.Cancel(s).Ok, Is.True);
-        Assert.That(Count(s, "clean_water"), Is.EqualTo(0));
-        // B56（W100-Q929-11）：原 2 升进出变 20 新水份进出（原 4／4）
-        Assert.That(Count(s, "dirty_water"), Is.EqualTo(20));
+        Assert.That(filter.LiquidMl, Is.EqualTo(0));
+        Assert.That((src.LiquidId, src.LiquidMl), Is.EqualTo(("dirty_water", 2000)));
         Assert.That(Count(s, "filter_cartridge"), Is.EqualTo(1));
-        Start(s, ActionRequest.Craft("ex_cartridge_water"));
+        Start(s, ActionRequest.FilterWater(src.InstanceId));
         Run(s);
-        Assert.That(Count(s, "clean_water"), Is.EqualTo(20));
+        Assert.That((filter.LiquidId, filter.LiquidMl), Is.EqualTo(("clean_water", 2000)));
+        Assert.That(src.LiquidMl, Is.EqualTo(0));
         Assert.That(Count(s, "filter_cartridge"), Is.EqualTo(0));
         Assert.That(Count(s, "water_filter"), Is.EqualTo(1));
     }

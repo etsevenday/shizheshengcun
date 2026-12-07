@@ -146,7 +146,8 @@ public class B43KeyHintTests : TestBase
         }
         Has("DropQuantity", "<EnterCap On=\"@(!invalid)\" Edit=\"@_qtyEditing\" />");   // BM8（Q660）／试玩修复：数量框编辑中才标 Enter
         // B45b（Q584）：加工菜单锅层多个可能动作时由 HideEnterCap 收起键帽，其余同 disabled 条件
-        Has("CardActions", "<EnterCap On=\"@(!HideEnterCap && why == null)\" />", 3);
+        // B61a2b 改期望 3→2（S10 B61a Q1053 撤水卡：锅水「取出到随身／地面成水卡」整层撤下，它的「取出」确认随之去掉）
+        Has("CardActions", "<EnterCap On=\"@(!HideEnterCap && why == null)\" />", 2);
         Has("GearCompare", "@GearPanelCopy.ConfirmEquip<EnterCap On=\"@(p.Blocked == null)\" />");
         Has("GearGive", "@GearPanelCopy.ConfirmGive<EnterCap On=\"@(p.Blocked == null)\" Edit=\"@(p.ShowQuantity && _qtyEditing)\" />");   // BM8（Q660）／试玩修复：数量框编辑中才标 Enter
         Has("OverflowOverlay", "<EnterCap On=\"@(!(over || _busy))\" />");
@@ -198,7 +199,7 @@ public class B43KeyHintTests : TestBase
         Assert.That(ShellKeys.Qty + " " + ShellKeys.Digits, Is.EqualTo("数量 0–9"));
         Assert.That(ShellKeys.DragQty + " " + ShellKeys.Shift, Is.EqualTo("选数量 Shift"));
         var ca = Web("Components/CardActions.razor");
-        Assert.That(Regex.Matches(ca, Regex.Escape("<span class=\"tbar-qlabel\">@ShellKeys.Qty <kbd class=\"kc\">@ShellKeys.Digits</kbd></span>")).Count, Is.EqualTo(2), "整堆与倒水两处数量框");
+        Assert.That(Regex.Matches(ca, Regex.Escape("<span class=\"tbar-qlabel\">@ShellKeys.Qty <kbd class=\"kc\">@ShellKeys.Digits</kbd></span>")).Count, Is.EqualTo(1), "整堆数量框");   // B61a2b 改期望 2→1（S10 B61a Q1053：锅水取出成水卡的数量框随该层撤下）
         var drag = Web("wwwroot/js/drag.js");
         Assert.That(drag, Does.Contain($"var DRAG_QTY = '{ShellKeys.DragQty}', SHIFT = '{ShellKeys.Shift}';"));
         Assert.That(drag, Does.Contain("qkey.hidden = !(h && h.r && h.r.ok && h.r.qty);"), "只在合法多份落点显示");

@@ -52,7 +52,7 @@ public class B32eStationQueueTests : TestBase
 
     private void WaterInputs(GameState s, int batches)
     {
-        E.CreateItems(s, "dirty_water", 20 * batches, s.Ground);   // B56（W100-Q929-11）：ex_station_water 一批脏水 4→20、净水 4→20（2 升不变）
+        WaterCanteens(s, "dirty_water", 20 * batches, s.Ground);   // B56（W100-Q929-11）：ex_station_water 一批脏水 4→20、净水 4→20（2 升不变）
         E.CreateItems(s, "filter_media", batches, ItemInstance.Carried);
     }
 
@@ -164,7 +164,7 @@ public class B32eStationQueueTests : TestBase
         var s = Workshop();
         var rc = Cfg.Recipes.Single(r => r.Id == Water);
         WaterInputs(s, 3);
-        E.CreateItems(s, "dirty_water", 20, s.Ground);   // 脏水够 4 批（80），滤材只够 3 批；B56：每份100毫升，×5 保持原毫升
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // 脏水够 4 批（80），滤材只够 3 批；B56：每份100毫升，×5 保持原毫升
         var before = SaveSerializer.Serialize(s);
         var r4 = E.StartStationBatch(s, Water, "m4", 4);
         Assert.That(r4.Ok, Is.False);
@@ -247,7 +247,7 @@ public class B32eStationQueueTests : TestBase
     {
         var s = Workshop();
         WaterInputs(s, 2);
-        E.CreateItems(s, "dirty_water", 20, s.Ground);   // 未预留的余料，不被补取；B56：每份100毫升，×5 保持原毫升
+        var spare = WaterCanteens(s, "dirty_water", 20, s.Ground).Single();   // 未预留的余料，不被补取；B56：每份100毫升，×5 保持原毫升
         var t0 = s.GameMinute;
         Ok(E.StartStationBatch(s, Water, "lost", 2));
         var first = Queue(s, "water_station")[0];
@@ -259,8 +259,9 @@ public class B32eStationQueueTests : TestBase
         // 现失效批只剩脏水×20 留在原格成余料条目（待接回），地面只有未预留的余料×20
         Assert.That(BatchBound(s, first.BatchId).Select(i => (i.ItemId, i.Count)), Is.EqualTo(new[] { ("dirty_water", 20) }), "剩余脏水留格");
         Assert.That(first.Residual, Is.True);
-        Assert.That(Sum(s, "dirty_water", s.Ground), Is.EqualTo(20), "只核销自己绑定的预留，不补取余料");
-        Assert.That(Sum(s, "dirty_water"), Is.EqualTo(40));   // B56（W100-Q929-11）：ex_station_water 一批脏水 4→20、净水 4→20（2 升不变）（原 8）
+        // B61a2b 改（S10 B61a Q1053 撤水卡）：地面余料由 20 份脏水卡改为一只 2,000 毫升脏水的水壶——原「地面脏水卡 20、全部脏水卡 40」改为余料壶仍 2,000 毫升、水物品只剩失效批留格的 20 份
+        Assert.That((spare.LiquidId, spare.LiquidMl), Is.EqualTo(("dirty_water", 2000)), "只核销自己绑定的预留，不补取余料");
+        Assert.That(Sum(s, "dirty_water"), Is.EqualTo(20));
     }
 
     // ───────────── Q380-A04 ─────────────

@@ -509,7 +509,9 @@ public class CombatV06Tests : BattleTestBase
         Assert.That(Count(t, picked!, "village"), Is.EqualTo(picked == "bandage" ? 2 : 1));
 
         var u = New();
-        foreach (var kv in Cfg.Recipes.Single(r => r.Id == "make_antiviral_cure").Inputs) E.DebugGive(u, kv.Key, kv.Value, "camp");
+        // B61a2b（S10 B61a Q1053 撤水卡、Q1108 配方净水从瓶壶取）：净水原料由 10 份净水卡改为营地地面装 1,000 毫升净水的水壶
+        foreach (var kv in Cfg.Recipes.Single(r => r.Id == "make_antiviral_cure").Inputs.Where(kv => kv.Key != "clean_water")) E.DebugGive(u, kv.Key, kv.Value, "camp");
+        WaterCanteen(u, "clean_water", 1000, "camp");
         var req = ActionRequest.Craft("make_antiviral_cure");
         // B35a1（Q600，recipe-visibility-q600.json）：未显现先回“尚未发现这项配方。”；完成 AC02 显现后照原核熟练门槛
         Assert.That(E.CanStart(u, req), Is.EqualTo("尚未发现这项配方。"));
@@ -523,13 +525,17 @@ public class CombatV06Tests : BattleTestBase
         E.DoInstant(u, InstantRequest.FillPot(First(u, "clean_water", "carried").InstanceId, pot.InstanceId, 1));
         req.PotInstanceId = pot.InstanceId;
         Assert.That(E.CanStart(u, req), Does.Contain("清空"));
-        E.DoInstant(u, InstantRequest.Decant(E.PotLiquids(u, pot.InstanceId)[0].InstanceId, "camp", 1));
+        // B61a2b（S10 B61a Q1053 撤水卡）：原「锅水倒出成地面水卡」改为倒进空瓶（Q1109 互倒）
+        var emptyBottle = E.CreateItems(u, "water_bottle", 1, "camp").Single();
+        E.DoInstant(u, InstantRequest.PourWater(pot.InstanceId, emptyBottle.InstanceId, 0));
         Assert.That(E.CanStart(u, req), Is.Null);
-        var water = Count(u, "clean_water");
+        int CleanMl() => u.Items.Where(i => i.LiquidId == "clean_water").Sum(i => i.LiquidMl);
+        var water = CleanMl();
         Start(u, req);
         Run(u);
         Assert.That(Count(u, "antiviral_cure"), Is.EqualTo(1));
-        Assert.That(Count(u, "clean_water"), Is.EqualTo(water - 10), "净水作为原料消耗");   // B56 改期望：特效药净水 2→10 份（b53a-q928-q929-water-100ml.json recipeWaterConversions make_antiviral_cure，1000 毫升不变）
+        // B56 改期望：特效药净水 2→10 份（b53a-q928-q929-water-100ml.json recipeWaterConversions make_antiviral_cure，1000 毫升不变）；B61a2b 改：从容器扣 1,000 毫升（原数水卡 −10）
+        Assert.That(CleanMl(), Is.EqualTo(water - 1000), "净水作为原料消耗");
         Assert.That(E.PotContents(u, pot.InstanceId), Is.Empty, "不自动装锅");
         Assert.That(u.Items.Any(i => i.InstanceId == pot.InstanceId), Is.True, "锅不消耗");
     }

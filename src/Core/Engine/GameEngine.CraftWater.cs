@@ -34,7 +34,7 @@ namespace Survival.Core.Engine
 
     /// <summary>
     /// B61a2a 手工制作扣净水（S10 B61a2 Q1108、Q1177；S08 文首 Q1177）：消毒液、盐水剂、草药浸膏、应急恢复剂、病毒特效药等配方要的净水，
-    /// 先沿原取料用水卡（过渡期水卡与容器并存，开发假设），再从水瓶、分量水壶自动凑足——本人随身 → 当前区地面 → 已授权且合格的同行同伴随身（按当前队伍顺序）；
+    /// B61a2b 起水卡撤除（S10 B61a Q1053），只从水瓶、分量水壶与便携滤水器（Q1139 A）的净水自动凑足——本人随身 → 当前区地面 → 已授权且合格的同行同伴随身（按当前队伍顺序）；
     /// 同一范围（同一人）先用余水少的，平手按实例号；锅水不计。只预留／扣液体，容器留在原持有人处，取空也保留（<see cref="WaterHold"/>）。
     /// 开工前预览逐件「{容器名}（{归属}）取{毫升}毫升」；同伴那份进同伴分配签名，开工整单重验。
     /// </summary>
@@ -45,7 +45,7 @@ namespace Survival.Core.Engine
         /// <summary>这种配方输入是否按容器取水（Q1108：配方要的净水；B61a2b 的净水片、滤芯用脏水另走手选，不在这里）。</summary>
         public static bool IsCraftWater(string itemId) => itemId == CleanWaterId;
 
-        /// <summary>能作配方水源的瓶、壶（不含锅）：装着净水、未被预留或行动占用。</summary>
+        /// <summary>能作配方水源的瓶、壶与便携滤水器（不含锅；Q1108、Q1139 A）：装着净水、未被预留或行动占用。</summary>
         private bool CraftWaterContainerOk(GameState s, ItemInstance c) =>
             CanteenOf(c) != null && c.LiquidId == CleanWaterId && c.ReservedBy == null && !IsLocked(s, c) && ContainerFreeMl(s, c) >= WaterUnitMl(CleanWaterId);
 
@@ -68,16 +68,16 @@ namespace Survival.Core.Engine
             containers.Sum(c => ContainerFreeMl(s, c) / WaterUnitMl(CleanWaterId));
 
         /// <summary>
-        /// 配方这种原料的「本人＋地面」可用份数（每份 100 毫升）：原可用份数（水卡）＋配方用水时本人随身与当前地面瓶、壶里的净水整份。
+        /// 配方这种原料的「本人＋地面」可用份数（每份 100 毫升）：配方用水只数本人随身与当前地面瓶、壶、滤水器里的净水整份（B61a2b 撤水卡，Q1053），其余沿原可用份数。
         /// </summary>
         public int CraftOwnCount(GameState s, string itemId) =>
-            AvailableCount(s, itemId, true) + (IsCraftWater(itemId) ? WaterUnitsIn(s, OwnCraftWaterContainers(s)) : 0);
+            IsCraftWater(itemId) ? WaterUnitsIn(s, OwnCraftWaterContainers(s)) : AvailableCount(s, itemId, true);
 
         /// <summary>
         /// 配方缺口等只读统计用的「本人＋地面」可用份数：手工配方的净水加本人随身与当前地面瓶壶（Q1108），固定净水台的水加合格瓶、壶、离火锅（Q1110），其余沿原可用份数。
         /// </summary>
         public int RecipeOwnCount(GameState s, Config.RecipeConfig rc, string itemId) =>
-            IsStationBatchRecipe(rc) ? AvailableCount(s, itemId, true) + (IsWaterItem(itemId) ? StationContainerUnits(s, itemId) : 0) : CraftOwnCount(s, itemId);
+            IsStationBatchRecipe(rc) ? (IsWaterItem(itemId) ? StationContainerUnits(s, itemId) : AvailableCount(s, itemId, true)) : CraftOwnCount(s, itemId);
 
         /// <summary>按顺序从这些容器里规划 units 份（最后一只只取所需）；不足时只规划能取到的部分。</summary>
         private List<CraftWaterTake> PlanWaterTakes(GameState s, IEnumerable<ItemInstance> containers, int units)
@@ -101,15 +101,14 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>
-        /// 一单配方的净水容器计划（只列容器，水卡沿原批次小片）：need 份里先扣本人与地面水卡，再本人随身、当前地面的瓶壶；
-        /// 已授权且同伴供料生效时，同伴那份按同伴分配（先同伴水卡、再同伴瓶壶）。不改状态。
+        /// 一单配方的净水容器计划：need 份从本人随身、当前地面的瓶、壶、滤水器凑；
+        /// 已授权且同伴供料生效时，同伴那份按同伴分配（同伴随身瓶、壶、滤水器，Q1177）。不改状态。
         /// </summary>
         public List<CraftWaterTake> CraftWaterPlan(GameState s, int needUnits, IEnumerable<CompanionTake>? companionTakes)
         {
             var co = (companionTakes ?? Enumerable.Empty<CompanionTake>()).Where(t => IsCraftWater(t.ItemId)).ToList();
             var own = Math.Max(0, needUnits - co.Sum(t => t.Count));
-            var fromContainers = Math.Max(0, own - AvailableCount(s, CleanWaterId, true));
-            var list = PlanWaterTakes(s, OwnCraftWaterContainers(s), fromContainers);
+            var list = PlanWaterTakes(s, OwnCraftWaterContainers(s), own);
             foreach (var t in co.Where(t => t.FromContainer))
                 if (FindItem(s, t.InstanceId) is ItemInstance c)
                     list.Add(new CraftWaterTake
@@ -120,19 +119,19 @@ namespace Survival.Core.Engine
             return list;
         }
 
-        /// <summary>界面用：这单配方的净水逐件来源行（「{容器名}（{归属}）取{毫升}毫升」）；不用净水或只用水卡为空表。</summary>
+        /// <summary>界面用：这单配方的净水逐件来源行（「{容器名}（{归属}）取{毫升}毫升」）；不用净水为空表。</summary>
         public List<string> CraftWaterLines(GameState s, Config.RecipeConfig rc, int batch, CompanionSupplyQuote? quote) =>
             rc.Inputs.TryGetValue(CleanWaterId, out var per)
                 ? CraftWaterPlan(s, per * Math.Max(1, batch), quote is { Active: true } ? quote.Takes : null).Select(t => t.Text).ToList()
                 : new List<string>();
 
         /// <summary>
-        /// 手工配方这种原料同伴可补的份数（份数上限用）：同伴水卡等原同伴来源，配方净水另加合格同伴随身瓶、壶里的整份（Q1108、Q1177）。
+        /// 手工配方这种原料同伴可补的份数（份数上限用）：配方净水只数合格同伴随身瓶、壶、滤水器里的整份（Q1108、Q1177；B61a2b 撤水卡），其余沿原同伴来源。
         /// </summary>
         public int CraftCompanionCount(GameState s, string itemId) =>
-            CompanionCount(s, itemId) + (IsCraftWater(itemId) ? CompanionContainerWaterUnits(s) : 0);
+            IsCraftWater(itemId) ? CompanionContainerWaterUnits(s) : CompanionCount(s, itemId);
 
-        /// <summary>同伴可供的配方净水（整份）：同伴水卡沿原口径另计，这里只数同伴随身的瓶、壶。</summary>
+        /// <summary>同伴可供的配方净水（整份）：同伴随身的瓶、壶、滤水器。</summary>
         private int CompanionContainerWaterUnits(GameState s) => WaterUnitsIn(s, CompanionCraftWaterContainers(s));
 
         /// <summary>同伴那份里从瓶、壶补的规划（Q1177：队伍顺序、同一人余水少的先用），Count 为整份、FromContainer＝true。</summary>
@@ -145,25 +144,19 @@ namespace Survival.Core.Engine
                 }).ToList();
 
         /// <summary>
-        /// 开工预留配方净水（Q1108／Q1177）：本人与地面水卡沿原顺序预留（Reserve），不够的从本人随身、当前地面瓶壶按毫升预留（不挪容器）；
-        /// 同伴水卡沿 Q596 转到工作地面并预留，同伴瓶壶只按毫升预留、留在同伴身上。返回预留的水卡实例。
+        /// 开工预留配方净水（Q1108／Q1177）：从本人随身、当前地面瓶、壶、滤水器按毫升预留（不挪容器）；
+        /// 同伴瓶、壶、滤水器只按毫升预留、留在同伴身上（B61a2b 撤水卡后不再有水卡可预留，返回空表）。
         /// </summary>
         private List<int> ReserveCraftWater(GameState s, ActionState a, int needUnits, IEnumerable<CompanionTake>? takes)
         {
-            var ids = new List<int>();
-            var co = (takes ?? Enumerable.Empty<CompanionTake>()).Where(t => IsCraftWater(t.ItemId)).ToList();
+            var co = (takes ?? Enumerable.Empty<CompanionTake>()).Where(t => IsCraftWater(t.ItemId) && t.FromContainer).ToList();
             var own = Math.Max(0, needUnits - co.Sum(t => t.Count));
-            var cards = Math.Min(own, AvailableCount(s, CleanWaterId, true));
-            if (cards > 0) ids.AddRange(Reserve(s, CleanWaterId, cards, a.ActionId));
-            var rest = own - cards;
-            var mine = PlanWaterTakes(s, OwnCraftWaterContainers(s), rest);
-            if (mine.Sum(t => t.Ml) < rest * WaterUnitMl(CleanWaterId)) throw new InvalidOperationException("预留净水数量不足");
+            var mine = PlanWaterTakes(s, OwnCraftWaterContainers(s), own);
+            if (mine.Sum(t => t.Ml) < own * WaterUnitMl(CleanWaterId)) throw new InvalidOperationException("预留净水数量不足");
             foreach (var t in mine) a.WaterHolds.Add(new WaterHold { ContainerId = t.ContainerId, Ml = t.Ml });
-            var coCards = co.Where(t => !t.FromContainer).ToList();
-            if (coCards.Count > 0) ids.AddRange(ExecuteCompanionTakes(s, coCards, s.Ground, a.ActionId).Select(i => i.InstanceId));
-            foreach (var t in co.Where(t => t.FromContainer))
+            foreach (var t in co)
                 a.WaterHolds.Add(new WaterHold { ContainerId = t.InstanceId, Ml = t.Count * WaterUnitMl(CleanWaterId) });
-            return ids;
+            return new List<int>();
         }
 
         /// <summary>

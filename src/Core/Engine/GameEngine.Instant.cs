@@ -139,8 +139,6 @@ namespace Survival.Core.Engine
                 }
                 case InstantKind.FillPot:
                     return FillPot(s, r);
-                case InstantKind.Decant:
-                    return Decant(s, r);
                 case InstantKind.PutInFire:
                     return PutInFire(s, r);
                 case InstantKind.PutFoodInPot:
@@ -151,12 +149,12 @@ namespace Survival.Core.Engine
                     return Reorder(s, r);
                 case InstantKind.LoadCharcoal:
                     return LoadCharcoal(s, r.CharcoalPlan, r.FireId, r.UseCompanions);
-                case InstantKind.FillCanteen:
-                    return FillCanteen(s, r);
-                case InstantKind.PourCanteen:
-                    return PourCanteen(s, r);
                 case InstantKind.PourWater:
                     return PourWater(s, r);   // B61a2a（Q1109／Q1142）：容器互倒
+                case InstantKind.UseTablet:
+                    return UseTablet(s, r);   // B61a2b（Q1136／Q1127）：净水片在原容器净化
+                case InstantKind.CancelTablet:
+                    return CancelTablet(s, r);
                 case InstantKind.LoadPotRecipe:
                     return LoadPotRecipe(s, r.CardKey, r.TargetInstanceId, r.UseCompanions, r.SupplyKey);
                 case InstantKind.StoreCabinet:
@@ -263,61 +261,6 @@ namespace Survival.Core.Engine
                 ProcessOf(s, pot)!.HeatDoneMinutes = 0;
                 Emit(s, GameEventKind.Info, $"{ItemName(pot.ItemId)}追加{ItemName(water.ItemId)}，整锅净化进度清零。");
             }
-            SyncFacilities(s);
-            UpdateFlags(s);
-            return ActionResult.Success();
-        }
-
-        /// <summary>锅内水最多能倒出多少份到目标区域（到随身时受 30 公斤限制）。</summary>
-        public int MaxDecant(GameState s, ItemInstance child, string zone, out string? reason)
-        {
-            reason = null;
-            if (!ItemInstance.TryContainerId(child.Owner, out var potId)) { reason = "这份水不在锅里"; return 0; }
-            reason = PotBlocked(s, FindItem(s, potId));
-            if (reason != null) return 0;
-            if (zone != ItemInstance.Carried && zone != s.Ground) { reason = "只能倒到随身或当前地面"; return 0; }
-            if (child.ReservedBy != null) { reason = "行动占用：锅内水已被预留"; return 0; }
-            var pot = FindItem(s, potId)!;
-            var free = PotFreeWaterUnits(s, pot);
-            if (free <= 0) { reason = ReservedWaterText(s, pot); return 0; }
-            var max = Math.Min(child.Count, free);
-            if (zone == ItemInstance.Carried && PlaceOf(s, pot) != ItemInstance.Carried)
-            {
-                var room = Math.Max(0, Config.Carry.HardGrams - CarriedGrams(s)) / Math.Max(1, UnitGrams(child));
-                if (room <= 0) { reason = $"携带后将超过{Config.Carry.HardGrams / 1000}公斤"; return 0; }
-                max = Math.Min(max, room);
-            }
-            // 倒到随身成为独立水卡：按最终根卡数校验（随身锅里倒到随身也一样，S10 联动、Q11）
-            if (zone == ItemInstance.Carried)
-            {
-                var byCards = MaxIntoCarriedByCards(s, child, max);
-                if (byCards <= 0) { reason = RootCardsFullText(s); return 0; }
-                max = Math.Min(max, byCards);
-            }
-            return max;
-        }
-
-        /// <summary>锅内水子卡 → 随身或当前地面：倒出整份成为对应水卡。</summary>
-        private ActionResult Decant(GameState s, InstantRequest r)
-        {
-            var child = FindItem(s, r.InstanceId);
-            if (child == null) return ActionResult.Fail("没有这份水");
-            var zone = string.IsNullOrEmpty(r.Zone) ? s.Ground : r.Zone;
-            var max = MaxDecant(s, child, zone, out var why);
-            if (why != null) return ActionResult.Fail(why);
-            if (r.Count < 1 || r.Count > child.Count) return ActionResult.Fail("数量无效", max);
-            if (r.Count > max)
-                return r.Count > PotFreeWaterUnits(s, child)
-                    ? ActionResult.Fail($"只有{max}份未被预留；{ReservedWaterText(s, child)}", max)
-                    : zone == ItemInstance.Carried && MaxIntoCarriedByCards(s, child, r.Count) < r.Count
-                        ? ActionResult.Fail($"{RootCardsFullText(s)}；最多可倒出{max}份", max)
-                        : ActionResult.Fail($"携带后将超过{Config.Carry.HardGrams / 1000}公斤，最多可倒出{max}份", max);
-            var pot = ContainerOf(s, child)!;
-            var batch = ProcessOf(s, pot);
-            var interrupted = batch != null && batch.HeatDoneMinutes > 0 && child.ItemId == Process(batch.RecipeId).InputId;
-            MoveItems(s, child, r.Count, zone);
-            // 倒出正在净化的水属于明确中断：该锅净化进度清零（设施与烹饪案第 6 节）
-            if (interrupted && ProcessOf(s, pot) is FacilityProcess still) still.HeatDoneMinutes = 0;
             SyncFacilities(s);
             UpdateFlags(s);
             return ActionResult.Success();

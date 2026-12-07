@@ -145,7 +145,9 @@ public class UiRevisionV07Tests : TestBase
         var why = E.CanStart(s, ActionRequest.UseInstance(w.InstanceId));
         // B56（b53a-q928-q929-water-100ml.json foodProcesses boil_root waterCostMl 1000、W100-Q929-08／09）：预留 1000 毫升（原 500）
         Assert.That(why, Does.StartWith("1000毫升供生块根加工").And.EndWith("先取出该食材以停止加工"));
-        Assert.That(E.DoInstant(s, InstantRequest.Decant(w.InstanceId, ItemInstance.Carried)).Ok, Is.False, "预留的水不能转移");
+        // B61a2b（S10 B61a Q1053 撤水卡）：原「倒出成随身水卡被拒」改为 Q1109 互倒到随身空瓶——预留的水可转量为 0
+        var bottle = E.CreateItems(s, "water_bottle", 1, ItemInstance.Carried).Single();
+        Assert.That(E.PourMaxMl(s, pot, bottle, out _), Is.EqualTo(0), "预留的水不能转移");
         WaitMinutes(s, 10);
         Assert.That(E.TakeOutBlocked(s, pot, ItemInstance.Carried), Is.Null, "空闲时可以取下加工中的锅");
         Assert.That(E.TakeOutConsequenceOf(s, pot).Text, Does.Contain("水煮受热10分钟"));

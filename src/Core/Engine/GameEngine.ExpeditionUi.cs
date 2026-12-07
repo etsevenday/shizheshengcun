@@ -66,7 +66,8 @@ namespace Survival.Core.Engine
             var wood = Cards("wood");
             if (wood > 0) heat.Add($"{ItemName("wood")}×{wood}（每份燃烧{Config.Fire.BurnMinutesPerWood}分钟）");
             lines.Add("热源：" + (heat.Count == 0 ? "没有点火工具与燃料" : string.Join("、", heat)));
-            if (s.Expedition != null && SealedItems(s, s.Expedition.InstanceId).Any(i => _items.TryGetValue(i.ItemId, out var c) && c.Kind == "water"))
+            // B61a2b（12-07 次要按 A）：水只装在容器里——封存物里有装着水的瓶、壶、锅、滤水器时才写这句
+            if (s.Expedition != null && SealedItems(s, s.Expedition.InstanceId).Any(i => IsWaterContainer(i) && ContainerMl(s, i) > 0))
                 lines.Add("封存中的水不计入（本次不可直接使用）");
             lines.Add(WaterCopy.Disclaimer);
             return lines;

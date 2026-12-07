@@ -165,11 +165,11 @@ public class B51bMutationGapTests : TestBase
         var water = Cfg.Recipes.Single(r => r.Id == Water);
         var kiln = Cfg.Recipes.Single(r => r.Id == Kiln);
 
-        E.CreateItems(s, "dirty_water", 45, s.Ground);   // B56：每份100毫升，×5 保持原 4500 毫升
+        WaterCanteens(s, "dirty_water", 45, s.Ground);   // B56：每份100毫升，×5 保持原 4500 毫升
         E.CreateItems(s, "filter_media", 5, s.Ground);
         Assert.That(E.StationBatchMaxNew(s, water), Is.EqualTo(2), "脏水 45÷20 向下取整 2，滤材 5，取 2");
 
-        E.CreateItems(s, "dirty_water", 55, s.Ground);   // 100 份（B56：每份100毫升，×5 保持原 5500 毫升）
+        WaterCanteens(s, "dirty_water", 55, s.Ground);   // 100 份（B56：每份100毫升，×5 保持原 5500 毫升）
         s.Items.RemoveAll(i => i.ItemId == "filter_media");
         E.CreateItems(s, "filter_media", 3, s.Ground);
         Assert.That(E.StationBatchMaxNew(s, water), Is.EqualTo(3), "脏水 100÷20＝5，滤材 3，取 3");
@@ -184,7 +184,7 @@ public class B51bMutationGapTests : TestBase
     public void Q380_BatchMax_NoInputs_OnlyRoomLimits()
     {
         var s = Workshop();
-        E.CreateItems(s, "dirty_water", 60, s.Ground);   // B56：每份100毫升，×5 保持原 6000 毫升（3 批）
+        WaterCanteens(s, "dirty_water", 60, s.Ground);   // B56：每份100毫升，×5 保持原 6000 毫升（3 批）
         E.CreateItems(s, "filter_media", 3, s.Ground);
         Ok(E.StartStationBatch(s, Water, "room", 3));
         var src = Cfg.Recipes.Single(r => r.Id == Water);
@@ -198,7 +198,7 @@ public class B51bMutationGapTests : TestBase
     private (GameState s, int t0) WaterBatch()
     {
         var s = Workshop();
-        foreach (var i in E.CreateItems(s, "dirty_water", 20, s.Ground)) i.ExpiresAt = s.GameMinute + 20;   // B56：每份100毫升，×5 保持原 2000 毫升
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // B56：每份100毫升，×5 保持原 2000 毫升；B61a2b：装进水壶（S10 B61a Q1053），水不带期限（本组断言不看期限）
         E.CreateItems(s, "filter_media", 1, s.Ground);
         var t0 = s.GameMinute;
         Ok(E.StartStationBatch(s, Water, "chk"));
@@ -251,11 +251,12 @@ public class B51bMutationGapTests : TestBase
     public void Migrate54To55_OnlyBatchInputsPaused_UnrelatedUntouched()
     {
         var s = Workshop();
-        foreach (var i in E.CreateItems(s, "dirty_water", 20, s.Ground)) i.ExpiresAt = s.GameMinute + 100;   // B56：每份100毫升，×5 保持原 2000 毫升
-        E.CreateItems(s, "filter_media", 1, s.Ground);
+        // B61a2b 改（S10 B61a Q1053 撤水卡）：脏水改装在容器里、批内水堆不带期限，本批有期限输入与未投入余料改由滤材充当（原为脏水卡 20 份／10 份）
+        WaterCanteens(s, "dirty_water", 20, s.Ground);
+        foreach (var i in E.CreateItems(s, "filter_media", 1, s.Ground)) i.ExpiresAt = s.GameMinute + 100;
         var t0 = s.GameMinute;
         Ok(E.StartStationBatch(s, Water, "mig"));
-        foreach (var i in E.CreateItems(s, "dirty_water", 10, s.Ground)) i.ExpiresAt = t0 + 100;   // 未投入余料（B56：每份100毫升，×5 保持原 1000 毫升）
+        foreach (var i in E.CreateItems(s, "filter_media", 1, s.Ground)) i.ExpiresAt = t0 + 100;   // 未投入余料
         foreach (var i in E.CreateItems(s, "herb", 1, ItemInstance.Carried)) i.ExpiresAt = t0 + 300;   // 随身无关物
         AdvanceTo(s, t0 + 20);
         E.DebugLegacyStation56(s);   // B51c2a1：造旧档起点——57 前原料在地面按批预留
@@ -265,15 +266,15 @@ public class B51bMutationGapTests : TestBase
         var obj = JObject.Parse(SaveSerializer.Serialize(s));
         obj["SchemaVersion"] = "54";
         var old = SaveSerializer.Deserialize(obj.ToString(), Cfg);
-        Assert.That(old.SchemaVersion, Is.EqualTo("63"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
+        Assert.That(old.SchemaVersion, Is.EqualTo("64"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
         Assert.That(old.GameMinute, Is.EqualTo(t0 + 20));
 
         var b = Batches(old, "water_station").Single();
-        var bound = BatchBound(old, b.BatchId).Where(i => i.ItemId == "dirty_water").ToList();   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批，无地面预留标记）：原按 ReservedBy 认批
-        Assert.That(bound.Sum(i => i.Count), Is.EqualTo(20));   // B56 改期望：旧4份经 57→58 水份数×5（SaveMigrator.From57To58）：原 4
+        var bound = BatchBound(old, b.BatchId).Where(i => i.ItemId == "filter_media").ToList();   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批，无地面预留标记）：原按 ReservedBy 认批
+        Assert.That(bound.Sum(i => i.Count), Is.EqualTo(1));   // B61a2b 改：有期限输入改由滤材充当（原脏水 20 份）
         Assert.That(bound.All(i => i.ShelfPausedMinutes == 80), Is.True, "R＝旧E−U＝100−20");
-        var spare = old.Items.Where(i => !InAnyBatch(i) && i.ItemId == "dirty_water").ToList();   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批，无地面预留标记）：原按 ReservedBy 认批
-        Assert.That(spare.Sum(i => i.Count), Is.EqualTo(10));   // B56 改期望：旧2份经 57→58 水份数×5（SaveMigrator.From57To58）：原 2
+        var spare = old.Items.Where(i => !InAnyBatch(i) && i.ItemId == "filter_media").ToList();   // B51c2a1 改期望（S11 Q872 选 B：原料移进设施该批，无地面预留标记）：原按 ReservedBy 认批
+        Assert.That(spare.Sum(i => i.Count), Is.EqualTo(1));   // B61a2b 改：未投入余料改由滤材充当（原脏水 10 份）
         Assert.That(spare.All(i => i.ShelfPausedMinutes == null && i.ExpiresAt == t0 + 100), Is.True, "未投入余料不保护、原截止不变");
         var herb = old.Items.Where(i => i.ItemId == "herb" && i.Owner == ItemInstance.Carried && i.ExpiresAt == t0 + 300).ToList();
         Assert.That(herb.Count, Is.EqualTo(1));
@@ -305,7 +306,7 @@ public class B51bMutationGapTests : TestBase
     {
         var s = Workshop();
         var emptyStamp = E.StationTakeStamp(s, s.Ground, "water_station");
-        E.CreateItems(s, "dirty_water", 20, s.Ground);   // B56：每份100毫升，×5 保持原 2000 毫升
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // B56：每份100毫升，×5 保持原 2000 毫升
         E.CreateItems(s, "filter_media", 1, s.Ground);
         Ok(E.StartStationBatch(s, Water, "one"));
         var r = E.TakeAll(s, s.Ground, "water_station", emptyStamp, "nil");
@@ -327,7 +328,7 @@ public class B51bMutationGapTests : TestBase
     public void Q174_InFlightZeroSnapshot_XpNote()
     {
         var s = Workshop();
-        E.CreateItems(s, "dirty_water", 40, s.Ground);   // B56：每份100毫升，×5 保持原 4000 毫升（2 批）
+        WaterCanteens(s, "dirty_water", 40, s.Ground);   // B56：每份100毫升，×5 保持原 4000 毫升（2 批）
         E.CreateItems(s, "filter_media", 2, s.Ground);
         Ok(E.StartStationBatch(s, Water, "xp", 2));
         var q = Batches(s, "water_station");

@@ -23,6 +23,10 @@ public class MigrationTests : TestBase
     private const string Fire = "facility:camp:fire";
 
     /// <summary>迁移后再存再读不变，对 4 再调用迁移也不变（迁移完成标记即 schema 4）。</summary>
+    /// <summary>B61a2b：owner 处水瓶里 water 的毫升合计（读档 63→64 散落水卡就地装成的水瓶）。</summary>
+    private static int BottledMl(GameState s, string water, string owner) =>
+        s.Items.Where(i => i.ItemId == "water_bottle" && i.Owner == owner && i.LiquidId == water).Sum(i => i.LiquidMl);
+
     private void AssertIdempotent(GameState s)
     {
         var json = SaveSerializer.Serialize(s);
@@ -68,7 +72,9 @@ public class MigrationTests : TestBase
         Assert.That(s.Items.Single(i => i.ItemId == "pot").Durability, Is.Null, "v1.0 P02：锅没有耐久");
         Assert.That(s.Story.Legacy, Is.True, "旧档不补新剧情（T06）");
         Assert.That(s.Story.BaobaoPresent, Is.False);
-        Assert.That(s.Items.Select(i => i.InstanceId), Is.EquivalentTo(old["Items"]!.Select(i => (int)i["InstanceId"]!)), "实例ID不复制、不重排");
+        // B61a2b 改（读档链经 63→64 散落水卡就地装成新水瓶，S10 B61a Q1053）：原比全部实例号；现比水卡以外的实例号，水卡换成的水瓶是新实例
+        Assert.That(s.Items.Where(i => i.ItemId != "water_bottle").Select(i => i.InstanceId),
+            Is.EquivalentTo(old["Items"]!.Where(i => !((string?)i["ItemId"] is "clean_water" or "dirty_water" && !((string?)i["Owner"] ?? "").StartsWith("pot:"))).Select(i => (int)i["InstanceId"]!)), "实例ID不复制、不重排");
         Assert.That(s.Items.Single(i => i.ItemId == "pot").Owner, Is.EqualTo("facility:camp:fire"), "锅内物品与归属不变");
         Assert.That(s.Main, Is.Not.Null, "进行中的主行动保留");
         Assert.That(s.Main!.Type, Is.EqualTo(ActionType.Gather));
@@ -182,7 +188,8 @@ public class MigrationTests : TestBase
         Assert.That(p.RecipeId, Is.EqualTo("boil_water"));
         Assert.That(p.HeatDoneMinutes, Is.EqualTo(5), "已完成工作分钟转为受热分钟");
         Assert.That(Count(s, "dirty_water", "pot:" + pot.InstanceId), Is.EqualTo(10), "不补水、不生成净水");   // B56 改期望：旧档 2 份×500 毫升经 57→58 迁移成 10 份×100 毫升（M1083 SaveMigrator.From57To58，真实 1000 毫升不变）
-        Assert.That(Count(s, "clean_water"), Is.EqualTo(10), "只有开局的地面净水");   // B56 改期望：旧档 2 份×500 毫升经 57→58 迁移成 10 份×100 毫升（M1083 SaveMigrator.From57To58，真实 1000 毫升不变）
+        // B56 改期望：旧档 2 份×500 毫升经 57→58 迁移成 10 份×100 毫升（M1083）；B61a2b 改期望：再经 63→64 就地装成水瓶（S10 B61a Q1053），原断言净水卡 10 份
+        Assert.That(BottledMl(s, "clean_water", "camp"), Is.EqualTo(1000), "只有开局的地面净水");
         Assert.That(notes.Any(n => n.Contains("转为火堆自动加工")), Is.True);
         AssertIdempotent(s);
         Start(s, ActionRequest.Wait(30));
@@ -235,7 +242,7 @@ public class MigrationTests : TestBase
         Assert.That(SaveSerializer.NeedsMigration(json), Is.True);
         Assert.Throws<SaveVersionException>(() => SaveSerializer.Deserialize(json));
         var bogus = JObject.Parse(json);
-        bogus["SchemaVersion"] = "64";   // B61a1 起 63 是当前版本（62→63 水装在容器里），未知版本改用 64；B58 起 62 是当前版本（61→62 本批完整保鲜时长），未知版本改用 63；B35a2a 起 61 是当前版本（60→61 设施燃料库存），未知版本改用 62；B57b 起 60 是当前版本（59→60 进行中建造迁成工地），未知版本改用 61；   // B56 起 58 是当前版本（M1083 57→58 水份数×5），未知版本改用 59；B59b 起 59 是当前版本（58→59 晾制／烹饪原料冻结保鲜），未知版本改用 60
+        bogus["SchemaVersion"] = "65";   // B61a2b 起 64 是当前版本（63→64 散落水卡装瓶、净水片批次），未知版本改用 65；B61a1 起 63 是当前版本（62→63 水装在容器里），未知版本改用 64；B58 起 62 是当前版本（61→62 本批完整保鲜时长），未知版本改用 63；B35a2a 起 61 是当前版本（60→61 设施燃料库存），未知版本改用 62；B57b 起 60 是当前版本（59→60 进行中建造迁成工地），未知版本改用 61；   // B56 起 58 是当前版本（M1083 57→58 水份数×5），未知版本改用 59；B59b 起 59 是当前版本（58→59 晾制／烹饪原料冻结保鲜），未知版本改用 60
         Assert.Throws<SaveVersionException>(() => SaveSerializer.Deserialize(bogus.ToString(), Cfg));
     }
 
@@ -257,10 +264,15 @@ public class MigrationTests : TestBase
         Assert.That(s.Layout, Is.Empty);
         Assert.That(s.RecentRequestIds, Is.Empty);
         Assert.That(s.Locations["field"].Progress, Is.EqualTo(25), "已完成探索不重置");
-        Assert.That(s.Items.Count, Is.EqualTo(((JArray)old["Items"]!).Count), "已完成探索不补发随机物品");
+        // B61a2b 改（读档链经 63→64 散落水卡就地装成水瓶，S10 B61a Q1053）：原比全部物品件数；现水卡换成水瓶另计，其余件数不变
+        var oldItems = (JArray)old["Items"]!;
+        var oldWater = oldItems.Count(i => (string?)i["ItemId"] is "clean_water" or "dirty_water");
+        Assert.That(s.Items.Count(i => i.ItemId != "water_bottle"), Is.EqualTo(oldItems.Count - oldWater), "已完成探索不补发随机物品");
         var pot = s.Items.Single(i => i.ItemId == "pot");
         Assert.That(E.PotUnits(s, pot.InstanceId), Is.EqualTo(0), "旧锅初始化为空锅");
-        Assert.That(Count(s, "clean_water", "camp"), Is.EqualTo(10), "旧水卡原样保留，不自动倒入");   // B56 改期望：旧档 2 份×500 毫升经 57→58 迁移成 10 份×100 毫升（M1083 SaveMigrator.From57To58，真实 1000 毫升不变）
+        // B56 改期望：旧档 2 份×500 毫升经 57→58 迁移成 10 份×100 毫升（M1083）；B61a2b 改期望：再经 63→64 就地装成水瓶（S10 B61a Q1053），原断言营地净水卡 10 份
+        Assert.That(BottledMl(s, "clean_water", "camp"), Is.EqualTo(1000), "旧水卡就地装瓶，不自动倒入锅");
+        Assert.That(Count(s, "clean_water", "camp"), Is.EqualTo(0));
         Assert.That(s.Rng.State, Is.Not.EqualTo(0u), "随机状态沿用存档（4→5 迁移只在其上为旧装备抽一次最大耐久）");
         Assert.That(SaveSerializer.Deserialize(Fixture("idle"), Cfg).Rng.State, Is.EqualTo(s.Rng.State), "同一旧档迁移结果确定，不另起随机");
 
@@ -306,15 +318,19 @@ public class MigrationTests : TestBase
         var s = SaveSerializer.Deserialize(Fixture("boil"), Cfg);
         var pot = s.Items.Single(i => i.ItemId == "pot");
         Assert.That(s.Main, Is.Null, "释放角色主行动");
-        Assert.That(Count(s, "dirty_water", "camp"), Is.EqualTo(10), "原料一次返还当前地面");   // B56 改期望：旧档 2 份×500 毫升经 57→58 迁移成 10 份×100 毫升（M1083 SaveMigrator.From57To58，真实 1000 毫升不变）
-        Assert.That(Count(s, "dirty_water"), Is.EqualTo(10), "不重复返还");   // B56 改期望：旧档 2 份×500 毫升经 57→58 迁移成 10 份×100 毫升（M1083 SaveMigrator.From57To58，真实 1000 毫升不变）
-        Assert.That(Count(s, "clean_water"), Is.EqualTo(10), "不补发净水");   // B56 改期望：旧档 2 份×500 毫升经 57→58 迁移成 10 份×100 毫升（M1083 SaveMigrator.From57To58，真实 1000 毫升不变）
+        // B56 改期望：旧档 2 份×500 毫升经 57→58 迁移成 10 份×100 毫升（M1083）；B61a2b 改期望：再经 63→64 就地装成水瓶（S10 B61a Q1053），原断言水卡各 10 份
+        Assert.That(BottledMl(s, "dirty_water", "camp"), Is.EqualTo(1000), "原料一次返还当前地面");
+        Assert.That(s.Items.Where(i => i.LiquidId == "dirty_water").Sum(i => i.LiquidMl), Is.EqualTo(1000), "不重复返还");
+        Assert.That(s.Items.Where(i => i.LiquidId == "clean_water").Sum(i => i.LiquidMl), Is.EqualTo(1000), "不补发净水");
+        Assert.That(Count(s, "dirty_water") + Count(s, "clean_water"), Is.EqualTo(0), "不再有散落水卡");
         Assert.That(E.PotUnits(s, pot.InstanceId), Is.EqualTo(0), "不自动装锅");
         Assert.That(s.Items.All(i => i.ReservedBy == null));
         Assert.That(E.IsLocked(s, pot), Is.False);
         Assert.That(s.Log.Any(l => l.Text.Contains("旧版烧水已取消")), Is.True);
         Assert.That(s.Log.Last().Text, Does.Contain("升级到版本42"), "43 静默（Q248），最后一句是 42 的 Q240 定稿句");
         AssertIdempotent(s);
-        Assert.That(E.DoInstant(s, InstantRequest.FillPot(First(s, "dirty_water", "camp").InstanceId, pot.InstanceId, 2)).Ok, Is.True, "可按新方式装锅");
+        // B61a2b 改：装锅由水卡装锅（FillPot）改为从装脏水的水瓶倒进锅（S10 B61a2 Q1109 互倒；原装 2 份，现倒 200 毫升）
+        var dirtyBottle = s.Items.First(i => i.ItemId == "water_bottle" && i.LiquidId == "dirty_water");
+        Assert.That(E.DoInstant(s, InstantRequest.PourWater(dirtyBottle.InstanceId, pot.InstanceId, 200)).Ok, Is.True, "可按新方式装锅");
     }
 }

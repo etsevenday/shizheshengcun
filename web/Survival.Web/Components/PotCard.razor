@@ -65,7 +65,7 @@
             }
         </div>
         <div data-peek="@(liquid != null ? LiquidPeek(liquid) : PotPeek)" class="pot-fill @(liquid == "clean_water" ? "clean" : liquid == "dirty_water" ? "dirty" : "")" data-drop="@(act ? $"potfill:{Pot.InstanceId}" : null)" data-drop-level="@(act ? "hot" : null)"
-             title="@(act ? $"水量：{e.PotLabel(s, Pot)}{(reservedMl > 0 ? $"，已预留{reservedMl}毫升" : "")}。把净水或脏水卡拖到这里装入1份；按住 Shift 可选数量；水瓶、水壶拖到这里按最多可装量倒入；点击展开" : $"水量：{e.PotLabel(s, Pot)}{(reservedMl > 0 ? $"，已预留{reservedMl}毫升" : "")}")"
+             title="@(act ? $"水量：{e.PotLabel(s, Pot)}{(reservedMl > 0 ? $"，已预留{reservedMl}毫升" : "")}。水瓶、水壶拖到这里按最多可装量倒入；点击展开" : $"水量：{e.PotLabel(s, Pot)}{(reservedMl > 0 ? $"，已预留{reservedMl}毫升" : "")}")"
              @onclick="() => { if (liquid != null) SelectLiquid(liquid); else SelectPot(); }" @onclick:stopPropagation="true">
             <div class="pot-fill-head"><b>@(liquid == null ? "空锅" : e.ItemName(liquid)) @(ml)/@(c.CapacityMl)</b>@if (batch != null) {<em>@(hot ? "" : "火灭·")@e.Process(batch.RecipeId).Name @(batch.HeatDoneMinutes)/@(batch.RequiredHeatMinutes)</em>}</div>
             <div class="pot-track"><i style="width:@(pct)%"></i></div>
@@ -139,8 +139,7 @@ else
                 @* B66（S11 D31）：锅里烧水批次（受热进度在锅卡水量条「{工序} {已受热}/{所需}」）的真实关联热源；锅不在火上、没有烧水批次时不出 *@
                 @if (batch != null && e.HeatSourceOf(s, Pot) is { } whs) { <span class="pc-status heat-src" data-pt="heat-src">@FoodCard.HeatLine(whs)</span> }
             </span>
-            <button type="button" class="row-arrow" aria-label="@($"从锅中取1份{e.ItemName(w.ItemId)}到随身")" title="@($"从锅中取到随身：1份（{c.UnitMl}毫升）成为独立随身卡{(Pot.IsCarried ? "，总携重不变" : "")}")"
-                    disabled="@busy" @onclick="() => TakeWater(w)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">▼</button>
+            @* B61a2b（S10 B61a Q1053 撤水卡）：撤下锅水行「▼ 取1份到随身」（原倒成随身水卡），锅水只拖到瓶、壶、锅倒水 *@
         </div>
     }
     <div class="pc-foods" data-drop="@($"potfood:{Pot.InstanceId}")" data-drop-level="hot" title="@($"食材区：生块根、生肉、烤肉拖到这里放进锅（水煮肉只存放），{e.PotFoodHint(s, Pot)}")">
@@ -221,7 +220,6 @@ else
 
     private void TakeFood(ItemInstance f) => Track(G.TransferOne(f.Owner, f.ItemId, f.InstanceId, ItemInstance.Carried));
 
-    private void TakeWater(ItemInstance w) => Track(G.Instant(InstantRequest.Decant(w.InstanceId, ItemInstance.Carried, 1)));
 
     private void LoadRecipe(PotRecipeOption opt)
     {

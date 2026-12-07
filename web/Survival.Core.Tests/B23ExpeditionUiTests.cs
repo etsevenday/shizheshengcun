@@ -68,15 +68,17 @@ public class B23ExpeditionUiTests : BattleTestBase
     {
         var s = At04();
         s.Items.RemoveAll(i => i.ItemId is "clean_water" or "dirty_water");
-        var water = E.CreateItems(s, "clean_water", 2, s.Ground, rewardOrigin: s.Expedition!.InstanceId).First();
+        // B61a2b 改（S10 B61a Q1053 撤水卡）：领到的净水由 2 份净水卡改为装 200 毫升净水的水瓶（CreateBottles，同 2 份×100 毫升），封存的是这只水瓶；
+        // 封存栏行文由「净水×2」改为「水瓶×1」（远征物资面板沿原「{物品名}×{数量}」）；「封存中的水不计入」只在封存物里有装水容器时出现。
+        var water = E.CreateBottles(s, "clean_water", 2, s.Ground, s.Expedition!.InstanceId).Single();
         Assert.That(E.SealReward(s, water.InstanceId).Ok, Is.True);
         var lines = E.ExpeditionWaterLines(s, s.Expedition.DungeonId);
         Assert.That(E.ExpeditionWaterBudget(s, s.Expedition.DungeonId).StockMl, Is.EqualTo(0));
         Assert.That(lines, Does.Contain("封存中的水不计入（本次不可直接使用）"));
         Assert.That(E.CanStart(s, ActionRequest.UseItem("clean_water")), Is.Not.Null, "封存的水不能直接喝");
         var v = E.ExpeditionStores(s)!;
-        Assert.That(v.Sealed.Single().Text, Does.Contain("净水×2").And.Contain("封存中·本次不可直接使用"));
-        Assert.That(v.Usable.Any(r => r.Text.StartsWith("净水")), Is.False);
+        Assert.That(v.Sealed.Single().Text, Does.Contain("水瓶×1").And.Contain("封存中·本次不可直接使用"));
+        Assert.That(v.Usable.Any(r => r.InstanceId == water.InstanceId), Is.False);
         var lighter = s.Items.FirstOrDefault(i => i.IsCarried && i.ItemId == "lighter");
         if (lighter != null)
         {

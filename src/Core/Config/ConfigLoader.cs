@@ -22,12 +22,32 @@ namespace Survival.Core.Config
         {
             var cfg = JsonConvert.DeserializeObject<GameConfig>(json)
                       ?? throw new ConfigException(new[] { "配置为空" });
+            AttachFilterVessel(cfg);
             if (validate)
             {
                 var errors = Validate(cfg);
                 if (errors.Count > 0) throw new ConfigException(errors);
             }
             return cfg;
+        }
+
+        /// <summary>
+        /// B61a2b（S10 B61a2 Q1107、Q1128、Q1139）：便携滤水器自身存水——一批滤芯的净水留在该实例里分次接、可直接喝、给同行者喝、丢弃水、作配方水源与计数。
+        /// 按水壶同一套液体字段（实例 LiquidId／LiquidMl、按 1 克/毫升计重）记水：容量取「滤芯处理脏水」配方一批的净水毫升（Q1107 每批 2,000 毫升），
+        /// 不接受任何水装入（Q1128／Q1142「滤水器仍只能作为倒水源」，存水只来自它自己的过滤结算）。配置里已写 canteen 的不覆盖。
+        /// </summary>
+        public const string FilterToolTag = "water_filter";
+        public const string FilterRecipeId = "ex_cartridge_water";
+
+        private static void AttachFilterVessel(GameConfig cfg)
+        {
+            var rc = cfg.Recipes?.FirstOrDefault(r => r.Id == FilterRecipeId);
+            if (rc == null || cfg.Items == null) return;
+            var outs = rc.Outputs.Where(kv => cfg.Items.Any(i => i.Id == kv.Key && i.Kind == "water" && i.UnitVolumeMl.HasValue)).ToList();
+            if (outs.Count != 1) return;
+            var unit = cfg.Items.First(i => i.Id == outs[0].Key).UnitVolumeMl!.Value;
+            foreach (var it in cfg.Items.Where(i => i.ToolTag == FilterToolTag && i.Canteen == null))
+                it.Canteen = new CanteenConfig { CapacityMl = outs[0].Value * unit, SipMl = unit, TransferMl = unit, Accepts = new List<string>(), GramsPerMl = 1 };
         }
 
         /// <summary>v3 地图门槛（B11）：门槛谓词只用表达式语言 v1 的已知 op，变量只能是 $authoredFrom/$dungeonParent/$dungeonId，节点必须存在。</summary>

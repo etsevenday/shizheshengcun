@@ -949,7 +949,7 @@ namespace Survival.Core.Engine
                         var key = QuotaKey(svc.Id, p.StartDay);
                         var used = s.City.QuotaUsed.TryGetValue(key, out var u) ? u : 0;
                         if (svc.DailyPartyQuota is int q && used >= q) { fail = $"第{p.StartDay}日的全队救助额度已用完"; break; }
-                        if (ReliefWater(c) is var (rw, rml) && p.WaterContainerId != null)   // 旧档在办（无容器记录）沿下面原兼容落水卡
+                        if (ReliefWater(c) is var (rw, rml) && p.WaterContainerId != null)   // 旧档在办（无容器记录）走下面，B61a2b 起水改发等量水瓶
                         {
                             // B61a1（Q1106 B）：完成时重验所选容器，按此刻实际可装量装入（最多原额度），重量按实际装入的水计
                             var box = p.WaterContainerId is int bid ? FindItem(s, bid) : null;
@@ -963,8 +963,15 @@ namespace Survival.Core.Engine
                             break;
                         }
                         s.City.QuotaUsed[key] = used + 1;
-                        foreach (var kv in c.Outputs) CreateItems(s, kv.Key, kv.Value, s.Ground);
-                        whole = $"{string.Join("、", c.Outputs.Select(kv => $"{ItemName(kv.Key)}×{kv.Value}"))}已放在{ZoneName(s, s.Ground)}地面。可自行领取。";
+                        // B61a2b（S10 B61a Q1053 撤水卡）：旧档在办、无容器记录的救助水改发同总量水瓶，物品段沿 B61a1「{瓶装净水}×{n}」
+                        var got = new List<string>();
+                        foreach (var kv in c.Outputs)
+                        {
+                            if (GrantPackaged(s, kv.Key, kv.Value, s.Ground, null) is string bw) { got.Add(bw); continue; }
+                            CreateItems(s, kv.Key, kv.Value, s.Ground);
+                            got.Add($"{ItemName(kv.Key)}×{kv.Value}");
+                        }
+                        whole = $"{string.Join("、", got)}已放在{ZoneName(s, s.Ground)}地面。可自行领取。";
                         break;
                     }
                     case TrainingServiceId:

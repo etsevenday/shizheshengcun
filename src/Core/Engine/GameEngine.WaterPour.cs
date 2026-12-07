@@ -100,6 +100,7 @@ namespace Survival.Core.Engine
         public string? PourContainerBlocked(GameState s, ItemInstance c)
         {
             if (!IsWaterContainer(c)) return Unsupported;
+            if (IsPurifying(s, c)) return PurifyCopy.Locked;   // B61a2b（Q1127）：净水片处理中不能加水、倒水
             if (IsPot(c))
             {
                 if (s.Battle != null) return "战斗中不能整理物品或饮水";
@@ -142,7 +143,7 @@ namespace Survival.Core.Engine
 
         /// <summary>
         /// 详情「倒入…」的目标行（Q1109；暂用「{容器名}（{随身/地面/火堆}） · 可装{毫升}毫升」）：本人随身、当前区地面与当前区火堆里的锅中，
-        /// 除自己以外此刻能接的同类或异类容器（不列滤水器；本批无滤水器），随身在前、同处按实例号。只列合法的。
+        /// 除自己以外此刻能接的同类或异类容器（不列滤水器、净水片处理中的容器，B61a2b），随身在前、同处按实例号。只列合法的。
         /// </summary>
         public List<PourTargetRow> PourTargets(GameState s, ItemInstance src)
         {
@@ -159,7 +160,7 @@ namespace Survival.Core.Engine
         }
 
         private IEnumerable<ItemInstance> PourCandidates(GameState s, ItemInstance src) =>
-            s.Items.Where(c => c.InstanceId != src.InstanceId && IsWaterContainer(c)
+            s.Items.Where(c => c.InstanceId != src.InstanceId && IsWaterContainer(c) && !IsFilter(c) && !IsPurifying(s, c)   // B61a2b：滤水器与处理中容器不作目标
                                && (c.Owner == ItemInstance.Carried || c.Owner == s.Ground || (IsPot(c) && PlaceOf(s, c) == s.Ground && ItemInstance.TryFacilityId(c.Owner, out _))))
                 .OrderBy(c => PlaceOf(s, c) == ItemInstance.Carried ? 0 : 1).ThenBy(c => c.InstanceId);
 

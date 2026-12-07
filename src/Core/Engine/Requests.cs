@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Survival.Core.State;
 
 namespace Survival.Core.Engine
@@ -68,6 +69,16 @@ namespace Survival.Core.Engine
                 PreferredInstanceIds = preferredInstanceIds == null ? new List<int>() : new List<int>(preferredInstanceIds),
                 BatchCount = batchCount,
             };
+        /// <summary>B61a2b（S10 B61a2 Q1107 B、Q1130 B、Q1137 A）：滤芯处理脏水——所选脏水来源容器、所选滤水器（只有一只合法空滤水器时可省）。</summary>
+        public static ActionRequest FilterWater(int sourceContainerId, int? filterInstanceId = null, bool useCompanions = false, string? supplyKey = null)
+        {
+            var r = Craft(Survival.Core.Config.ConfigLoader.FilterRecipeId);
+            r.ContainerInstanceId = sourceContainerId;
+            r.ToolInstanceId = filterInstanceId;
+            r.UseCompanions = useCompanions;
+            r.SupplyKey = supplyKey;
+            return r;
+        }
         public static ActionRequest Wait(int minutes) => new ActionRequest { Type = ActionType.Wait, Minutes = minutes };
         public static ActionRequest Rest(int minutes) => new ActionRequest { Type = ActionType.Rest, Minutes = minutes };
         public static ActionRequest Sleep(int minutes) => new ActionRequest { Type = ActionType.Sleep, Minutes = minutes };
@@ -190,7 +201,7 @@ namespace Survival.Core.Engine
         public string ResultText { get; set; } = "";
     }
 
-    public enum InstantKind { Pickup, Drop, AddFuel, Extinguish, FillPot, Decant, PutInFire, PutFoodInPot, TakeOut, Reorder, LoadCharcoal, FillCanteen, PourCanteen, LoadPotRecipe, StoreCabinet, TakeCabinet, MoveToPot, FacilityTake, DryingDrop, SiteInvest, StationFuel, PourWater }
+    public enum InstantKind { Pickup, Drop, AddFuel, Extinguish, FillPot, PutInFire, PutFoodInPot, TakeOut, Reorder, LoadCharcoal, LoadPotRecipe, StoreCabinet, TakeCabinet, MoveToPot, FacilityTake, DryingDrop, SiteInvest, StationFuel, PourWater, UseTablet, CancelTablet }
 
     public sealed class InstantRequest
     {
@@ -244,6 +255,8 @@ namespace Survival.Core.Engine
         public bool UseCompanions { get; set; }
         /// <summary>B35a2b：玩家看到的同伴分配签名；确认时重算不同整次拒“材料来源已变化，请重新确认。”。null 不比对。</summary>
         public string? SupplyKey { get; set; }
+        /// <summary>B61a2b 净水片：勾选的脏水容器实例（Q1136）。</summary>
+        public List<int> ContainerIds { get; set; } = new List<int>();
 
         /// <summary>B57b（S09 Q935、Q987）：材料卡拖到灰工地卡投 count 份（只取这一张卡；可堆叠卡另经 AsGroup 按同组配批）。</summary>
         public static InstantRequest SiteInvest(int headInstanceId, int siteId, int count) =>
@@ -272,8 +285,6 @@ namespace Survival.Core.Engine
         public static InstantRequest Extinguish() => new InstantRequest { Kind = InstantKind.Extinguish };
         public static InstantRequest FillPot(int waterInstanceId, int potInstanceId, int count = 1) =>
             new InstantRequest { Kind = InstantKind.FillPot, InstanceId = waterInstanceId, TargetInstanceId = potInstanceId, Count = count };
-        public static InstantRequest Decant(int potWaterInstanceId, string zone, int count = 1) =>
-            new InstantRequest { Kind = InstantKind.Decant, InstanceId = potWaterInstanceId, Zone = zone, Count = count };
         /// <summary>锅或直烤食材放进当前火堆的空加工位（食材每份占一位）。</summary>
         public static InstantRequest PutInFire(int instanceId, int count = 1) => new InstantRequest { Kind = InstantKind.PutInFire, InstanceId = instanceId, Count = count };
         /// <summary>B45（Q557）：放进当前火堆指定加工位（0 起），数量必须是 1。</summary>
@@ -293,15 +304,15 @@ namespace Survival.Core.Engine
         /// <summary>Q113：plan 为浮窗展示的明细（<see cref="CharcoalLoadInfo.Plan"/>），确认时内核逐堆重验。</summary>
         public static InstantRequest LoadCharcoal(CharcoalPlan? plan = null) =>
             new InstantRequest { Kind = InstantKind.LoadCharcoal, CharcoalPlan = plan?.Clone() };
-        /// <summary>B16 分量水壶：count 份水卡（每份 100 毫升，B56）装进水壶。</summary>
-        public static InstantRequest FillCanteen(int waterInstanceId, int canteenInstanceId, int count = 1) =>
-            new InstantRequest { Kind = InstantKind.FillCanteen, InstanceId = waterInstanceId, TargetInstanceId = canteenInstanceId, Count = count };
         /// <summary>B61a2a（S10 Q1109／Q1142）：从瓶、壶或锅 src 倒 ml 毫升进另一件容器 dst（0 分钟）；ml＝0 按提交时最大可转量（拖放）。</summary>
         public static InstantRequest PourWater(int srcInstanceId, int dstInstanceId, int ml) =>
             new InstantRequest { Kind = InstantKind.PourWater, InstanceId = srcInstanceId, TargetInstanceId = dstInstanceId, Count = ml };
-        /// <summary>B16 分量水壶：倒出 count 份水卡（每份 100 毫升，B56）到随身或当前地面。</summary>
-        public static InstantRequest PourCanteen(int canteenInstanceId, string zone, int count = 1) =>
-            new InstantRequest { Kind = InstantKind.PourCanteen, InstanceId = canteenInstanceId, Zone = zone, Count = count };
+        /// <summary>B61a2b（S10 Q1136／Q1127）：手工制作「净水片处理脏水」——对勾选的这些容器用 1 片净水片（0 分钟），容器随后各自计 20 世界分钟。</summary>
+        public static InstantRequest UseTablet(IEnumerable<int> containerIds, bool useCompanions = false, string? supplyKey = null) =>
+            new InstantRequest { Kind = InstantKind.UseTablet, ContainerIds = containerIds.ToList(), UseCompanions = useCompanions, SupplyKey = supplyKey };
+        /// <summary>B61a2b（S10 Q1127）：从处理中容器的详情取消它所在的整批净水片处理（净水片不退）。</summary>
+        public static InstantRequest CancelTablet(int containerInstanceId) =>
+            new InstantRequest { Kind = InstantKind.CancelTablet, InstanceId = containerInstanceId };
         /// <summary>B16 复合锅食谱：在当前火堆里的锅中投料开做（ProcessId 为锅食谱进程，如 pot_hardtack；TargetInstanceId 为锅）。</summary>
         public static InstantRequest LoadPotRecipe(string processId, int potInstanceId) =>
             new InstantRequest { Kind = InstantKind.LoadPotRecipe, CardKey = processId, TargetInstanceId = potInstanceId };

@@ -258,11 +258,22 @@ public sealed class Comp20Driver
     // ───────────── 需求：吃喝睡 ─────────────
 
     private bool Has(string id, bool sub) =>
-        E.AvailableCount(S, id, !(sub && S.Main?.Type == ActionType.Travel), includeContainers: true) > 0;
+        E.AvailableCount(S, id, !(sub && S.Main?.Type == ActionType.Travel), includeContainers: true) > 0
+        || (id == CleanId && DrinkContainer(!(sub && S.Main?.Type == ActionType.Travel)) != null);
+
+    private const string CleanId = "clean_water";
+
+    /// <summary>
+    /// B61a2b（S10 B61a Q1053 撤水卡）：主角可直接喝的净水瓶、壶、滤水器（随身，allowGround 时含当前地面），余水少的先喝、同量按实例号。
+    /// </summary>
+    private ItemInstance? DrinkContainer(bool allowGround) =>
+        S.Items.Where(i => E.IsCanteen(i) && i.LiquidId == CleanId && i.LiquidMl >= 100 && (i.IsCarried || (allowGround && i.Owner == S.Ground))
+                           && i.ReservedBy == null && !E.IsLocked(S, i))
+            .OrderBy(i => i.LiquidMl).ThenBy(i => i.InstanceId).FirstOrDefault();
 
     private void Count(ActionRequest r)
     {
-        if (r.TargetId == "clean_water") WaterDrunk++; else FoodEaten++;
+        if (r.TargetId == "clean_water" || (r.InstanceId is int id && E.FindItem(S, id) is ItemInstance c && E.IsCanteen(c))) WaterDrunk++; else FoodEaten++;
     }
 
     /// <summary>
@@ -271,6 +282,13 @@ public sealed class Comp20Driver
     /// </summary>
     private ActionRequest DrinkClean()
     {
+        // B61a2b：先喝瓶、壶里的净水（自选份数，S12 文首 B53a Q929），没有再喝锅里的
+        if (DrinkContainer(true) is ItemInstance c)
+            for (var n = Math.Min(WaterUnitsPerDrink, c.LiquidMl / 100); n >= 1; n--)
+            {
+                var r = ActionRequest.UseInstance(c.InstanceId, n);
+                if (E.CanStart(S, r) == null) return r;
+            }
         for (var n = WaterUnitsPerDrink; n > 1; n--)
         {
             var r = ActionRequest.UseItem("clean_water", n);
@@ -329,10 +347,14 @@ public sealed class Comp20Driver
         foreach (var id in wants)
         {
             var mate = S.Party.Where(a => a != GameState.PlayerId).OrderByDescending(a => CarriedCount(a, id)).FirstOrDefault();
-            var it = mate == null ? null : S.Items.FirstOrDefault(i => i.ItemId == id && i.Owner == ItemInstance.CarriedOwner(mate));
+            var it = mate == null ? null : S.Items.FirstOrDefault(i => i.ItemId == id && i.Owner == ItemInstance.CarriedOwner(mate))
+                ?? (id == CleanId ? S.Items.FirstOrDefault(i => E.IsCanteen(i) && i.LiquidId == CleanId && i.LiquidMl >= 100 && i.Owner == ItemInstance.CarriedOwner(mate!)) : null);   // B61a2b：拿回装净水的壶
             if (it == null) continue;
             // B56：水每份 100 毫升，拿回原 1 份 500 毫升的量＝5 份（不足按实有）
-            var n = id == "clean_water" ? Math.Min(WaterUnitsPerDrink, it.Count) : 1;
+            var n = id == "clean_water" && !E.IsCanteen(it) ? Math.Min(WaterUnitsPerDrink, it.Count) : 1;
+            if (E.IsCanteen(it))   // B61a2b：拿回一整只壶要占一张卡——先把主角随身喝空的分量水壶放在当前地面腾卡位
+                foreach (var empty in S.Items.Where(i => i.ItemId == Canteen && i.Owner == ItemInstance.CarriedOwner(GameState.PlayerId) && i.LiquidMl < 100).ToList())
+                    if (E.DoInstant(S, InstantRequest.Drop(empty.InstanceId, 1)).Ok) Log($"喝空的分量水壶放在{E.LocName(Here)}地面（腾出一张卡）");
             var r = E.Give(S, mate!, GameState.PlayerId, it.InstanceId, n, $"comp20-back-{++_seq}");
             Log(r.Ok ? $"从{E.ActorDisplayName(S, mate!)}拿回{E.ItemName(id)}×{n}" : $"从{E.ActorDisplayName(S, mate!)}拿回{id}被拒：{r.Reason}");
         }
@@ -349,7 +371,9 @@ public sealed class Comp20Driver
         Ledger.Add("  · 【缺" + (water ? "水" : "食") + "】" + line);
     }
 
-    private static bool CleanWater(FeedSourceInfo x) => x.ItemId == "clean_water" && (x.Kind == FeedSourceKind.Water || x.Kind == FeedSourceKind.PotWater);
+    private bool CleanWater(FeedSourceInfo x) =>
+        (x.ItemId == "clean_water" && x.Kind is FeedSourceKind.Water or FeedSourceKind.PotWater)
+        || (x.Kind == FeedSourceKind.Canteen && E.FindItem(S, x.InstanceId)?.LiquidId == CleanId);   // B61a2b：瓶、壶的净水同样可喂（来源行 ItemId 是容器）
     private static bool Food(FeedSourceInfo x) => x.Kind == FeedSourceKind.Food || x.Kind == FeedSourceKind.PotFood;
 
     /// <summary>
@@ -403,7 +427,7 @@ public sealed class Comp20Driver
         }
     }
 
-    private static readonly string[] Provisions = { "clean_water", "canned_food", "canned_beans" };
+    private static readonly string[] Provisions = { "clean_water", "canned_food", "canned_beans", "ration_canteen" };   // B61a2b：净水装在分量水壶里随壶分
 
     /// <summary>
     /// 营区补给（真实采集，不是开发补给）：在营区广场把净水/罐头/豆罐头配给处当日库存能采的都采（每次 10 分钟，受随身卡位/重量限制），
@@ -411,6 +435,7 @@ public sealed class Comp20Driver
     /// </summary>
     public (int Water, int Food) Provision()
     {
+        EnsureCanteens();
         var w0 = Stock("clean_water"); var f0 = Stock("canned_food") + Stock("canned_beans");
         foreach (var node in new[] { "h02_square_ration", "h02_square_beans", "h02_square_water" })   // 先食物后净水：卡位不够时先装食物
             for (var k = 0; k < 20; k++)
@@ -433,21 +458,43 @@ public sealed class Comp20Driver
     /// </summary>
     private ActionRequest DrawRationWater(string node)
     {
+        // B61a2b（S10 B61a Q1053 撤水卡）：锅水不能再倒成水卡分给同行者，改为先领进瓶、壶（空余多的先），都满了才领进锅
         var rows = E.WaterTargets(S, "clean_water", null);
-        var pick = rows.FirstOrDefault(r => E.FindItem(S, r.InstanceId) is ItemInstance c && E.IsPot(c)) ?? rows.FirstOrDefault();
+        var pick = rows.Where(r => E.FindItem(S, r.InstanceId) is ItemInstance c && !E.IsPot(c)).OrderByDescending(r => E.FindItem(S, r.InstanceId) is ItemInstance c ? E.ContainerFreeMl(S, c) : 0).FirstOrDefault()
+                   ?? rows.FirstOrDefault();
         return ActionRequest.DrawWater(node, pick?.InstanceId ?? 0);
     }
 
-    /// <summary>B61a1：把随身/地面锅里的净水倒到当前地面（每份 100 毫升的净水卡），腾出锅再领。</summary>
+    /// <summary>
+    /// B61a2b（S10 B61a Q1053 撤水卡）：水只能装在容器里带走，原「净水卡按人头分」改为「装满的分量水壶按人头分」。
+    /// 营区补给前保证全队与在场名册每人有 CanteensPerHead 只分量水壶（全队随身＋当前地面合计），缺的放到当前地面（游戏内水壶目前只有开发补给能拿到，记【开发入口】）；
+    /// 之后领水装进这些壶，捡起与分给同行者沿原 PickupGround／Share（分量水壶列入 Provisions）。
+    /// </summary>
+    private void EnsureCanteens()
+    {
+        var heads = S.Party.Concat(S.Roster.Where(r => r.Present).Select(r => r.ActorId)).Distinct().Count() * CanteensPerHead;
+        var have = S.Party.Sum(a => S.Items.Count(i => i.ItemId == Canteen && i.Owner == ItemInstance.CarriedOwner(a))) + S.Items.Count(i => i.ItemId == Canteen && i.Owner == S.Ground);
+        if (have >= heads) return;
+        E.CreateItems(S, Canteen, heads - have, S.Ground);
+        Shortcut($"{E.LocName(Here)}地面放{heads - have}只分量水壶（撤水卡后净水只能装容器带走，按每人{CanteensPerHead}只共{heads}只）");
+    }
+
+    /// <summary>每人带几只分量水壶（每只 2,000 毫升）：路线按原净水卡口径一次远征要喝到 3 升以上，一只不够。</summary>
+    private const int CanteensPerHead = 2;
+
+    private const string Canteen = "ration_canteen";
+
+    /// <summary>B61a1：腾出锅再领。B61a2b（S10 B61a Q1053 撤水卡）：锅水不再倒成地面水卡，改为倒进随身／地面的瓶、壶（Q1109 互倒，能倒多少倒多少）。</summary>
     private void DecantPotWater()
     {
         foreach (var pot in S.Items.Where(i => E.IsPot(i) && (i.IsCarried || i.Owner == S.Ground)).ToList())
-            foreach (var w in E.PotLiquids(S, pot.InstanceId).Where(i => i.ItemId == "clean_water").ToList())
-                E.DoInstant(S, InstantRequest.Decant(w.InstanceId, S.Ground, w.Count));
+            foreach (var row in E.PourTargets(S, pot).Where(r => E.FindItem(S, r.InstanceId) is ItemInstance c && !E.IsPot(c)).ToList())
+                E.DoInstant(S, InstantRequest.PourWater(pot.InstanceId, row.InstanceId, 0));
     }
 
     /// <summary>全队随身加当前地面上的份数（营区囤货时地面也算）。</summary>
-    public int Stock(string itemId) => Total(itemId) + S.Items.Where(i => i.ItemId == itemId && i.Owner == S.Ground).Sum(i => i.Count);
+    public int Stock(string itemId) => Total(itemId) + S.Items.Where(i => i.ItemId == itemId && i.Owner == S.Ground).Sum(i => i.Count)
+        + (itemId == CleanId ? S.Items.Where(i => E.IsCanteen(i) && i.LiquidId == CleanId && i.Owner == S.Ground).Sum(i => i.LiquidMl / 100) : 0);
 
     /// <summary>
     /// 出发前装包：主角随身重复的同种工具（如两口金属锅，各占一张卡）留一件在地面腾卡位；地面上的食水捡起、按人头分给同行者；
@@ -478,12 +525,13 @@ public sealed class Comp20Driver
     public int Total(string itemId) => S.Party.Sum(a => CarriedCount(a, itemId));
 
     private int CarriedCount(string actorId, string itemId) =>
-        S.Items.Where(i => i.ItemId == itemId && E.PlaceOf(S, i) == ItemInstance.CarriedOwner(actorId)).Sum(i => i.Count);
+        S.Items.Where(i => i.ItemId == itemId && E.PlaceOf(S, i) == ItemInstance.CarriedOwner(actorId)).Sum(i => i.Count)
+        + (itemId == CleanId ? S.Items.Where(i => E.IsCanteen(i) && i.LiquidId == CleanId && E.PlaceOf(S, i) == ItemInstance.CarriedOwner(actorId)).Sum(i => i.LiquidMl / 100) : 0);   // B61a2b：瓶、壶净水每 100 毫升计 1 份
 
     /// <summary>地面上的净水/罐头/豆罐头捡回主角随身（能捡多少捡多少；卡位不够时先捡食物）。</summary>
     private void PickupGround()
     {
-        foreach (var it in S.Items.Where(i => i.Owner == S.Ground && Provisions.Contains(i.ItemId)).OrderBy(i => i.ItemId == "clean_water" ? 1 : 0).ToList())
+        foreach (var it in S.Items.Where(i => i.Owner == S.Ground && Provisions.Contains(i.ItemId)).OrderBy(i => i.ItemId is "clean_water" or Canteen ? 1 : 0).ToList())
             for (var n = it.Count; n > 0; n--)
                 if (E.DoInstant(S, InstantRequest.Pickup(it.InstanceId, n)).Ok) break;
     }

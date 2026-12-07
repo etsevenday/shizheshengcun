@@ -328,23 +328,8 @@ public class B61a1MutationGapTests : TestBase
         Assert.That(E.CanStart(s, ActionRequest.UseInstance(c.InstanceId)), Is.EqualTo("水壶是空的"));
     }
 
-    /// <summary>Q1053：水卡装进水瓶、水瓶倒成水卡都不行（「这不是水壶」）；分量水壶照旧能装能倒。</summary>
-    [Test]
-    public void FillPour_Bottle_NotACanteen_CanteenStillWorks()
-    {
-        var s = New();
-        var card = E.CreateItems(s, "clean_water", 3, ItemInstance.Carried).Single();
-        var b = Make(s, Bottle, ItemInstance.Carried, "clean_water", 300);
-        var c = Make(s, Canteen, ItemInstance.Carried, "clean_water", 300);
-        Assert.That(E.MaxFillCanteen(s, card, b, out var f1), Is.EqualTo(0));
-        Assert.That(f1, Is.EqualTo("这不是水壶"));
-        Assert.That(E.MaxPourCanteen(s, b, ItemInstance.Carried, out var p1), Is.EqualTo(0));
-        Assert.That(p1, Is.EqualTo("这不是水壶"));
-        Assert.That(E.MaxFillCanteen(s, card, c, out var f2), Is.EqualTo(3));
-        Assert.That(f2, Is.Null);
-        Assert.That(E.MaxPourCanteen(s, c, ItemInstance.Carried, out var p2), Is.EqualTo(3));
-        Assert.That(p2, Is.Null);
-    }
+    // B61a2b（S10 B61a Q1053「撤除独立净水、脏水物资卡和这些卡的装倒路径」）：原 FillPour_Bottle_NotACanteen_CanteenStillWorks 整条删除——
+    // 水壶「装入水卡」「倒出成水卡」连同 MaxFillCanteen／MaxPourCanteen 一并撤除，水瓶与水壶都只走 Q1109 互倒（B61a2aTests 覆盖）。
 
     // ───────────── 拖放 ─────────────
 
@@ -429,11 +414,11 @@ public class B61a1MutationGapTests : TestBase
     }
 
     /// <summary>
-    /// 第二轮：旧档在办的有限散水采集（没有容器记录）沿原兼容落水卡、不改发水瓶（开发假设 B61a1.3；S10 B61a 改发水瓶只针对原包装水）：
-    /// 蓄水池预留 3 份 → 地面 3 份脏水卡，水瓶数不变。
+    /// 第二轮：旧档在办的有限散水采集（没有容器记录）：蓄水池预留 3 份。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡；00 总则 04 旧档保守）：原沿兼容落 3 份脏水卡、不改发水瓶（开发假设 B61a1.3），现等量 300 毫升装成 1 只水瓶落地面，所选容器仍不动。
     /// </summary>
     [Test]
-    public void LegacyBulkUnitsGather_DropsCards_NoBottles()
+    public void LegacyBulkUnitsGather_BottledOnGround()
     {
         var s = AtNode("w16_service");
         NoCarriedContainers(s);
@@ -446,8 +431,10 @@ public class B61a1MutationGapTests : TestBase
         s.Main.LockedItemIds.Clear();
         var bottles = s.Items.Count(i => i.ItemId == Bottle);
         Run(s);
-        Assert.That(Count(s, "dirty_water", "w16_service"), Is.EqualTo(3));
-        Assert.That(s.Items.Count(i => i.ItemId == Bottle), Is.EqualTo(bottles), "不改发水瓶");
+        Assert.That(Count(s, "dirty_water"), Is.EqualTo(0), "不再落水卡");
+        Assert.That(s.Items.Count(i => i.ItemId == Bottle), Is.EqualTo(bottles + 1));
+        var got = s.Items.Single(i => i.ItemId == Bottle && i.Owner == "w16_service");
+        Assert.That((got.LiquidId, got.LiquidMl), Is.EqualTo(("dirty_water", 300)));
         Assert.That(b.LiquidMl, Is.EqualTo(0));
     }
 
@@ -582,9 +569,12 @@ public class B61a1MutationGapTests : TestBase
         }
     }
 
-    /// <summary>旧档在办换净水（没有容器记录）沿原兼容：净水卡落当前地面（份数＝报价）。</summary>
+    /// <summary>
+    /// 旧档在办换净水（没有容器记录）：份数＝报价。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡；00 总则 04 旧档保守）：原净水卡 5 份落当前地面，现等量 500 毫升装成 1 只水瓶落当前地面。
+    /// </summary>
     [Test]
-    public void Trade_LegacyWater_NoContainerRecord_DropsCards()
+    public void Trade_LegacyWater_NoContainerRecord_BottledOnGround()
     {
         var s = AtOffice();
         NoCarriedContainers(s);
@@ -597,7 +587,8 @@ public class B61a1MutationGapTests : TestBase
         s.Main!.LockedItemIds.Clear();
         Run(s);
         ReadDialogues(s);
-        Assert.That(Count(s, "clean_water", "h05_appraisal"), Is.EqualTo(5));
+        Assert.That(Count(s, "clean_water"), Is.EqualTo(0), "不再落水卡");
+        Assert.That(s.Items.Where(i => i.ItemId == Bottle && i.Owner == "h05_appraisal").Select(i => (i.LiquidId, i.LiquidMl)), Is.EqualTo(new[] { ("clean_water", 500) }));
         Assert.That(b.LiquidMl, Is.EqualTo(0));
     }
 

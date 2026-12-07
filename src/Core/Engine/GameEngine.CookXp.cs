@@ -114,11 +114,18 @@ namespace Survival.Core.Engine
         /// 与锅烧水共享每角色每世界日 4（按完成日剩余额度，不另给 4）；B22f（Q207 选B）起也计烹饪每日 30（取代开发假设 B22a-1）。
         /// 开工快照不是烹饪（新规则上线前已开工的批次）按原快照不给。取消/腐败中止不走这里，领取/读档不重给。
         /// </summary>
-        private string FixedWaitWaterXp(GameState s, ActionState a, RecipeConfig rc, int batch)
+        private string FixedWaitWaterXp(GameState s, ActionState a, RecipeConfig rc, int batch) =>
+            PurifiedWaterXp(s, a.XpSkill, FixedWaitWaterMl(rc, batch));
+
+        /// <summary>
+        /// 按实际净化出的净水毫升给烹饪经验（Q166 选 B 每整 500ml 给 1，净化日额与烹饪每日 30 同上）。B61a2b（S10 Q1113「净化经验按实际产出继续走原日额规则」）：
+        /// 净水片到点按各容器实际转化的毫升结算，固定等待（滤芯）按配方产出毫升。xpSkill 为开工快照。
+        /// </summary>
+        private string PurifiedWaterXp(GameState s, string? xpSkill, int ml)
         {
-            if (a.XpSkill != Cooking) return "固定等待不给经验（按开工时的规则）";
+            if (xpSkill != Cooking) return "固定等待不给经验（按开工时的规则）";
             var c = Config.Progression.Cooking;
-            var units = FixedWaitWaterUnits(rc, batch);
+            var units = c.WaterMlPerXp <= 0 ? 0 : ml / c.WaterMlPerXp;
             if (units <= 0) return "净水不足500毫升，不给经验";
             var actor = s.Player;
             if (SkillLevel(actor, Cooking) >= SkillCap(Cooking)) return $"{SkillName(Cooking)}已满{SkillCap(Cooking)}级，不再获得经验";

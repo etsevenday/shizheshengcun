@@ -464,6 +464,8 @@ namespace Survival.Core.Engine
             }
             if (inst.ReservedBy != null) { reason = "该物品已被预留"; return 0; }
             if (IsLocked(s, inst)) { reason = "行动占用：该物品正被当前行动使用"; return 0; }
+            // B61a2b（S10 Q1138 A）：净水片处理中的锅拖到火堆静默拒绝（不挂锅、不开始加热）
+            if (IsPurifying(s, inst)) { reason = PurifyCopy.Locked; quiet = true; return 0; }
             var free = FireFreeSlots(s, fk);
             if (slot is int bad && (bad < 0 || bad >= Config.Fire.ProcessingSlots)) { reason = Unsupported; return 0; }
             // B45（Q557）：明确加工位只看这一位是否空闲；整卡入口仍看全部空位

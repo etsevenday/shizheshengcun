@@ -126,11 +126,12 @@ public class ContainerTests : TestBase
         Ok(s, InstantRequest.FillPot(First(s, "clean_water", "camp").InstanceId, pot.InstanceId, 5));   // B56：装 5 份＝500 毫升（原 1 份）
         Assert.That(E.CarriedGrams(s), Is.EqualTo(before + 500));
         var child = E.PotContents(s, pot.InstanceId).Single();
-        Ok(s, InstantRequest.Decant(child.InstanceId, "camp", 5));   // B56：倒回 5 份＝500 毫升（原 1 份）
+        // B61a2b（S10 B61a Q1053 撤水卡）：原「锅水倒回地面成水卡、与地面同类合堆」改为倒进地面空瓶（Q1109 互倒），锅空、瓶 500、随身减 500
+        var bottle = E.CreateItems(s, "water_bottle", 1, "camp").Single();
+        Ok(s, InstantRequest.PourWater(pot.InstanceId, bottle.InstanceId, 0));
         Assert.That(E.PotUnits(s, pot.InstanceId), Is.EqualTo(0));
-        // B56 配置（M1079；b53a json containers.pot、W100-Q929-01）：开局营地地面净水 10 份×100（原 2 份×500）
-        Assert.That(Count(s, "clean_water", "camp"), Is.EqualTo(10));
-        Assert.That(s.Items.Count(i => i.ItemId == "clean_water" && i.Owner == "camp"), Is.EqualTo(1), "倒出后与地面同类合堆");
+        Assert.That((bottle.LiquidId, bottle.LiquidMl), Is.EqualTo(("clean_water", 500)));
+        Assert.That(E.CarriedGrams(s), Is.EqualTo(before));
     }
 
     [Test]

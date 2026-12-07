@@ -373,11 +373,10 @@ public sealed class SurvivalBot
             if (E.PlaceOf(S, done) == Camp) E.DoInstant(S, InstantRequest.TakeOut(done.InstanceId, Camp));
         var pot = CampPot();
         if (pot == null) return;
-        foreach (var w in E.PotLiquids(S, pot.InstanceId).Where(i => i.ItemId == "clean_water").ToList())
-        {
-            var free = E.PotFreeWaterUnits(S, w);
-            if (free > 0) E.DoInstant(S, InstantRequest.Decant(w.InstanceId, Camp, Math.Min(free, w.Count)));
-        }
+        // B61a2b（S10 B61a Q1053 撤水卡）：锅里未被预留的净水不再倒成地面水卡，改为倒进营地／随身的瓶、壶（Q1109 互倒）
+        if (E.ContainerLiquid(S, pot) == "clean_water")
+            foreach (var row in E.PourTargets(S, pot).Where(r => E.FindItem(S, r.InstanceId) is ItemInstance c && !E.IsPot(c)).ToList())
+                E.DoInstant(S, InstantRequest.PourWater(pot.InstanceId, row.InstanceId, 0));
     }
 
     /// <summary>不自动补水：把可用的脏水装进锅（半锅也能烧）。</summary>

@@ -44,7 +44,7 @@ namespace Survival.Core.Engine
     /// <summary>
     /// B61a2a 固定净水台的水（S10 B61a2 Q1110—Q1112、Q1141、Q1178；S11 文首同节；验收 B61a-01、B61a2-04—06）：
     /// <list type="bullet">
-    /// <item>投料（Q1110）：每批脏水先沿原取料用水卡（过渡期，开发假设），不够的从本人随身 → 当前区地面的合格水瓶、分量水壶与离火的锅里自动凑，同一处余水少的先用，平手按实例号，最后一只只取所需。</item>
+    /// <item>投料（Q1110）：每批脏水（B61a2b 撤水卡后只用容器）从本人随身 → 当前区地面的合格水瓶、分量水壶与离火的锅里自动凑，同一处余水少的先用，平手按实例号，最后一只只取所需。</item>
     /// <item>补投（Q1141）：同配方余料条目里的脏水先用，只从来源补本格到 2,000 毫升的缺口；预览「原格余水{毫升}毫升」＋各来源行。</item>
     /// <item>完成：净水留在本批成品格（<see cref="StationBatch.Finished"/>），占原批位置，用合法容器分次接，取空才释放。</item>
     /// <item>取出（Q1111／Q1112）：脏水、净水都不落地面——先选合法容器接，只接实际可装的整百毫升（随身按 30 公斤），没接走的留在原格；别的原料沿原流程回地面。0 分钟。</item>
@@ -146,7 +146,7 @@ namespace Survival.Core.Engine
                     lines.Add(StationWaterCopy.ResidualText(w.Ml));
             foreach (var kv in StationNeeds(s, rc, Math.Max(1, batches)).Where(kv => IsWaterItem(kv.Key) && kv.Value > 0))
             {
-                var fromBoxes = Math.Max(0, kv.Value - StationCardCount(s, kv.Key));
+                var fromBoxes = kv.Value;   // B61a2b：水全部从容器补（撤水卡）
                 foreach (var g in PlanStationWater(s, kv.Key, fromBoxes).GroupBy(x => x.Box.InstanceId))
                 {
                     var box = g.First().Box;
@@ -156,9 +156,9 @@ namespace Survival.Core.Engine
             return lines;
         }
 
-        /// <summary>原投料来源（水卡等）里这种物品的未锁份数（不含容器）。</summary>
+        /// <summary>原投料来源里这种物品的未锁份数（不含容器）；水只从容器投（B61a2b 撤水卡，Q1053），恒为 0。</summary>
         private int StationCardCount(GameState s, string itemId) =>
-            UsableBatches(s, itemId, true).Where(i => !IsLocked(s, i)).Sum(i => i.Count);
+            IsWaterItem(itemId) ? 0 : UsableBatches(s, itemId, true).Where(i => !IsLocked(s, i)).Sum(i => i.Count);
 
         // ───────────── 接水（Q1111、Q1112、Q1178） ─────────────
 

@@ -187,12 +187,15 @@ public class DropResolverTests : TestBase
         var pot = Pot(s);
         E.DoInstant(s, InstantRequest.FillPot(First(s, "clean_water", "camp").InstanceId, pot.InstanceId, 2));
         var child = E.PotContents(s, pot.InstanceId).Single();
+        // B61a2b（S10 B61a Q1053 撤水卡；B61a2a 次要按 A「锅水拖到随身／地面静默」）：原「锅水拖到地面＝倒出成水卡（最多 2 份）」改为静默，锅里的水不动
         var i = R(s, DropSource.Parse($"potchild:{child.InstanceId}")!, "zone:camp");
-        Assert.That(i.Ok && i.Verb == DropVerb.Decant, Is.True, i.Reason);
-        Assert.That(i.MaxQuantity, Is.EqualTo(2));
-        E.DoInstant(s, i.Instant!);
-        Assert.That(E.PotUnits(s, pot.InstanceId), Is.EqualTo(1));
+        Assert.That((i.Ok, i.Silent, i.Verb), Is.EqualTo((false, true, DropVerb.None)));
+        Assert.That(E.PotUnits(s, pot.InstanceId), Is.EqualTo(2));
         Assert.That(R(s, DropSource.Parse($"potchild:{child.InstanceId}")!, "zone:field").Ok, Is.False, "不能倒到其他地点");
+        // 对照：拖到地面空瓶上＝倒水（Q1109），锅空
+        var bottle = E.CreateItems(s, "water_bottle", 1, "camp").Single();
+        var pour = R(s, DropSource.Parse($"potchild:{child.InstanceId}")!, $"card:{E.CardKey(bottle)}");
+        Assert.That(pour.Verb, Is.EqualTo(DropVerb.Pour), pour.Reason);
         Assert.That(E.CanStart(s, ActionRequest.UseInstance(child.InstanceId)), Is.Null, "锅内水改由行下“饮用1份”按钮使用");
     }
 
@@ -425,7 +428,7 @@ public class DropResolverTests : TestBase
         var outRoot = R(s, DropSource.Parse($"potchild:{root.InstanceId}")!, "zone:camp");
         Assert.That(outRoot.Verb, Is.EqualTo(DropVerb.TakeOut), outRoot.Reason);
         var water = E.PotLiquids(s, pot.InstanceId).Single();
-        Assert.That(R(s, DropSource.Parse($"potchild:{water.InstanceId}")!, "zone:camp").Verb, Is.EqualTo(DropVerb.Decant));
+        Assert.That(R(s, DropSource.Parse($"potchild:{water.InstanceId}")!, "zone:camp").Silent, Is.True, "B61a2b（Q1053）：锅水拖到地面静默（原倒出成水卡）");
         // 执行中不能取
         Start(s, ActionRequest.Wait(30));
         Assert.That(R(s, DropSource.Parse($"potchild:{root.InstanceId}")!, "zone:camp").Ok, Is.False);

@@ -58,7 +58,7 @@ public class B22dTests : TestBase
 
     private void Water(GameState s)
     {
-        E.CreateItems(s, "dirty_water", 20, s.Ground);   // B56：每份100毫升，×5 保持原 2000 毫升（W100-Q929-11 原 2 升进出变 20 份）
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // B56：每份100毫升，×5 保持原 2000 毫升（W100-Q929-11 原 2 升进出变 20 份）
         E.CreateItems(s, "filter_media", 1, s.Ground);
         Ok(E.StartStationBatch(s, "ex_station_water"));
     }

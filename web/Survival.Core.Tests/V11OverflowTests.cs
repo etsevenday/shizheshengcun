@@ -36,7 +36,8 @@ public class V11OverflowTests : TestBase
         var total = s.Items.Sum(i => i.Count);
 
         // 超额时不能再增加根数；能合堆的仍可拾取
-        Assert.That(E.DoInstant(s, InstantRequest.Pickup(First(s, "clean_water", "camp").InstanceId, 1)).Ok, Is.False, "不允许增加根数");
+        // B61a2b：营地的 10 份净水卡读档时（63→64）就地装成水瓶（S10 B61a Q1053），改拾取一只水瓶（同样增加根数）
+        Assert.That(E.DoInstant(s, InstantRequest.Pickup(First(s, "water_bottle", "camp").InstanceId, 1)).Ok, Is.False, "不允许增加根数");
         Assert.That(E.DoInstant(s, InstantRequest.Pickup(First(s, "wood", "camp").InstanceId, 1)).Ok, Is.True, "并进已有木材堆不增根");
 
         var roots = E.CarriedRootItems(s);

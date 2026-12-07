@@ -621,29 +621,33 @@ public class B35a2bMutationGapTests : TestBase
     }
 
     /// <summary>
-    /// Q596／Q940 两种原料（净水台：脏水20＋滤材1）：脏水本人够、滤材谁都没有→失败句；2批时脏水本人25＋林昭15、滤材林昭2——
-    /// 第1批只用本人脏水20＋林昭滤材1（不把林昭的脏水当滤材），第2批本人脏水5＋林昭脏水15＋滤材1。
+    /// Q596／Q940 两种原料（净水台：脏水20＋滤材1）：脏水本人够、滤材谁都没有→失败句；2批时脏水本人 4,000 毫升、滤材林昭2——
+    /// 每批本人脏水20＋林昭滤材1；林昭随身瓶里的脏水不补（B61a2b：Q1110 只取本人随身与当前地面，原「第2批本人脏水5＋林昭脏水15」随水卡撤除改掉）。
     /// </summary>
     [Test]
     public void WaterStation_TwoInputs_PerItemTakes()
     {
         var s = Kiln();
         var rc = E.Recipe("ex_station_water");
-        E.CreateItems(s, "dirty_water", 20, s.Ground);
+        E.CreateBottles(s, "dirty_water", 20, s.Ground);
         Assert.That(E.StartStationBatch(s, rc.Id, null, 1, true).Reason, Is.EqualTo(Changed), "滤材缺且同伴补不了");
 
+        // B61a2b 改（S10 B61a Q1053 撤水卡；Q1110「先本人随身再当前区地面」）：同伴不再有水卡可补，净水台的脏水只取本人随身与当前地面的容器。
+        // 原起点本人脏水卡 25＋林昭 15（第2批用林昭 15），改为本人地面两只满脏水的水壶（4,000 毫升）＋林昭随身 1,500 毫升脏水的水瓶——林昭只补滤材，瓶里的水不动。
         var t = Kiln();
-        Pile(t, "dirty_water", t.Ground, 25);
-        Pile(t, "dirty_water", Bag(Lin), 15);
+        WaterCanteens(t, "dirty_water", 40, t.Ground);
+        var linBottles = E.CreateBottles(t, "dirty_water", 15, Bag(Lin));
         Pile(t, "filter_media", Bag(Lin), 2);
         var q = E.StationCompanionQuote(t, rc, 2, true);
         Assert.That(q.Show, Is.True);
+        Assert.That(q.Takes.Select(x => (x.ItemId, x.Count)), Is.EqualTo(new[] { ("filter_media", 2) }), "同伴只补滤材");
         Ok(E.StartStationBatch(t, rc.Id, null, 2, true, q.Key));
         var bs = E.StationBatchesHere(t, "water_station");
         Assert.That(bs, Has.Count.EqualTo(2));
         IEnumerable<(string, int)> Sum(StationBatch b) => E.StationBatchInputs(t, t.Ground, b).GroupBy(i => i.ItemId).Select(g => (g.Key, g.Sum(i => i.Count))).OrderBy(x => x.Key);
         Assert.That(Sum(bs[0]), Is.EqualTo(new[] { ("dirty_water", 20), ("filter_media", 1) }));
         Assert.That(Sum(bs[1]), Is.EqualTo(new[] { ("dirty_water", 20), ("filter_media", 1) }));
-        Assert.That((Count(t, "dirty_water", Bag(Lin)), Count(t, "filter_media", Bag(Lin))), Is.EqualTo((0, 0)));
+        Assert.That(linBottles.Sum(b => b.LiquidMl), Is.EqualTo(1500), "同伴瓶里的脏水不供净水台");
+        Assert.That(Count(t, "filter_media", Bag(Lin)), Is.EqualTo(0));
     }
 }

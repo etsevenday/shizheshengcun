@@ -82,10 +82,10 @@ public class B29WaterBudgetTests : TestBase
         foreach (var kv in WaterCopy.Water) Assert.That(kv.Value, Is.EqualTo(w[kv.Key]!.Value<string>()), kv.Key);
         var t = (JObject)c["treatment"]!["copy"]!;
         Assert.That(t.Properties().Select(p => p.Name), Is.EquivalentTo(WaterCopy.Treatment.Keys));
-        // B56（S10 文首 B53a Q929 数量换算×5；M1082）：main 句「需完整4份脏水」随每份100毫升改「需完整20份脏水」（每批2000毫升不变），其余逐字对旧契约
+        // B56（S10 文首 B53a Q929 数量换算×5；M1082）曾把 main 句「需完整4份脏水」改「需完整20份脏水」；B61a2b 起 main 句改用 S10 B61a2 Q1140 原句（去掉份数括注），其余逐字对旧契约
         foreach (var kv in WaterCopy.Treatment)
-            Assert.That(kv.Value, Is.EqualTo(kv.Key == "main" ? t[kv.Key]!.Value<string>().Replace("需完整4份脏水", "需完整20份脏水") : t[kv.Key]!.Value<string>()), kv.Key);
-        Assert.That(WaterCopy.Treatment["main"], Is.EqualTo("处理后才可饮用：随身脏水{D}毫升；按现有净水片/滤芯，最多可处理{V}毫升（每批2000毫升，需完整20份脏水）。"));
+            Assert.That(kv.Value, Is.EqualTo(kv.Key == "main" ? t[kv.Key]!.Value<string>().Replace("，需完整4份脏水", "") : t[kv.Key]!.Value<string>()), kv.Key);
+        Assert.That(WaterCopy.Treatment["main"], Is.EqualTo("处理后才可饮用：随身脏水{D}毫升；按现有净水片/滤芯，最多可处理{V}毫升（每批2000毫升）。"));
     }
 
     // ───────────── A04 回撤预算 R ─────────────
@@ -296,7 +296,12 @@ public class B29WaterBudgetTests : TestBase
     private GameState Treat(int dirtyMl, int tablets, int cartridges, bool filter)
     {
         var s = Clean();
-        if (dirtyMl > 0) Give(s, "dirty_water", ItemInstance.Carried, dirtyMl / 100);   // B56：每份100毫升（原 /500），按毫升造数不变
+        // B61a2b（S10 B61a Q1053 撤水卡；Q1140 按真实随身容器凑批）：随身脏水由水卡改为装进容器——先装满 2,000 毫升的分量水壶，余量装 500 毫升水瓶（最后一瓶按余量）。
+        for (var left = dirtyMl; left > 0; left -= Math.Min(left, 2000))
+        {
+            if (left >= 2000) Canteen(s, ItemInstance.Carried, "dirty_water", 2000);
+            else E.CreateBottles(s, "dirty_water", left / 100, ItemInstance.Carried);
+        }
         if (tablets > 0) Give(s, "purification_tablet", ItemInstance.Carried, tablets);
         if (cartridges > 0) Give(s, "filter_cartridge", ItemInstance.Carried, cartridges);
         if (filter) Give(s, "water_filter", ItemInstance.Carried);
@@ -304,7 +309,8 @@ public class B29WaterBudgetTests : TestBase
     }
 
     [TestCase(3500, 1, 1, true, 2000)]
-    [TestCase(8000, 1, 2, true, 6000)]
+    // B61a2b 改期望 6000→4000：S10 B61a2 Q1140「每只空滤水器在这次预告只计一批」「取代 Q234 原『一只滤水器可支持多批』」——1 片＋1 只空滤水器各一批
+    [TestCase(8000, 1, 2, true, 4000)]
     [TestCase(8000, 1, 2, false, 2000)]
     [TestCase(1500, 5, 5, true, 0)]
     public void Q234_Capacity(int d, int p, int c, bool f, int v)
@@ -349,7 +355,7 @@ public class B29WaterBudgetTests : TestBase
     public void A11_1500_NoMaterials_TwoRealGaps_InOrder()
     {
         var lines = E.ExpeditionPreview(Treat(1500, 0, 0, false), "d01").WaterLines;
-        var main = lines.IndexOf("处理后才可饮用：随身脏水1500毫升；按现有净水片/滤芯，最多可处理0毫升（每批2000毫升，需完整20份脏水）。");   // B56（Q929 数量换算×5；M1082）：原「需完整4份脏水」
+        var main = lines.IndexOf("处理后才可饮用：随身脏水1500毫升；按现有净水片/滤芯，最多可处理0毫升（每批2000毫升）。");   // B61a2b 改：S10 B61a2 Q1140 主句（原「…（每批2000毫升，需完整20份脏水）。」）
         Assert.That(main, Is.GreaterThanOrEqualTo(0));
         Assert.That(lines[main + 1], Is.EqualTo(WaterCopy.TreatNoMaterials));
         Assert.That(lines[main + 2], Is.EqualTo(WaterCopy.TreatSmallBatch));

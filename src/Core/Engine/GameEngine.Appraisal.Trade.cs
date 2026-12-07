@@ -117,7 +117,7 @@ namespace Survival.Core.Engine
             var used = s.City.QuotaUsed.TryGetValue(key, out var u) ? u : 0;
             if (used >= Ap.TradeDailyPartyQuota) return $"第{p.StartDay}日的换物额度已用完";
             var label = SubstanceLabel(sample);
-            if (IsWaterItem(p.OutputItemId!) && p.WaterContainerId != null)   // 旧档在办（无容器记录）沿下面原兼容落水卡
+            if (IsWaterItem(p.OutputItemId!) && p.WaterContainerId != null)   // 旧档在办（无容器记录）走下面，B61a2b 起改发等量水瓶
             {
                 // B61a1（Q1106 B）：完成时重验所选容器，按此刻实际可装量装入（最多原报价），新增重量按实际装入的水计；装不下 100 毫升则安全取消
                 var box = p.WaterContainerId is int bid ? FindItem(s, bid) : null;
@@ -134,10 +134,12 @@ namespace Survival.Core.Engine
                 return null;
             }
             ConsumeOne(s, sample);
-            CreateItems(s, p.OutputItemId!, p.ExactOutput, s.Ground);
+            // B61a2b（S10 B61a Q1053 撤水卡）：旧档在办、无容器记录的换水完成时改发同总量水瓶，结果句物品段沿 B61a1「{瓶装净水}×{n}」
+            var bottled = GrantPackaged(s, p.OutputItemId!, p.ExactOutput, s.Ground, null);
+            if (bottled == null) CreateItems(s, p.OutputItemId!, p.ExactOutput, s.Ground);
             s.City.QuotaUsed[key] = used + 1;
             var grams = p.ExactOutput * (Config.Items.First(x => x.Id == p.OutputItemId).WeightGrams);
-            made = $"交出{label}1份，{ItemName(p.OutputItemId!)}×{p.ExactOutput}（普通，{Fmt.N(grams / 1000.0)}公斤）已放在{ZoneName(s, s.Ground)}地面（不会自动入包）；"
+            made = $"交出{label}1份，{bottled ?? $"{ItemName(p.OutputItemId!)}×{p.ExactOutput}"}（普通，{Fmt.N(grams / 1000.0)}公斤）已放在{ZoneName(s, s.Ground)}地面（不会自动入包）；"
                    + $"按第{p.QuoteDay}日报价，计入第{p.StartDay}日额度（已用{used + 1}/{Ap.TradeDailyPartyQuota}包）";
             return null;
         }

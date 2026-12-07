@@ -106,7 +106,7 @@ public class BM14Tests : TestBase
     public void Q1031_WaterStation_OnlyResidual_SummaryIdleWithCount()
     {
         var s = Workshop();
-        E.CreateItems(s, "dirty_water", 20, s.Ground);   // ex_station_water：脏水×20＋滤材×1（config.v0.6）
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // ex_station_water：脏水×20＋滤材×1（config.v0.6）；B61a2b：2,000 毫升脏水改装在水壶里（S10 B61a Q1053、Q1110 只从容器取水）
         E.CreateItems(s, "filter_media", 1, s.Ground);
         Ok(E.StartStationBatch(s, "ex_station_water", "w"));
         var b = Batches(s, "water_station").Single();

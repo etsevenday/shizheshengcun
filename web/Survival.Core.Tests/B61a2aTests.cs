@@ -352,23 +352,22 @@ public class B61a2aTests : TestBase
     }
 
     /// <summary>
-    /// Q1108 顺序：先水卡（过渡期并存，开发假设）→ 本人随身 → 当前地面；同一处余水少的先用。随身 200、400 两瓶各取 200、100；地面壶不动。
+    /// Q1108 顺序：本人随身 → 当前地面；同一处余水少的先用。随身 200、400 两瓶各取 200、300；地面壶不动。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡）：原起点另有当前地面 2 份净水卡且先用（过渡期开发假设），水卡撤除后去掉；随身大瓶由取 100 改取 300，终值 300→100。
     /// </summary>
     [Test]
-    public void Q1108_Order_CardsThenCarriedLessFirst_GroundUntouched()
+    public void Q1108_Order_CarriedLessFirst_GroundUntouched()
     {
         var s = Medical(1);
         E.CreateItems(s, "salt", 1, s.Ground);
-        E.CreateItems(s, Clean, 2, s.Ground);
         var big = Make(s, Bottle, ItemInstance.Carried, Clean, 400);
         var small = Make(s, Bottle, ItemInstance.Carried, Clean, 200);
         var jug = Make(s, Canteen, s.Ground, Clean, 1000);
         var lines = E.CraftWaterLines(s, E.Recipe("make_saline"), 1, null);
-        Assert.That(lines, Is.EqualTo(new[] { "瓶装净水（随身）取200毫升", "瓶装净水（随身）取100毫升" }));
+        Assert.That(lines, Is.EqualTo(new[] { "瓶装净水（随身）取200毫升", "瓶装净水（随身）取300毫升" }));
         Start(s, ActionRequest.Craft("make_saline"));
         Run(s);
-        Assert.That((small.LiquidMl, big.LiquidMl, jug.LiquidMl), Is.EqualTo((0, 300, 1000)));
-        Assert.That(Count(s, Clean), Is.EqualTo(0), "两份水卡先用");
+        Assert.That((small.LiquidMl, big.LiquidMl, jug.LiquidMl), Is.EqualTo((0, 100, 1000)));
     }
 
     private GameState Party()
@@ -414,24 +413,24 @@ public class B61a2aTests : TestBase
     }
 
     /// <summary>
-    /// Q1108／Q1177（M1287 修复：份数上限）：同伴可补的配方净水份数＝同伴水卡＋合格同伴随身瓶、壶里的整份；
-    /// 林昭水卡 2 份＋壶 1,000＋瓶 250（只算整份 2）、唐黎瓶 500 → 2＋10＋2＋5＝19。非净水原料不加容器（盐只算同伴的盐 1）。
+    /// Q1108／Q1177（M1287 修复：份数上限）：同伴可补的配方净水份数＝合格同伴随身瓶、壶里的整份；
+    /// 林昭壶 1,000＋瓶 250（只算整份 2）、唐黎瓶 500 → 10＋2＋5＝17。非净水原料不加容器（盐只算同伴的盐 1）。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡）：原起点另有林昭 2 份净水卡（合计 19），水卡撤除后去掉，19→17；原「只数水卡」口径 CompanionCount 对水恒为 0。
     /// </summary>
     [Test]
-    public void Q1177_CraftCompanionCount_CardsPlusContainers()
+    public void Q1177_CraftCompanionCount_ContainersOnly()
     {
         var s = Party();
-        E.CreateItems(s, Clean, 2, Bag(Lin));
         Make(s, Canteen, Bag(Lin), Clean, 1000);
         Make(s, Bottle, Bag(Lin), Clean, 250);
         Make(s, Bottle, Bag(Tang), Clean, 500);
         Make(s, Bottle, Bag(Tang), Dirty, 500);   // 脏水不算
         E.CreateItems(s, "salt", 1, Bag(Lin));
-        Assert.That(E.CompanionCount(s, Clean), Is.EqualTo(2), "原口径只数水卡");
-        Assert.That(E.CraftCompanionCount(s, Clean), Is.EqualTo(19));
+        Assert.That(E.CompanionCount(s, Clean), Is.EqualTo(0), "水不走物资卡口径");
+        Assert.That(E.CraftCompanionCount(s, Clean), Is.EqualTo(17));
         Assert.That(E.CraftCompanionCount(s, "salt"), Is.EqualTo(1));
         var q = E.CraftCompanionQuote(s, E.Recipe("make_saline"), 1, true);
-        Assert.That(q.Lines.Single(l => l.ItemId == Clean).Companion, Is.EqualTo(19), "报价同伴可用同口径");
+        Assert.That(q.Lines.Single(l => l.ItemId == Clean).Companion, Is.EqualTo(17), "报价同伴可用同口径");
     }
 
     /// <summary>Q1177 配对：未勾选同伴供料只算本人与地面，被拒且同伴的水不动。</summary>

@@ -25,15 +25,11 @@ public class B16CanteenTests : TestBase
     [Test]
     public void ES04_FillPourSip_NoWaterCreated_WeightExact()
     {
-        var (s, c) = Setup(clean: 20);   // B56：每份100毫升，×5 保持原 2000 毫升
-        var g0 = E.CarriedGrams(s);
-        var water = First(s, "clean_water", ItemInstance.Carried);
-        Ok(E.DoInstant(s, InstantRequest.FillCanteen(water.InstanceId, c.InstanceId, 15)));   // B56：装 15 份×100（原 3 份×500），同为 1500 毫升
-        Assert.That((c.LiquidId, c.LiquidMl), Is.EqualTo(("clean_water", 1500)));
-        // B56（S10 文首 B53a Q929；b53a-q928-q929-water-100ml.json containers.ration_canteen、drink、W100-Q929-04）：剩 5 份×100（原 1 份×500）
-        Assert.That(Count(s, "clean_water"), Is.EqualTo(5));
-        Assert.That(E.CarriedGrams(s), Is.EqualTo(g0), "随身水卡进随身水壶：总重不变");
-        Assert.That(E.ItemGrams(s, c), Is.EqualTo(400 + 1500));
+        // B61a2b（S10 B61a Q1053 撤除水卡装倒路径）：原「随身水卡装进随身壶」一段撤下（FillCanteen 已删），改为直接造起点：壶里 1500 毫升净水
+        var (s, c) = Setup(clean: 0);
+        c.LiquidId = "clean_water";
+        c.LiquidMl = 1500;
+        Assert.That(E.ItemGrams(s, c), Is.EqualTo(400 + 1500), "S10 X4：空壶 400 克＋水按 1 克/毫升");
 
         // B56（S10 文首 B53a Q929；b53a-q928-q929-water-100ml.json containers.ration_canteen、drink、W100-Q929-04）：壶内饮用不再固定一口 250，选 2 份＝200 毫升、一次 5 分钟、W+12（原 −250／W+15）；不能凭空倒成水卡
         s.Stats.Hydration = 50;
@@ -44,12 +40,8 @@ public class B16CanteenTests : TestBase
         Assert.That(c.LiquidMl, Is.EqualTo(1300));
         Assert.That(s.Stats.Hydration, Is.GreaterThan(61).And.LessThan(62.1), "W+12，再扣 5 分钟等待消耗");
 
-        // B56：倒出 12 份×100 到地面（原 2 份×500），剩 100 仍够倒一份
-        Ok(E.DoInstant(s, InstantRequest.PourCanteen(c.InstanceId, s.CurrentLocation, 12)));
-        Assert.That(Count(s, "clean_water", s.CurrentLocation), Is.EqualTo(12));
-        Assert.That(c.LiquidMl, Is.EqualTo(100));
-        Assert.That(E.MaxPourCanteen(s, c, s.CurrentLocation, out var why), Is.EqualTo(1));
-        Assert.That(why, Is.Null);
+        // B61a2b（S10 B61a Q1053）：「倒出 12 份到地面成水卡」撤下（PourCanteen 已删）；直接把壶里留到 100 毫升，再喝一份喝空
+        c.LiquidMl = 100;
         Start(s, ActionRequest.UseInstance(c.InstanceId));
         Run(s);
         Assert.That((c.LiquidId, c.LiquidMl), Is.EqualTo(((string?)null, 0)));
@@ -61,7 +53,9 @@ public class B16CanteenTests : TestBase
         Start(s, ActionRequest.UseInstance(c.InstanceId, 2));
         Run(s);
         Assert.That(c.LiquidMl, Is.EqualTo(50));
-        Assert.That(E.MaxPourCanteen(s, c, s.CurrentLocation, out var tail), Is.EqualTo(0));
+        // B61a2b（Q1053）：原「倒出成水卡」改为 Q1109 互倒——不足一份同样「水分不足。」（B56 Q929 copy.shortage）
+        var bottle = E.CreateItems(s, "water_bottle", 1, s.CurrentLocation).Single();
+        Assert.That(E.PourMaxMl(s, c, bottle, out var tail), Is.EqualTo(0));
         Assert.That(tail, Is.EqualTo("水分不足。"));
         Assert.That(E.CanStart(s, ActionRequest.UseInstance(c.InstanceId)), Is.EqualTo("水分不足。"));
     }
@@ -69,15 +63,18 @@ public class B16CanteenTests : TestBase
     [Test]
     public void ES04_NoMixing_Capacity_DirtySipDiarrhea()
     {
-        var (s, c) = Setup(clean: 5, dirty: 25);   // B56：每份100毫升，×5 保持原 500／2500 毫升
-        var dirty = First(s, "dirty_water", s.CurrentLocation);
-        Ok(E.DoInstant(s, InstantRequest.FillCanteen(dirty.InstanceId, c.InstanceId, 20)));   // B56：20 份×100（原 4 份×500）装满 2000
+        // B61a2b（S10 B61a Q1053）：原「地面脏水卡装进随身壶」改为地面四瓶脏水各倒进随身壶（Q1109 互倒），装满 2000
+        var (s, c) = Setup(clean: 0);
+        var dirty = E.CreateBottles(s, "dirty_water", 25, s.CurrentLocation);
+        var clean = E.CreateBottles(s, "clean_water", 5, s.CurrentLocation).Single();
+        var g0 = E.CarriedGrams(s);
+        foreach (var b in dirty.Take(4)) Ok(E.DoInstant(s, InstantRequest.PourWater(b.InstanceId, c.InstanceId, 0)));
         Assert.That(c.LiquidMl, Is.EqualTo(2000));
-        Assert.That(E.MaxFillCanteen(s, First(s, "dirty_water"), c, out var full), Is.EqualTo(0));
-        Assert.That(full, Does.Contain("已满"));
-        Assert.That(E.MaxFillCanteen(s, First(s, "clean_water"), c, out var mix), Is.EqualTo(0));
-        Assert.That(mix, Does.Contain("不混装"));
-        Assert.That(E.CarriedGrams(s), Is.GreaterThanOrEqualTo(2400), "地面脏水装进随身壶，重量计入");
+        Assert.That(E.PourMaxMl(s, dirty[4], c, out var full), Is.EqualTo(0));
+        Assert.That(full, Is.EqualTo("容器已满。"), "B61a2a Q1109：沿 S05 D6 原句");
+        Assert.That(E.PourMaxMl(s, clean, c, out var mix), Is.EqualTo(0));
+        Assert.That(mix, Is.EqualTo("不能混装不同水种。"), "B61a2a Q1109：沿 S05 D6 原句");
+        Assert.That(E.CarriedGrams(s) - g0, Is.EqualTo(2000), "地面脏水倒进随身壶，重量按 1 克/毫升计入");
 
         s.DiarrheaUntil = null;
         Start(s, ActionRequest.UseInstance(c.InstanceId));
@@ -104,8 +101,9 @@ public class B16CanteenTests : TestBase
     [Test]
     public void Save28_RoundTripAndMigration()
     {
-        var (s, c) = Setup(clean: 10);   // B56：每份100毫升，×5 保持原 1000 毫升
-        Ok(E.DoInstant(s, InstantRequest.FillCanteen(First(s, "clean_water").InstanceId, c.InstanceId, 10)));
+        var (s, c) = Setup(clean: 0);
+        c.LiquidId = "clean_water";   // B61a2b（Q1053）：FillCanteen 已删，直接造壶里 1000 毫升
+        c.LiquidMl = 1000;
         var t = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
         var c2 = t.Items.Single(i => i.ItemId == "ration_canteen");
         Assert.That((c2.LiquidId, c2.LiquidMl), Is.EqualTo(("clean_water", 1000)));
@@ -115,14 +113,22 @@ public class B16CanteenTests : TestBase
         E.DebugGive(old, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶（S15 D6）；27 版旧档的营地地面是 10 份净水卡，补回作旧档内容
         old.SchemaVersion = "27";
         var procs = old.Locations.Values.Sum(l => l.Facility.Processes.Count);
-        var items = old.Items.Where(i => i.ItemId is not ("clean_water" or "dirty_water")).Sum(i => i.Count);
+        var items = old.Items.Where(i => i.ItemId is not ("clean_water" or "dirty_water" or "water_bottle")).Sum(i => i.Count);
+        var bottles0 = old.Items.Count(i => i.ItemId == "water_bottle");
+        var campIds0 = old.Items.Where(i => i.ItemId == "water_bottle").Select(i => i.InstanceId).ToHashSet();
         var oldWater = old.Items.Where(i => i.ItemId is "clean_water" or "dirty_water").Sum(i => i.Count);
         Assert.That(oldWater, Is.EqualTo(10), "新局营地地面净水 10（B56 配置 startingCampGround）");
         var m = SaveSerializer.Deserialize(SaveSerializer.Serialize(old), Cfg);
         Assert.That(m.SchemaVersion, Is.EqualTo(GameState.CurrentSchema));
         // B56（M1083 存档 57→58：水物品份数×5，真实毫升不变）：旧档迁移链末尾会把水份数×5；非水物品不补不减（原断言全部物品总数不变）
-        Assert.That(m.Items.Where(i => i.ItemId is not ("clean_water" or "dirty_water")).Sum(i => i.Count), Is.EqualTo(items));
-        Assert.That(m.Items.Where(i => i.ItemId is "clean_water" or "dirty_water").Sum(i => i.Count), Is.EqualTo(50));
+        Assert.That(m.Items.Where(i => i.ItemId is not ("clean_water" or "dirty_water" or "water_bottle")).Sum(i => i.Count), Is.EqualTo(items));
+        // B61a2b（S10 B61a Q1053 撤水卡；存档 63→64）：原「旧档水 10 份×5＝50 份水卡」改为就地装成水瓶——5000 毫升＝10 瓶×500，营地地面不再有散落水卡
+        Assert.That(m.Items.Count(i => i.ItemId is "clean_water" or "dirty_water"), Is.EqualTo(0));
+        var newBottles = m.Items.Where(i => i.ItemId == "water_bottle" && !campIds0.Contains(i.InstanceId)).ToList();
+        Assert.That(newBottles.All(b => b.Owner == "camp" && b.LiquidId == "clean_water"), Is.True, "就地、同水种");
+        Assert.That(newBottles.Count, Is.EqualTo(10));
+        Assert.That(newBottles.Sum(b => b.LiquidMl), Is.EqualTo(5000));
+        Assert.That(m.Items.Count(i => i.ItemId == "water_bottle"), Is.EqualTo(bottles0 + 10));
         Assert.That(m.Locations.Values.Sum(l => l.Facility.Processes.Count), Is.EqualTo(procs));
         Assert.That(m.Locations.Values.SelectMany(l => l.Facility.Processes).All(p => p.InputInstanceIds == null), Is.True);
         Assert.That(m.Log.Count(l => l.Text.Contains("版本28")), Is.EqualTo(1));

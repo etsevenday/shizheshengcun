@@ -168,7 +168,10 @@ public class BM14UiTests : WebTestBase
     public void Q1099_WaterStation_Load_RevealsNewBatchRow()
     {
         Workshops();
-        E.CreateItems(S, "dirty_water", 20, S.Ground);   // ex_station_water：脏水×20＋滤材×1（config.v0.6）
+        // ex_station_water：脏水×20＋滤材×1（config.v0.6）；B61a2b：2,000 毫升脏水改装在地面水壶里（S10 B61a Q1053、Q1110 只从容器取水）
+        var jug = E.CreateItems(S, "ration_canteen", 1, S.Ground).Single();
+        jug.LiquidId = "dirty_water";
+        jug.LiquidMl = 2000;
         E.CreateItems(S, "filter_media", 1, S.Ground);
         G.OpenWorkspace(E.WorkspaceForStationHere(S, "water_station")!, "ex_station_water");
         var cut = Ctx.RenderComponent<CraftOverlay>();

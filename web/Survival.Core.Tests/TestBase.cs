@@ -130,6 +130,40 @@ public abstract class TestBase
     protected ItemInstance First(GameState s, string itemId, string? owner = null) =>
         s.Items.First(i => i.ItemId == itemId && (owner == null || i.Owner == owner));
 
+    /// <summary>
+    /// B61a2b 起点：在 owner（默认当前地面）放一只装 ml 毫升 water 的分量水壶（ration_canteen，容量 2,000 毫升，S10 X4）。
+    /// 旧用例里的「20 份脏水卡」（2,000 毫升）改用它作净水片／滤芯的整批脏水（S10 B61a Q1053 撤水卡）。
+    /// </summary>
+    protected ItemInstance WaterCanteen(GameState s, string water = "dirty_water", int ml = 2000, string? owner = null)
+    {
+        var c = E.CreateItems(s, "ration_canteen", 1, owner ?? s.CurrentLocation).Single();
+        c.LiquidId = water;
+        c.LiquidMl = ml;
+        return c;
+    }
+
+    /// <summary>
+    /// B61a2b 起点：把 units 份（每份 100 毫升）water 装进 owner 处的分量水壶（每只装满 2,000 毫升，最后一只按余量），返回这些壶。
+    /// 旧用例里按批放到地面的「20×批数份脏水卡」改用它（S10 B61a Q1053 撤水卡）：每批正好一只满壶，净水台每批取水只来自一只容器、批内水仍是一堆。
+    /// </summary>
+    protected List<ItemInstance> WaterCanteens(GameState s, string water, int units, string owner)
+    {
+        var made = new List<ItemInstance>();
+        for (var left = units * 100; left > 0; left -= Math.Min(left, 2000))
+            made.Add(WaterCanteen(s, water, Math.Min(left, 2000), owner));
+        return made;
+    }
+
+    /// <summary>B61a2b（S10 B61a2 Q1136 A）：对所选容器用净水片（0 分钟），断言成功。</summary>
+    protected void UseTablet(GameState s, params ItemInstance[] containers)
+    {
+        var r = E.DoInstant(s, InstantRequest.UseTablet(containers.Select(c => c.InstanceId)));
+        Assert.That(r.Ok, Is.True, $"用净水片失败：{r.Reason}");
+    }
+
+    /// <summary>空闲时用等待推进 minutes 世界分钟（AdvanceTo，多余的等待在边界取消），推进净水片计时等世界状态。</summary>
+    protected void PassMinutes(GameState s, int minutes) => AdvanceTo(s, s.GameMinute + minutes);
+
     /// <summary>空闲时用等待推进世界时间到指定分钟（每段都会结算清理次数等世界状态），多余的等待在边界取消。</summary>
     protected void AdvanceTo(GameState s, int minute)
     {

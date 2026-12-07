@@ -129,6 +129,8 @@ namespace Survival.Core.Engine
             var order = CompanionSuppliers(s);
             var rank = new Dictionary<string, int>();
             for (var k = 0; k < order.Count; k++) rank[ItemInstance.CarriedOwner(order[k])] = k;
+            // B61a2b（S10 B61a Q1053）：水卡撤除——同伴随身的散水（旧档残留）不作任何供料来源，水只从容器出
+            if (IsWaterItem(itemId)) return new List<ItemInstance>();
             return s.Items.Where(i => i.ItemId == itemId && rank.ContainsKey(i.Owner) && CompanionItemUsable(s, i))
                 .OrderBy(i => EffectiveExpiry(s, i) ?? int.MaxValue).ThenBy(i => rank[i.Owner]).ThenBy(i => i.InstanceId).ToList();
         }
@@ -189,9 +191,7 @@ namespace Survival.Core.Engine
                 foreach (var l in q.Lines.Where(l => l.Short > 0))
                 {
                     if (!(craftWater && IsCraftWater(l.ItemId))) { q.Takes.AddRange(PlanCompanionTakes(s, l.ItemId, l.Short)); continue; }
-                    var cards = Math.Min(l.Short, CompanionCount(s, l.ItemId));
-                    q.Takes.AddRange(PlanCompanionTakes(s, l.ItemId, cards));
-                    q.Takes.AddRange(PlanCompanionWaterTakes(s, l.Short - cards));
+                    q.Takes.AddRange(PlanCompanionWaterTakes(s, l.Short));   // B61a2b（Q1053 撤水卡）：同伴那份净水只从同伴随身瓶、壶、滤水器补
                 }
             q.Key = CompanionTakeKey(q.Takes);
             q.TakeTexts = CompanionTakeTexts(q.Takes);

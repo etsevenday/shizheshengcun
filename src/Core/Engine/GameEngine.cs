@@ -308,6 +308,9 @@ namespace Survival.Core.Engine
             public ResourceConfig? Res;
             public RecipeConfig? Recipe;
             public List<ItemInstance> Catalysts = new List<ItemInstance>();
+            /// <summary>B61a2b（Q1137）：滤芯处理用的滤水器与脏水来源容器。</summary>
+            public ItemInstance? Filter;
+            public ItemInstance? FilterSource;
             public ItemInstance? UseItem;
             /// <summary>B56：本次饮水所选单位 N（每单位 100 毫升）；非饮水为 0。</summary>
             public int WaterUnits;
@@ -508,6 +511,9 @@ namespace Survival.Core.Engine
                                 break;
                         }
                     }
+                    // B61a2b（S10 Q1136 A）：净水片在制作面板勾选容器后走即时请求 UseTablet（0 分钟），不作行动开工；（Q1137 A）滤芯处理改为选滤水器与单只脏水来源
+                    if (IsTabletRecipe(rc)) return PurifyCopy.PickTitle;
+                    if (IsFilterRecipe(rc)) return ValidateFilterCraft(s, r, rc, plan);
                     // 催化工具可以在随身或当前地面（拖拽与容器案 5）；烧水、烤制、水煮已改为设施自动加工，不再是配方
                     foreach (var tag in rc.Catalysts)
                     {
@@ -979,7 +985,10 @@ namespace Survival.Core.Engine
                     else
                     {
                         // B35a2b（Q596）：先本人随身与当前地面，同伴只补缺口——同伴那份转到本次工作地点及区域的地面并立即按本行动预留
-                        foreach (var kv in rc.Inputs)
+                        // B61a2b（Q1107／Q1137）：滤芯处理的脏水不从散水取，只按毫升预留所选来源容器（完成时扣），滤水器作锁定工具
+                        if (p.FilterSource != null) a.WaterHolds.Add(new WaterHold { ContainerId = p.FilterSource.InstanceId, Ml = FilterBatchMl });
+                        if (p.Filter != null) a.ToolInstanceId = p.Filter.InstanceId;
+                        foreach (var kv in rc.Inputs.Where(kv => !(p.Filter != null && IsWaterItem(kv.Key))))
                             a.ReservedItemIds.AddRange(IsCraftWater(kv.Key)
                                 ? ReserveCraftWater(s, a, kv.Value * p.Batch, p.CompanionTakes)   // B61a2a（Q1108／Q1177）：瓶壶只按毫升预留
                                 : ReserveWithCompanions(s, kv.Key, kv.Value * p.Batch, a.ActionId, p.CompanionTakes));

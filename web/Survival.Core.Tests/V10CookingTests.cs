@@ -139,8 +139,8 @@ public class V10CookingTests : TestBase
         {
             E.DebugGive(s, "dirty_water", 2, "camp");
             Assert.That(E.DoInstant(s, InstantRequest.TakeOut(pot.InstanceId, "camp")).Ok, Is.True);
-            foreach (var w in E.PotLiquids(s, pot.InstanceId).ToList())
-                E.DoInstant(s, InstantRequest.Decant(w.InstanceId, "camp", w.Count));
+            // B61a2b（S10 B61a Q1053 撤水卡）：锅水不再倒成地面水卡；这里只为清空锅造下一轮起点，直接移除锅里的水
+            s.Items.RemoveAll(w => E.PotLiquids(s, pot.InstanceId).Contains(w));
             E.DoInstant(s, InstantRequest.FillPot(First(s, "dirty_water", "camp").InstanceId, pot.InstanceId, 2));
             E.DoInstant(s, InstantRequest.PutInFire(pot.InstanceId));
             s.Locations["camp"].Facility.FuelMinutes = 180;

@@ -280,8 +280,10 @@ public class FacilityProcessTests : TestBase
         Assert.That(E.ProcessOf(s, second)!.HeatDoneMinutes, Is.EqualTo(0), "等水的不受热");
         // B56（S11 文首 B53a Q929 / W100-Q929-08、09）：锅里 10 份×100 毫升（原 1 份×500）
         Assert.That(E.PotUnits(s, pot.InstanceId), Is.EqualTo(10), "不自动补水");
-        Assert.That(E.DoInstant(s, InstantRequest.Decant(E.PotLiquids(s, pot.InstanceId).Single().InstanceId, "camp")).Reason,
-            Is.EqualTo($"1000毫升供生块根加工，先取出该食材以停止加工"), "预留的水不能倒出");
+        // B61a2b（S10 B61a Q1053 撤水卡）：锅水不再倒出成水卡，原「倒出被拒（预留句）」改为 Q1109 互倒——预留的水不可转，按 B61a2a 原因顺序为「水分不足。」
+        var outBottle = E.CreateItems(s, "water_bottle", 1, "camp").Single();
+        Assert.That(E.PourMaxMl(s, pot, outBottle, out var pourWhy), Is.EqualTo(0), "预留的水不能倒出");
+        Assert.That(pourWhy, Is.EqualTo("水分不足。"));
         Assert.That(E.CanStart(s, ActionRequest.UseInstance(E.PotLiquids(s, pot.InstanceId).Single().InstanceId)), Does.StartWith("1000毫升供生块根"), "也不能饮用");
         // B56（S11 文首 B53a Q929 / W100-Q929-08、09）：锅不扩容：满锅补不进水，第二份补水前不能免费熟成、第一份进度不动
         var full = E.DoInstant(s, InstantRequest.FillPot(First(s, "clean_water", "camp").InstanceId, pot.InstanceId));

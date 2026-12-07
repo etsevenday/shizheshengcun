@@ -56,7 +56,7 @@ public class B51c2a1Tests : TestBase
     /// <summary>给当前地面放 batches 批净水原料（配置 ex_station_water：脏水20＋滤材1；B56 水每份100毫升，原脏水4份×500毫升＝20份×100毫升）。</summary>
     private void WaterInputs(GameState s, int batches)
     {
-        E.CreateItems(s, "dirty_water", 20 * batches, s.Ground);   // B56：每份100毫升，×5 保持原 2000 毫升／批
+        WaterCanteens(s, "dirty_water", 20 * batches, s.Ground);   // B56：每份100毫升，×5 保持原 2000 毫升／批
         E.CreateItems(s, "filter_media", batches, s.Ground);
     }
 
@@ -374,17 +374,18 @@ public class B51c2a1Tests : TestBase
     {
         var s = Workshop();
         WaterInputs(s, 2);
-        foreach (var i in s.Items.Where(i => i.ItemId == "dirty_water")) i.ExpiresAt = s.GameMinute + 50;
+        // B61a2b 改（S10 B61a Q1053 撤水卡）：脏水装在水壶里、批内水堆不带期限，有期限输入改由滤材充当（原为脏水卡；份数 20→1）
+        foreach (var i in s.Items.Where(i => i.ItemId == "filter_media")) i.ExpiresAt = s.GameMinute + 50;
         Ok(E.StartStationBatch(s, Water, "w", 2));
         var q = Batches(s, "water_station");
-        Assert.That(s.Items.Where(i => i.InStation && i.ItemId == "dirty_water").All(i => i.ShelfPausedMinutes == 50), Is.True, "起点：R＝E−S");
+        Assert.That(s.Items.Where(i => i.InStation && i.ItemId == "filter_media").All(i => i.ShelfPausedMinutes == 50), Is.True, "起点：R＝E−S");
         E.FacOf(s, s.Ground)!.StationBatches.Remove(q[1]);   // 起点：第二批的批记录丢了（孤立保护）
         var loaded = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
-        var live = BatchBound(loaded, q[0].BatchId).Where(i => i.ItemId == "dirty_water").ToList();
-        Assert.That(live.Sum(i => i.Count), Is.EqualTo(20));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 4
+        var live = BatchBound(loaded, q[0].BatchId).Where(i => i.ItemId == "filter_media").ToList();
+        Assert.That(live.Sum(i => i.Count), Is.EqualTo(1));
         Assert.That(live.All(i => i.ShelfPausedMinutes == 50), Is.True, "在办批原料保持保护");
-        var orphan = loaded.Items.Where(i => i.Owner == ItemInstance.StationOwner(loaded.Ground, q[1].BatchId) && i.ItemId == "dirty_water").ToList();
-        Assert.That(orphan.Sum(i => i.Count), Is.EqualTo(20));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 4
+        var orphan = loaded.Items.Where(i => i.Owner == ItemInstance.StationOwner(loaded.Ground, q[1].BatchId) && i.ItemId == "filter_media").ToList();
+        Assert.That(orphan.Sum(i => i.Count), Is.EqualTo(1));
         Assert.That(orphan.All(i => i.ShelfPausedMinutes == null && i.ExpiresAt == loaded.GameMinute + 50), Is.True, "孤立的才按 C＋R 收束");
     }
 
@@ -414,7 +415,7 @@ public class B51c2a1Tests : TestBase
         var s = Workshop();
         WaterInputs(s, 1);
         KilnInputs(s, 1);
-        foreach (var i in s.Items.Where(i => i.ItemId == "dirty_water")) i.ExpiresAt = s.GameMinute + 100;
+        foreach (var i in s.Items.Where(i => i.ItemId == "filter_media")) i.ExpiresAt = s.GameMinute + 100;   // B61a2b：有期限输入改由滤材充当（原脏水卡；S10 B61a Q1053）
         E.CreateItems(s, "clay", 1, s.Ground);   // 无关的地面黏土
         var t0 = s.GameMinute;
         Ok(E.StartStationBatch(s, Water, "w"));
@@ -430,11 +431,11 @@ public class B51c2a1Tests : TestBase
         Assert.That((string?)obj["SchemaVersion"], Is.EqualTo("56"));
 
         var m = SaveSerializer.Deserialize(obj.ToString(), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("63"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
+        Assert.That(m.SchemaVersion, Is.EqualTo("64"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
         var wIn = m.Items.Where(i => i.Owner == ItemInstance.StationOwner(m.Ground, wb.BatchId)).OrderBy(i => i.ItemId).ToList();
         Assert.That(wIn.Select(i => (i.ItemId, i.Count)), Is.EqualTo(new[] { ("dirty_water", 20), ("filter_media", 1) }));   // B56 改期望：旧4份经 57→58 水份数×5（SaveMigrator.From57To58）＝20：原 4
         Assert.That(wIn.All(i => i.ReservedBy == null && i.PlacedOrder == null), Is.True, "预留标记与地面排序清掉");
-        Assert.That(wIn.Single(i => i.ItemId == "dirty_water").ShelfPausedMinutes, Is.EqualTo(100), "R 保留");
+        Assert.That(wIn.Single(i => i.ItemId == "filter_media").ShelfPausedMinutes, Is.EqualTo(100), "R 保留");   // B61a2b：原看脏水
         var kIn = m.Items.Where(i => i.Owner == ItemInstance.StationOwner(m.Ground, kb.BatchId)).ToList();
         Assert.That(kIn.Select(i => (i.ItemId, i.Count)), Is.EqualTo(new[] { ("clay", 2) }));
         // B35a2a 改期望（读档链经 60→61，S14 Q799／Q921）：原为燃料仍地面按本批预留；现地面燃料移进陶窑库存、按本批预留
@@ -546,24 +547,26 @@ public class B51c2a1Tests : TestBase
         Assert.That(lines[0], Is.EqualTo("脏水×3已腐败，变为腐败物×3。"), "只有孤立那份写普通腐败句，在办批那份不写");
     }
 
-    /// <summary>投料取料（配方原料数）：先到期的一堆正好够数时只拿这一堆，后面的堆不动，设施里不出现 0 份的空堆。</summary>
+    /// <summary>
+    /// 投料取料（配方原料数）：先到期的一堆正好够数时只拿这一堆，后面的堆不动，设施里不出现 0 份的空堆。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡）：脏水装在水壶里、不再是可分堆的物资卡，「两堆」改由滤材充当（先到期的 1 份＋无期限的 3 份；原为脏水 20／15 份）。
+    /// </summary>
     [Test]
     public void MT_Start_TakesExactStacks_NoZeroSplit()
     {
         var s = Workshop();
-        E.CreateItems(s, "dirty_water", 20, s.Ground);   // B56：每份100毫升，×5 保持原 2000 毫升（正好一批）
-        foreach (var i in s.Items.Where(i => i.ItemId == "dirty_water")) i.ExpiresAt = s.GameMinute + 100;   // 起点：先到期的一堆 20
-        E.CreateItems(s, "dirty_water", 15, s.Ground);   // 无期限的一堆 15（B56：每份100毫升，×5 保持原 1500 毫升）
-        E.CreateItems(s, "filter_media", 1, s.Ground);
-        Assert.That(s.Items.Where(i => i.ItemId == "dirty_water").Select(i => i.Count).OrderBy(n => n), Is.EqualTo(new[] { 15, 20 }), "起点：两堆");
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // 一批 2,000 毫升
+        foreach (var i in E.CreateItems(s, "filter_media", 1, s.Ground)) i.ExpiresAt = s.GameMinute + 100;   // 起点：先到期的一堆 1
+        E.CreateItems(s, "filter_media", 3, s.Ground);   // 无期限的一堆 3
+        Assert.That(s.Items.Where(i => i.ItemId == "filter_media").Select(i => i.Count).OrderBy(n => n), Is.EqualTo(new[] { 1, 3 }), "起点：两堆");
         Ok(E.StartStationBatch(s, Water, "w"));
         var b = Batches(s, "water_station").Single();
         var ins = E.StationBatchInputs(s, s.Ground, b);
         Assert.That(ins, Has.Count.EqualTo(2));
-        Assert.That(ins.Select(i => (i.ItemId, i.Count)), Is.EquivalentTo(new[] { ("dirty_water", 20), ("filter_media", 1) }));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 4
-        Assert.That(ins.Single(i => i.ItemId == "dirty_water").ShelfPausedMinutes, Is.EqualTo(100), "拿的是先到期那堆");
-        var ground = s.Items.Where(i => i.ItemId == "dirty_water" && i.Owner == s.Ground).ToList();
-        Assert.That(ground.Select(i => (i.Count, i.ExpiresAt)), Is.EqualTo(new[] { (15, (int?)null) }), "无期限那堆原样留在地面");   // B56：随造数×5（原 3）
+        Assert.That(ins.Select(i => (i.ItemId, i.Count)), Is.EquivalentTo(new[] { ("dirty_water", 20), ("filter_media", 1) }));
+        Assert.That(ins.Single(i => i.ItemId == "filter_media").ShelfPausedMinutes, Is.EqualTo(100), "拿的是先到期那堆");
+        var rest = s.Items.Where(i => i.ItemId == "filter_media" && !i.InStation).ToList();
+        Assert.That(rest.Select(i => (i.Count, i.ExpiresAt)), Is.EqualTo(new[] { (3, (int?)null) }), "无期限那堆原样留着");
     }
 
     // B35a2a 删测试 MT_KilnFuel_ShelfPaused_ResumedOnTake（S14 Q799／Q906 B：配方燃料改为本座按份库存，投料不再把燃料实物按批暂停保质、取出也不回地面；
@@ -666,10 +669,14 @@ public class B51c2a1Tests : TestBase
         // B56 起点：DebugLegacyStation56 已把水按旧每份500毫升还原（SaveMigrator.DebugToLegacyWaterUnits），读档链 57→58 再×5
         q[1].RecipeId = "no_such_recipe";   // 起点：旧档里这一批的配方已从配置删除
         var m = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("63"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
+        Assert.That(m.SchemaVersion, Is.EqualTo("64"));   // B56 改期望：读档链升到 58（SaveMigrator.From57To58）：原 "57"；B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
         Assert.That(m.Items.Where(i => i.Owner == ItemInstance.StationOwner(m.Ground, q[0].BatchId)).Sum(i => i.Count), Is.EqualTo(21), "配方在的批：脏水20＋滤材1移进设施");   // B56 改期望：旧4份经 57→58 ×5＝20（SaveMigrator.From57To58）：原 5
         var left = m.Items.Where(i => i.ReservedBy == q[1].BatchId).ToList();
-        Assert.That(left.Sum(i => i.Count), Is.EqualTo(21));   // B56 改期望：同上，地面预留的旧4份×5＝20＋滤材1：原 5
+        // B61a2b 改期望（存档 63→64 散落水卡就地装成水瓶，S10 B61a Q1053；00 总则 04 旧档保守）：原「地面预留水卡 20 份＋滤材 1＝21」，
+        // 现地面预留的 2,000 毫升脏水装成 4 只水瓶（每瓶 500 毫升）、仍按这批预留，滤材 1 不变
+        Assert.That(left.Where(i => i.ItemId == "filter_media").Sum(i => i.Count), Is.EqualTo(1));
+        Assert.That(left.Where(i => i.ItemId == "water_bottle").Select(i => (i.LiquidId, i.LiquidMl)), Is.EqualTo(Enumerable.Repeat(("dirty_water", 500), 4)));
+        Assert.That(left.Any(i => i.ItemId == "dirty_water"), Is.False, "不再有散落水卡");
         Assert.That(left.All(i => i.Owner == m.Ground), Is.True, "配方不在的批原样留在地面预留");
     }
 }

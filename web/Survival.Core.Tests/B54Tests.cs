@@ -310,15 +310,18 @@ public class B54Tests : TestBase
         return s;
     }
 
-    /// <summary>净水台一批投料（脏水可注入有限截止）后拿走本批滤料，到时缺料失败。返回失败日志。</summary>
-    private (GameState s, LogEntry log) WaterMissing(int? dirtyLeft)
+    /// <summary>
+    /// 净水台一批投料（滤材可注入有限截止）后拿走本批的脏水，到时缺料失败。返回失败日志。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡）：脏水改装在水壶里、批内水堆不带期限，有期限输入改由滤材充当；缺料改为拿走批内脏水（原拿走滤材）。
+    /// </summary>
+    private (GameState s, LogEntry log) WaterMissing(int? filterLeft)
     {
         var s = Workshop();
-        foreach (var i in E.CreateItems(s, "dirty_water", 20, s.Ground)) i.ExpiresAt = dirtyLeft is int m ? s.GameMinute + m : null;   // B56：每份100毫升，×5 保持原 2000 毫升（配方 ex_station_water 脏水20）
-        E.CreateItems(s, "filter_media", 1, s.Ground);
+        WaterCanteens(s, "dirty_water", 20, s.Ground);   // 2,000 毫升（配方 ex_station_water 脏水20）
+        foreach (var i in E.CreateItems(s, "filter_media", 1, s.Ground)) i.ExpiresAt = filterLeft is int m ? s.GameMinute + m : null;
         var t0 = s.GameMinute;
         Ok(E.StartStationBatch(s, Water, "q791"));
-        s.Items.RemoveAll(i => i.ItemId == "filter_media");   // 本批原料不全
+        s.Items.RemoveAll(i => i.ItemId == "dirty_water" && i.InStation);   // 本批原料不全
         AdvanceTo(s, t0 + 35);
         return (s, s.Log.Last(l => l.Text.Contains("原料不全")));
     }
@@ -328,10 +331,10 @@ public class B54Tests : TestBase
     public void Q791_A01_StationMissingFailure_RestoreShortClause()
     {
         var (s, log) = WaterMissing(20);
-        var dirty = s.Items.Where(i => i.ItemId == "dirty_water").ToList();
-        Assert.That(dirty.Sum(i => i.Count), Is.EqualTo(20));   // B56 改期望（配置 ex_station_water 脏水20，M1079；b56-q973-q974 契约配方表×5）：原 4
-        var at = dirty.Select(i => i.ExpiresAt!.Value).Distinct().Single();
-        Assert.That(dirty.All(i => i.ShelfPausedMinutes == null && i.ReservedBy == null), Is.True);
+        var filter = s.Items.Where(i => i.ItemId == "filter_media").ToList();
+        Assert.That(filter.Sum(i => i.Count), Is.EqualTo(1));   // B61a2b 改：释放的有期限原料改为滤材 1（原脏水 20）
+        var at = filter.Select(i => i.ExpiresAt!.Value).Distinct().Single();
+        Assert.That(filter.All(i => i.ShelfPausedMinutes == null && i.ReservedBy == null), Is.True);
         // BM11 改断言出处：S08 文首 2026-11-17 §Q882 用户新裁定（返料不附恢复保质说明）
         Assert.That(log.Text, Does.EndWith("：原料不全，这一批没有产物，剩下的原料已解锁。"));
         Assert.That(at - 20, Is.EqualTo(log.Minute), "截止＝实际释放 C＋R");
@@ -345,7 +348,7 @@ public class B54Tests : TestBase
     {
         var (s, log) = WaterMissing(null);
         Assert.That(log.Text, Does.EndWith("：原料不全，这一批没有产物，剩下的原料已解锁。"));
-        Assert.That(s.Items.Where(i => i.ItemId == "dirty_water").All(i => i.ExpiresAt == null), Is.True, "不为现有原料新增期限");
+        Assert.That(s.Items.Where(i => i.ItemId == "filter_media").All(i => i.ExpiresAt == null), Is.True, "不为现有原料新增期限");   // B61a2b：原看脏水
     }
 }
 

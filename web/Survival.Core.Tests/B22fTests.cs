@@ -302,16 +302,30 @@ public class B22fTests : BattleTestBase
 
     private static int Get(GameState s, string kind) => s.Player.DailyCounts.TryGetValue(Key(s, kind), out var n) ? n : 0;
 
-    /// <summary>营地、学会全部知识；清掉水与净水片后放 4 份脏水与 n 片净水片。</summary>
+    /// <summary>
+    /// 营地、学会全部知识；清掉水与净水片后放一批脏水与 n 片净水片。
+    /// B61a2b（S10 B61a Q1053 撤水卡）：一批 2,000 毫升脏水由 20 份脏水卡改为当前地面一只装满脏水的分量水壶。
+    /// </summary>
     private GameState WaterCamp(int tablets = 1)
     {
         var s = New();
         E.DebugLearnAllKnowledge(s);
         s.Items.RemoveAll(i => i.ItemId is "dirty_water" or "clean_water" or "purification_tablet");
-        E.CreateItems(s, "dirty_water", 20, s.CurrentLocation);   // B56：每份100毫升，×5 保持原 2000 毫升（W100-Q929-11 原 2 升进出变 20 份）
+        WaterCanteen(s);
         E.CreateItems(s, "purification_tablet", tablets, s.CurrentLocation);
         return s;
     }
+
+    /// <summary>B61a2b（S10 B61a2 Q1136 A）：对一只整 2,000 毫升脏水的容器放净水片（0 分钟），再等 20 分钟（原制作行动 ex_tablet_water）。</summary>
+    private void Purify(GameState s)
+    {
+        var row = E.TabletCandidates(s).First(r => r.Ml == 2000);
+        UseTablet(s, s.Items.Single(i => i.InstanceId == row.InstanceId));
+        PassMinutes(s, 20);
+    }
+
+    /// <summary>B61a2b：净水片经验预估句（原 Preview(Craft(ex_tablet_water)).XpGains 的同一 FixedWaitWaterXpPreview）。</summary>
+    private string[] TabletXp(GameState s) => new[] { E.FixedWaitWaterXpPreview(s, Cfg.Recipes.Single(r => r.Id == "ex_tablet_water"), 1) };
 
     [Test, Category("DesignSync")]
     public void PLAN_Q207_Contract_TotalAndSubcap()
@@ -328,21 +342,19 @@ public class B22fTests : BattleTestBase
     {
         var s = WaterCamp(2);
         s.Player.DailyCounts[Key(s, GameEngine.DailyXp)] = 28;
-        var pv = E.Preview(s, ActionRequest.Craft("ex_tablet_water"));
-        Assert.That(pv.XpGains, Has.Some.Contains("烹饪经验+2").And.Some.Contains("今日只剩2"));
+        // B61a2b（Q1136 A）：预估改读净水片经验句、放片后等 20 分钟；完成句改读设施完成日志；再一批改为再放一只满脏水的水壶。
+        Assert.That(TabletXp(s), Has.Some.Contains("烹饪经验+2").And.Some.Contains("今日只剩2"));
         var cook0 = s.Skills["cooking"].Xp;
-        Start(s, ActionRequest.Craft("ex_tablet_water"));
-        Run(s);
+        Purify(s);
         Assert.That(s.Skills["cooking"].Xp - cook0, Is.EqualTo(2));
         Assert.That((Get(s, GameEngine.DailyXp), Get(s, GameEngine.DailyWaterXp)), Is.EqualTo((28, 2)), "总 30、净化 2");
-        Assert.That(s.Log.Last(l => l.Kind == "ActionCompleted").Text, Does.Contain("烹饪经验+2（烹饪每日总上限30，只剩2）"));
+        Assert.That(s.Log.Last(l => l.Kind == "FacilityDone").Text, Does.Contain("烹饪经验+2（烹饪每日总上限30，只剩2）"));
         // 再一批：净化子限还剩 2，但总额已满 → 0
-        E.CreateItems(s, "dirty_water", 20, s.CurrentLocation);   // B56：每份100毫升，×5 保持原 2000 毫升（W100-Q929-11 原 2 升进出变 20 份）
-        Assert.That(E.Preview(s, ActionRequest.Craft("ex_tablet_water")).XpGains, Has.Some.Contains("今日烹饪经验已满30（含净化）"));
-        Start(s, ActionRequest.Craft("ex_tablet_water"));
-        Run(s);
+        WaterCanteen(s);
+        Assert.That(TabletXp(s), Has.Some.Contains("今日烹饪经验已满30（含净化）"));
+        Purify(s);
         Assert.That(s.Skills["cooking"].Xp - cook0, Is.EqualTo(2));
-        Assert.That(s.Log.Last(l => l.Kind == "ActionCompleted").Text, Does.Contain("今日烹饪经验已满30（含净化）"));
+        Assert.That(s.Log.Last(l => l.Kind == "FacilityDone").Text, Does.Contain("今日烹饪经验已满30（含净化）"));
     }
 
     /// <summary>PLAN-Q207-02 例二：先净化 4，食品最多再 26（直烤肉 per 3 时 30 → 只剩 26 时第 9 份只给 2）。</summary>
@@ -376,16 +388,15 @@ public class B22fTests : BattleTestBase
         Assert.That(E.CookActiveXpPreview(t, 5), Does.Contain("今日烹饪经验已满30（含净化）"));
         // 食品已 30、净化 0 的情形：净化也给 0
         t.Player.DailyCounts[Key(t, GameEngine.DailyWaterXp)] = 0;
-        Assert.That(E.Preview(t, ActionRequest.Craft("ex_tablet_water")).XpGains, Has.Some.Contains("今日烹饪经验已满30（含净化）"));
-        Start(t, ActionRequest.Craft("ex_tablet_water"));
-        Run(t);
+        // B61a2b（Q1136 A）：净水片改为放片后等 20 分钟；次日那批的 20 份脏水卡改为再放一只满脏水的水壶。
+        Assert.That(TabletXp(t), Has.Some.Contains("今日烹饪经验已满30（含净化）"));
+        Purify(t);
         Assert.That(t.Skills["cooking"].Xp, Is.EqualTo(cook0), "当天新增 0");
         // 次日 00:00 后完成：按完成日新额
         t.GameMinute = At(Clock.Day(t.GameMinute) + 1, 0, 30);
-        E.CreateItems(t, "dirty_water", 20, t.CurrentLocation);   // B56：每份100毫升，×5 保持原 2000 毫升（W100-Q929-11 原 2 升进出变 20 份）
+        WaterCanteen(t);
         E.CreateItems(t, "purification_tablet", 1, t.CurrentLocation);
-        Start(t, ActionRequest.Craft("ex_tablet_water"));
-        Run(t);
+        Purify(t);
         Assert.That(t.Skills["cooking"].Xp - cook0, Is.EqualTo(4), "完成日新额正常");
     }
 

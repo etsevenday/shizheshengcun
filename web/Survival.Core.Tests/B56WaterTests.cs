@@ -140,7 +140,9 @@ public class B56WaterTests : TestBase
         c.LiquidMl = 250;
         // W100-Q929-03：实际 250 毫升数量最大 2，移 200 留 50
         Assert.That(E.MaxDrinkUnits(s, c), Is.EqualTo(2));
-        Assert.That(E.MaxPourCanteen(s, c, ItemInstance.Carried, out var pw), Is.EqualTo(2));
+        // B61a2b（S10 B61a Q1053）：原「倒出成水卡最多 2 份」改为 Q1109 互倒——同样按整百取 200 毫升
+        var bottle = E.CreateItems(s, "water_bottle", 1, ItemInstance.Carried).Single();
+        Assert.That(E.PourMaxMl(s, c, bottle, out var pw), Is.EqualTo(200));
         Assert.That(pw, Is.Null);
         Start(s, ActionRequest.UseInstance(c.InstanceId, 2));
         Assert.That((c.LiquidId, c.LiquidMl), Is.EqualTo(("clean_water", 50)));
@@ -148,7 +150,7 @@ public class B56WaterTests : TestBase
         Run(s);
         // 不足 100 毫升：饮用与倒出都「水分不足。」，全部丢弃仍可删真实 50
         Assert.That(E.CanStart(s, ActionRequest.UseInstance(c.InstanceId, 1)), Is.EqualTo("水分不足。"));
-        Assert.That(E.MaxPourCanteen(s, c, ItemInstance.Carried, out var why), Is.EqualTo(0));
+        Assert.That(E.PourMaxMl(s, c, bottle, out var why), Is.EqualTo(0));   // B61a2b（Q1053）：倒出成水卡改为互倒，不足一份同「水分不足。」
         Assert.That(why, Is.EqualTo("水分不足。"));
         var t = DiscardTarget.CanteenWater(c.InstanceId);
         var v = E.DiscardViewOf(s, t);
@@ -331,6 +333,7 @@ public class B56WaterTests : TestBase
     [Test]
     public void Migrate57To58_WaterTimesFive_CanteenMlKept_BoilReservationRereserved_Idempotent()
     {
+        static int BottledMl(GameState g, string water) => g.Items.Where(i => i.ItemId == "water_bottle" && i.IsCarried && i.LiquidId == water).Sum(i => i.LiquidMl);
         var s = Fresh();
         var pot = PotOnLitFire(s);
         FillPot(s, pot, "clean_water", 10);
@@ -352,8 +355,10 @@ public class B56WaterTests : TestBase
         s.SchemaVersion = "57";
 
         var m = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("63"));   // B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
-        Assert.That(Count(m, "dirty_water", ItemInstance.Carried), Is.EqualTo(15), "随身脏水 3×500 → 15×100");
+        Assert.That(m.SchemaVersion, Is.EqualTo("64"));   // B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
+        // B61a2b 改期望（读档链再经 63→64 散落水卡就地装成水瓶，S10 B61a Q1053）：原随身脏水卡 15 份，现 15×100＝1,500 毫升装成 3 只 500 毫升的水瓶
+        Assert.That(Count(m, "dirty_water", ItemInstance.Carried), Is.EqualTo(0), "不再有散落水卡");
+        Assert.That(BottledMl(m, "dirty_water"), Is.EqualTo(1500), "随身脏水 3×500 → 15×100 → 1,500 毫升装瓶");
         Assert.That(E.PotUnits(m, pot.InstanceId), Is.EqualTo(10), "锅水 2×500 → 10×100");
         var mc = m.Items.Single(i => i.InstanceId == canteen.InstanceId);
         Assert.That((mc.LiquidId, mc.LiquidMl), Is.EqualTo(("clean_water", 750)), "水壶按毫升存，不换算");
@@ -367,7 +372,7 @@ public class B56WaterTests : TestBase
 
         // 幂等：58 档再读不再×5
         var again = SaveSerializer.Deserialize(SaveSerializer.Serialize(m), Cfg);
-        Assert.That(Count(again, "dirty_water", ItemInstance.Carried), Is.EqualTo(15));
+        Assert.That(BottledMl(again, "dirty_water"), Is.EqualTo(1500));
         Assert.That(again.City.Quotes.Single().Offers["white_for_water"], Is.EqualTo(10));
     }
 
@@ -380,7 +385,7 @@ public class B56WaterTests : TestBase
         var items = s.Items.Sum(i => i.Count);
         s.SchemaVersion = "57";
         var m = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("63"));   // B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
+        Assert.That(m.SchemaVersion, Is.EqualTo("64"));   // B59b 改期望：存档升 59（58→59 晾制留位原料与烹饪中原料冻结保鲜，SaveMigrator.From58To59；S11 §Q769、§Q1036）：原 "58"；B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
         Assert.That(m.Items.Sum(i => i.Count), Is.EqualTo(items));
         Assert.That(m.Resources["w16_service_cistern"].Available, Is.EqualTo(stock is int a ? a * 5 : (int?)null), "产水点库存×5（原未初始化为 null 时仍 null）");
     }

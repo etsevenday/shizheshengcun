@@ -96,16 +96,34 @@ public class B22aTests : TestBase
 
     // ───────────── Q166 固定等待净水经验 ─────────────
 
-    /// <summary>营地、学会全部知识；清掉水与净水片后放 4 份脏水与 n 片净水片。</summary>
+    /// <summary>
+    /// 营地、学会全部知识；清掉水与净水片后放一批脏水与 n 片净水片。
+    /// B61a2b（S10 B61a Q1053 撤水卡）：一批 2,000 毫升脏水由 20 份脏水卡改为当前地面一只装满脏水的分量水壶（WaterCanteen）。
+    /// </summary>
     private GameState WaterCamp(int tablets = 1)
     {
         var s = New();
         E.DebugLearnAllKnowledge(s);
         s.Items.RemoveAll(i => i.ItemId is "dirty_water" or "clean_water" or "purification_tablet");
-        E.CreateItems(s, "dirty_water", 20, s.CurrentLocation);   // B56：ex_tablet_water／ex_cartridge_water 脏水 4→20（W100-Q929-11），×5 保持原 2000 毫升
+        WaterCanteen(s);
         E.CreateItems(s, "purification_tablet", tablets, s.CurrentLocation);
         return s;
     }
+
+    /// <summary>
+    /// B61a2b（S10 B61a2 Q1136 A、Q1113）：净水片不再是制作行动——对一只整 2,000 毫升脏水的可选容器放片（0 分钟），再等 20 分钟原位变净水。返回该容器。
+    /// </summary>
+    private ItemInstance Purify(GameState s)
+    {
+        var row = E.TabletCandidates(s).First(r => r.Ml == 2000);
+        var c = s.Items.Single(i => i.InstanceId == row.InstanceId);
+        UseTablet(s, c);
+        PassMinutes(s, 20);
+        return c;
+    }
+
+    /// <summary>B61a2b：净水片经验预估（原 Preview(Craft(ex_tablet_water)).XpGains 那一句，同一 FixedWaitWaterXpPreview）。</summary>
+    private string[] TabletXp(GameState s) => new[] { E.FixedWaitWaterXpPreview(s, Cfg.Recipes.Single(r => r.Id == "ex_tablet_water"), 1) };
 
     [Test, Category("DesignSync")]
     public void PLAN_Q166_Contract_TargetsAndMode()
@@ -127,33 +145,31 @@ public class B22aTests : TestBase
         Assert.That((Cfg.Progression.Cooking.WaterMlPerXp, Cfg.Progression.Cooking.WaterDailyCap), Is.EqualTo((500, 4)));
     }
 
-    /// <summary>PLAN-Q166-01/02：净水片 2L 正常成功给烹饪 4；20 分钟、不吃加速、全队等待不变；领取/读档不重给。</summary>
+    /// <summary>
+    /// PLAN-Q166-01/02：净水片 2L 正常成功给烹饪 4；20 分钟、不吃加速；领取/读档不重给。
+    /// B61a2b 改（S10 B61a2 Q1136 A、Q1113）：不再走制作预估与行动（原验 Preview 的 20 分钟、IsWork=false、Q166 说明句与开工快照）；
+    /// 改验放片批次 20 分钟、经验预估句、到点壶里原位 2,000 毫升净水，完成句为设施完成日志；读档后拿起的是那只水壶。
+    /// </summary>
     [Test]
     public void PLAN_Q166_01_TwoLitres_Gives4_NoRegrant()
     {
         var s = WaterCamp();
         s.Skills["crafting"].Level = 10;
-        var pv = E.Preview(s, ActionRequest.Craft("ex_tablet_water"));
-        Assert.That(pv.EstimatedMinutes, Is.EqualTo(20), "固定 20 分钟，不吃制造加速");
-        Assert.That(pv.IsWork, Is.False, "全队按等待");
-        Assert.That(pv.XpGains, Has.Some.Contains("烹饪经验+4").And.Some.Contains("与锅烧水合计每日最多4"));
-        Assert.That(pv.Notes, Has.Some.Contains("成功后每500毫升净水烹饪经验+1"));
+        Assert.That(TabletXp(s), Has.Some.Contains("烹饪经验+4").And.Some.Contains("与锅烧水合计每日最多4"));
         var cook0 = s.Skills["cooking"].Xp;
         var craft0 = s.Skills["crafting"].Xp;
         var t0 = s.GameMinute;
-        Start(s, ActionRequest.Craft("ex_tablet_water"));
-        Assert.That(s.Main!.XpSkill, Is.EqualTo("cooking"), "开工快照");
-        Run(s);
+        var c = Purify(s);
         Assert.That(s.GameMinute - t0, Is.EqualTo(20));
-        Assert.That(Count(s, "clean_water", s.CurrentLocation), Is.EqualTo(20));   // B56（W100-Q929-11）：2 升产出 20 份（原 4）
+        Assert.That((c.LiquidId, c.LiquidMl), Is.EqualTo(("clean_water", 2000)));   // 2 升（W100-Q929-11）
         Assert.That(s.Skills["cooking"].Xp - cook0, Is.EqualTo(4));
         Assert.That(s.Skills["crafting"].Xp, Is.EqualTo(craft0), "不给制造");
-        Assert.That(s.Log.Last(l => l.Kind == "ActionCompleted").Text, Does.Contain("烹饪经验+4"));
+        Assert.That(s.Log.Last(l => l.Kind == "FacilityDone").Text, Does.Contain("烹饪经验+4"));
         Assert.That(s.Player.DailyCounts[WaterKey(s, GameEngine.DailyWaterXp)], Is.EqualTo(4));
         Assert.That(s.Player.DailyCounts.ContainsKey(WaterKey(s, GameEngine.DailyXp)), Is.False, "净化单独记账（B22f Q207 起两账相加计烹饪日 30，见 B22fTests）");
         // 读档、拿起净水都不再给
         var t = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
-        Ok(E.DoInstant(t, InstantRequest.Pickup(First(t, "clean_water", t.CurrentLocation).InstanceId, 1)));
+        Ok(E.DoInstant(t, InstantRequest.Pickup(c.InstanceId, 1)));
         Steps(t, 1);
         Assert.That(t.Skills["cooking"].Xp, Is.EqualTo(s.Skills["cooking"].Xp));
     }
@@ -165,20 +181,18 @@ public class B22aTests : TestBase
         var s = WaterCamp(2);
         s.Player.DailyCounts[WaterKey(s, GameEngine.DailyWaterXp)] = 3;
         s.Player.DailyCounts[WaterKey(s, GameEngine.DailyWaterMl)] = 1500;
-        var pv = E.Preview(s, ActionRequest.Craft("ex_tablet_water"));
-        Assert.That(pv.XpGains, Has.Some.Contains("烹饪经验+1").And.Some.Contains("今日只剩1"));
+        // B61a2b（Q1136 A）：预估改读净水片经验句、放片后等 20 分钟（原制作行动）；再一批的 20 份脏水卡改为再放一只满脏水的水壶；完成句改读设施完成日志。
+        Assert.That(TabletXp(s), Has.Some.Contains("烹饪经验+1").And.Some.Contains("今日只剩1"));
         var cook0 = s.Skills["cooking"].Xp;
-        Start(s, ActionRequest.Craft("ex_tablet_water"));
-        Run(s);
+        Purify(s);
         Assert.That(s.Skills["cooking"].Xp - cook0, Is.EqualTo(1));
         Assert.That(s.Player.DailyCounts[WaterKey(s, GameEngine.DailyWaterXp)], Is.EqualTo(4));
         // 日额已满：再做一批净水片净水给 0
-        E.CreateItems(s, "dirty_water", 20, s.CurrentLocation);   // B56：ex_tablet_water／ex_cartridge_water 脏水 4→20（W100-Q929-11），×5 保持原 2000 毫升
-        Assert.That(E.Preview(s, ActionRequest.Craft("ex_tablet_water")).XpGains, Has.Some.Contains("今日净化经验已满4"));
-        Start(s, ActionRequest.Craft("ex_tablet_water"));
-        Run(s);
+        WaterCanteen(s);
+        Assert.That(TabletXp(s), Has.Some.Contains("今日净化经验已满4"));
+        Purify(s);
         Assert.That(s.Skills["cooking"].Xp - cook0, Is.EqualTo(1));
-        Assert.That(s.Log.Last(l => l.Kind == "ActionCompleted").Text, Does.Contain("今日净化经验已满4"));
+        Assert.That(s.Log.Last(l => l.Kind == "FacilityDone").Text, Does.Contain("今日净化经验已满4"));
     }
 
     /// <summary>PLAN-Q166-02（反向共享）：固定等待先给 2，锅再净化 1000ml 只给到共享余量 2；锅自身按累计毫升计，不被固定等待的额度吃掉。</summary>
@@ -202,15 +216,20 @@ public class B22aTests : TestBase
         Assert.That(s.Player.DailyCounts[key], Is.EqualTo(4));
     }
 
-    /// <summary>PLAN-Q166-02：中途取消给 0（不跨批积余）；完成跨午夜按完成日额度结算。</summary>
+    /// <summary>
+    /// PLAN-Q166-02：中途取消给 0（不跨批积余）；完成跨午夜按完成日额度结算。
+    /// B61a2b 改（S10 B61a2 Q1127）：取消改为在处理中容器上「取消净化」（原取消制作行动）；完成改为放片后等 20 分钟。
+    /// </summary>
     [Test]
     public void PLAN_Q166_02_CancelZero_CompletionDayCap()
     {
         var s = WaterCamp(2);
         var cook0 = s.Skills["cooking"].Xp;
-        Start(s, ActionRequest.Craft("ex_tablet_water"));
-        Steps(s, 2);
-        Ok(E.Cancel(s));
+        var c = s.Items.Single(i => i.InstanceId == E.TabletCandidates(s).Single().InstanceId);
+        UseTablet(s, c);
+        PassMinutes(s, 10);
+        Ok(E.DoInstant(s, InstantRequest.CancelTablet(c.InstanceId)));
+        PassMinutes(s, 20);
         Assert.That(s.Skills["cooking"].Xp, Is.EqualTo(cook0), "取消 0");
         Assert.That(s.Player.DailyCounts.Keys.Any(k => k.Contains("|waterXp|")), Is.False);
 
@@ -219,46 +238,58 @@ public class B22aTests : TestBase
         t.GameMinute = At(1, 23, 50);
         t.Player.DailyCounts[WaterKey(t, GameEngine.DailyWaterXp)] = 4;
         var c0 = t.Skills["cooking"].Xp;
-        Start(t, ActionRequest.Craft("ex_tablet_water"));
-        Run(t);
+        Purify(t);
         Assert.That(Clock.Day(t.GameMinute), Is.EqualTo(2));
         Assert.That(t.Skills["cooking"].Xp - c0, Is.EqualTo(4), "按完成日剩余额度");
     }
 
-    /// <summary>PLAN-Q166-02（进行中批次）：新规则上线前已开工的固定等待（开工快照为制造）按原快照不给经验；读档后完成也不给。</summary>
+    /// <summary>
+    /// PLAN-Q166-02（进行中批次）：新规则上线前已开工的固定等待（开工快照为制造）按原快照不给经验；读档后完成也不给。
+    /// B61a2b 改：净水片不再是行动，进行中的固定等待只剩滤芯处理（Q1107 B）；原 20 份净水落地改为净水 2,000 毫升存进滤水器（Q1129 B）。
+    /// </summary>
     [Test]
     public void PLAN_Q166_02_InFlightOldSnapshot_NoXp()
     {
         var s = WaterCamp();
-        Start(s, ActionRequest.Craft("ex_tablet_water"));
+        var src = s.Items.Single(i => i.ItemId == "ration_canteen" && i.LiquidId == "dirty_water");
+        E.CreateItems(s, "filter_cartridge", 1, s.CurrentLocation);
+        var filter = E.CreateItems(s, "water_filter", 1, s.CurrentLocation).Single();
+        Start(s, ActionRequest.FilterWater(src.InstanceId, filter.InstanceId));
         s.Main!.XpSkill = "crafting";   // 旧版开工快照（rc.XpSkill 为空时记制造）
         var t = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
         var xp0 = t.Skills.Values.Sum(k => k.Xp);
         Run(t);
-        Assert.That(Count(t, "clean_water", t.CurrentLocation), Is.EqualTo(20));   // B56（W100-Q929-11）：2 升产出 20 份（原 4）
+        var tf = t.Items.Single(i => i.InstanceId == filter.InstanceId);
+        Assert.That((tf.LiquidId, tf.LiquidMl), Is.EqualTo(("clean_water", 2000)));
         Assert.That(t.Skills.Values.Sum(k => k.Xp), Is.EqualTo(xp0));
         Assert.That(t.Log.Last(l => l.Kind == "ActionCompleted").Text, Does.Contain("固定等待不给经验"));
     }
 
-    /// <summary>滤芯净水同样给（另需滤水器）；烹饪满级不再给。</summary>
+    /// <summary>
+    /// 滤芯净水同样给（另需滤水器）；烹饪满级不再给。
+    /// B61a2b 改（S10 B61a2 Q1107）：两批脏水由 40 份脏水卡改为两只满脏水的水壶，各自作来源；第二批前把滤水器里的净水倒空（有余水不能开下一批）。
+    /// </summary>
     [Test]
     public void PLAN_Q166_01_Cartridge_SameRule_MaxedNone()
     {
         var s = New();
         E.DebugLearnAllKnowledge(s);
         s.Items.RemoveAll(i => i.ItemId is "dirty_water" or "clean_water");
-        E.CreateItems(s, "dirty_water", 40, s.CurrentLocation);   // B56：两批×20（W100-Q929-11），×5 保持原 4000 毫升
+        var a = WaterCanteen(s);
+        var b = WaterCanteen(s);
         E.CreateItems(s, "filter_cartridge", 2, s.CurrentLocation);
-        E.CreateItems(s, "water_filter", 1, s.CurrentLocation);
+        var filter = E.CreateItems(s, "water_filter", 1, s.CurrentLocation).Single();
         var c0 = s.Skills["cooking"].Xp;
-        Start(s, ActionRequest.Craft("ex_cartridge_water"));
+        Start(s, ActionRequest.FilterWater(a.InstanceId));
         Run(s);
         Assert.That(s.Skills["cooking"].Xp - c0, Is.EqualTo(4));
+        filter.LiquidId = null;
+        filter.LiquidMl = 0;
         var t = s;
         t.Player.DailyCounts.Clear();
         t.Skills["cooking"].Level = 10;
         var xp = t.Skills["cooking"].Xp;
-        Start(t, ActionRequest.Craft("ex_cartridge_water"));
+        Start(t, ActionRequest.FilterWater(b.InstanceId));
         Run(t);
         Assert.That(t.Skills["cooking"].Xp, Is.EqualTo(xp));
         Assert.That(t.Log.Last(l => l.Kind == "ActionCompleted").Text, Does.Contain("已满10级"));
@@ -364,19 +395,23 @@ public class B22aTests : TestBase
     [TestCase("ex_cartridge_water")]
     public void M412_FixedWaitPreview_UsesCompletionDay(string recipe)
     {
+        // B61a2b：净水片改为放片（Q1136 A），预估读同一经验句、放片后等 20 分钟；滤芯改为指定脏水来源水壶（Q1107 B）。
         var s = WaterCamp();
+        var src = s.Items.Single(i => i.ItemId == "ration_canteen" && i.LiquidId == "dirty_water");
         E.CreateItems(s, "filter_cartridge", 1, s.CurrentLocation);
         E.CreateItems(s, "water_filter", 1, s.CurrentLocation);
+        var tablet = recipe == "ex_tablet_water";
+        IEnumerable<string> Xp() => tablet ? TabletXp(s) : E.Preview(s, ActionRequest.FilterWater(src.InstanceId)).XpGains;
         s.GameMinute = At(1, 23, 30);
         s.Player.DailyCounts[WaterKey(s, GameEngine.DailyWaterXp)] = 4;
-        Assert.That(E.Preview(s, ActionRequest.Craft(recipe)).XpGains, Has.Some.Contains("今日净化经验已满4"), "23:30 开工 23:50 完成：同日已满");
+        Assert.That(Xp(), Has.Some.Contains("今日净化经验已满4"), "23:30 开工 23:50 完成：同日已满");
         s.GameMinute = At(1, 23, 55);
-        var xp = E.Preview(s, ActionRequest.Craft(recipe)).XpGains;
+        var xp = Xp().ToList();
         Assert.That(xp, Has.Some.Contains("烹饪经验+4").And.Some.Contains("按完成日第2日额度"));
         Assert.That(xp, Has.None.Contains("已满"));
         var c0 = s.Skills["cooking"].Xp;
-        Start(s, ActionRequest.Craft(recipe));
-        Run(s);
+        if (tablet) Purify(s);
+        else { Start(s, ActionRequest.FilterWater(src.InstanceId)); Run(s); }
         Assert.That(s.Skills["cooking"].Xp - c0, Is.EqualTo(4), "预估与实际一致");
     }
 

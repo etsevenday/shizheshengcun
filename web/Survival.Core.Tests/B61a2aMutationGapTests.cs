@@ -367,28 +367,25 @@ public class B61a2aMutationGapTests : TestBase
     }
 
     /// <summary>
-    /// Q1108／Q1177（Q596 同伴水卡沿原转到工作地面）：本人没水，林昭水卡 2 份＋瓶 500 → 报价先同伴水卡 2、再瓶只补缺口 3 份；
-    /// 开工把 2 份水卡转到工作地面预留，瓶只按毫升预留 300；完成后水卡用掉、瓶余 200 仍在林昭身上。
+    /// Q1108／Q1177：本人没水，林昭瓶 500 → 报价只从瓶取 5 份；开工瓶只按毫升预留 500、不移到工作地面；完成后瓶空、仍在林昭身上。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡）：原起点另有林昭 2 份净水卡且先用（Q596 转到工作地面，过渡期开发假设），水卡撤除后去掉；
+    /// 报价由（水卡 2、瓶 3）改为（瓶 5），瓶预留 300→500、终值 200→0。
     /// </summary>
     [Test]
-    public void CompanionWater_CardsThenContainer()
+    public void CompanionWater_ContainerOnly_StaysWithCompanion()
     {
         var s = Party();
         E.CreateItems(s, "salt", 1, s.Ground);
-        E.CreateItems(s, Clean, 2, Bag(Lin));
         var bottle = Make(s, Bottle, Bag(Lin), Clean, 500);
         var q = E.CraftCompanionQuote(s, E.Recipe("make_saline"), 1, true);
-        Assert.That(q.Takes.Select(t => (t.ItemId, t.FromContainer, t.Count)), Is.EqualTo(new[] { (Clean, false, 2), (Clean, true, 3) }));
-        Assert.That(E.CraftWaterLines(s, E.Recipe("make_saline"), 1, q), Is.EqualTo(new[] { "瓶装净水（林昭随身）取300毫升" }));
+        Assert.That(q.Takes.Select(t => (t.ItemId, t.FromContainer, t.Count)), Is.EqualTo(new[] { (Clean, true, 5) }));
+        Assert.That(E.CraftWaterLines(s, E.Recipe("make_saline"), 1, q), Is.EqualTo(new[] { "瓶装净水（林昭随身）取500毫升" }));
         var res = E.Start(s, new ActionRequest { Type = ActionType.Craft, TargetId = "make_saline", UseCompanions = true, SupplyKey = q.Key });
         Assert.That(res.Ok, Is.True, res.Reason);
-        var id = res.ActionId!.Value;
-        Assert.That(s.Items.Where(i => i.ItemId == Clean && i.ReservedBy == id && i.Owner == s.Ground).Sum(i => i.Count), Is.EqualTo(2), "同伴水卡转到工作地面预留");
-        Assert.That(Count(s, Clean, Bag(Lin)), Is.EqualTo(0));
-        Assert.That(E.ContainerHeldMl(s, bottle), Is.EqualTo(300));
+        Assert.That(E.ContainerHeldMl(s, bottle), Is.EqualTo(500));
+        Assert.That(bottle.Owner, Is.EqualTo(Bag(Lin)), "瓶不移到工作地面");
         Run(s);
-        Assert.That((bottle.LiquidMl, bottle.Owner), Is.EqualTo((200, Bag(Lin))));
-        Assert.That(Count(s, Clean), Is.EqualTo(0));
+        Assert.That((bottle.LiquidMl, bottle.Owner), Is.EqualTo((0, Bag(Lin))));
         Assert.That(Count(s, "saline"), Is.EqualTo(1));
     }
 
@@ -418,15 +415,19 @@ public class B61a2aMutationGapTests : TestBase
         Assert.That(t.LiquidMl, Is.EqualTo(500));
     }
 
-    /// <summary>Q1108「锅水不计」：手工配方的可用份数不算离火锅里的净水；固定净水台（Q1110）算离火锅、算地面水卡。</summary>
+    /// <summary>
+    /// Q1108「锅水不计」：手工配方的可用份数不算离火锅里的净水；固定净水台（Q1110）算离火锅。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡）：原「地面 3 份脏水卡也算」改为地面 300 毫升脏水的水瓶（同算 3 份）；另验散落水卡不再计入（7 不变）。
+    /// </summary>
     [Test]
-    public void RecipeOwnCount_PotOnlyForStation_GroundCardsCount()
+    public void RecipeOwnCount_PotOnlyForStation_GroundBottleCounts()
     {
         var s = Medical();
         PotWith(s, ItemInstance.Carried, Clean, 5);
         Assert.That(E.RecipeOwnCount(s, E.Recipe("make_saline"), Clean), Is.EqualTo(0));
         PotWith(s, ItemInstance.Carried, Dirty, 4);
-        E.CreateItems(s, Dirty, 3, s.Ground);
+        Make(s, Bottle, s.Ground, Dirty, 300);
+        E.CreateItems(s, Dirty, 3, s.Ground);   // 散落水卡（不再产生；只验不计）
         Assert.That(E.RecipeOwnCount(s, E.Recipe(StationRecipe), Dirty), Is.EqualTo(7));
     }
 
@@ -532,25 +533,28 @@ public class B61a2aMutationGapTests : TestBase
     }
 
     /// <summary>
-    /// Q1110：地面水卡先用，只从容器补缺口——水卡 13 份＋随身两瓶各 500：来源行 500、200；同量按实例号，先扣第一瓶。恰好 100 毫升的瓶也能供。
+    /// Q1110：同量按实例号，先扣第一瓶；恰好 100 毫升的瓶也能供。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡）：原起点用地面 13 份／19 份脏水卡先用、只从容器补缺口（过渡期开发假设），水卡撤除后改为地面 1,300 毫升／1,900 毫升的分量水壶。
+    /// 第一段来源行：随身两瓶先于地面（Q1108 顺序）、同量按实例号 → 瓶 500、瓶 500、地面壶 1,000（原「瓶 500、瓶 200」，两瓶终值 0、300 → 0、0）；
+    /// 第二段：随身没有，地面壶 1,900 与 100 毫升的瓶同处，余水少的瓶先用（候选顺序瓶在前，原只列那只瓶）。
     /// </summary>
     [Test]
-    public void StationFeed_CardsFirst_TieByInstance_Exact100()
+    public void StationFeed_TieByInstance_Exact100()
     {
         var s = Workshop();
         E.CreateItems(s, "filter_media", 1, s.Ground);
-        E.CreateItems(s, Dirty, 13, s.Ground);
+        var jug = Make(s, Canteen, s.Ground, Dirty, 1300);
         var a = Make(s, Bottle, ItemInstance.Carried, Dirty, 500);
         var b = Make(s, Bottle, ItemInstance.Carried, Dirty, 500);
-        Assert.That(E.StationWaterLines(s, E.Recipe(StationRecipe), 1), Is.EqualTo(new[] { "瓶装脏水（随身）取500毫升", "瓶装脏水（随身）取200毫升" }));
+        Assert.That(E.StationWaterLines(s, E.Recipe(StationRecipe), 1), Is.EqualTo(new[] { "瓶装脏水（随身）取500毫升", "瓶装脏水（随身）取500毫升", "分量水壶（地面）取1000毫升" }));
         Ok(E.StartStationBatch(s, StationRecipe, "w"));
-        Assert.That((a.LiquidMl, b.LiquidMl), Is.EqualTo((0, 300)));
+        Assert.That((a.LiquidMl, b.LiquidMl, jug.LiquidMl), Is.EqualTo((0, 0, 300)));
 
         var t = Workshop();
         E.CreateItems(t, "filter_media", 1, t.Ground);
-        E.CreateItems(t, Dirty, 19, t.Ground);
+        Make(t, Canteen, t.Ground, Dirty, 1900);
         var one = Make(t, Bottle, t.Ground, Dirty, 100);
-        Assert.That(E.StationWaterContainers(t, Dirty).Select(c => c.InstanceId), Is.EqualTo(new[] { one.InstanceId }));
+        Assert.That(E.StationWaterContainers(t, Dirty).First().InstanceId, Is.EqualTo(one.InstanceId), "余水少的先用");
         Ok(E.StartStationBatch(t, StationRecipe, "w"));
         Assert.That(one.LiquidMl, Is.EqualTo(0));
     }
@@ -567,10 +571,11 @@ public class B61a2aMutationGapTests : TestBase
     }
 
     /// <summary>
-    /// Q1141：补投后本格的水由余水 1,500 与新补 500 两堆组成，格内水行按合计写「脏水2000毫升」；补投预览只列非水余料与水卡部分（「先用余料滤材×1，再从随身与当前地面取脏水×5」）。
+    /// Q1141：补投后本格的水由余水 1,500 与新补 500 两堆组成，格内水行按合计写「脏水2000毫升」；补投预览只列非水余料（容器补的水另列来源行）。
+    /// B61a2b 改（S10 B61a Q1053 撤水卡）：原先验地面 10 份脏水卡时写「…，再从随身与当前地面取脏水×5」，水卡撤除后这一分句不再出现；改验散落水卡也不写进这句。
     /// </summary>
     [Test]
-    public void StationRefill_RowSumsStacks_RefillTextCardsOnly()
+    public void StationRefill_RowSumsStacks_RefillTextNoWater()
     {
         var s = Workshop();
         var b = OneBatch(s, "w");
@@ -578,7 +583,7 @@ public class B61a2aMutationGapTests : TestBase
         s.Items.RemoveAll(i => i.ItemId == Bottle);
         E.CreateItems(s, Dirty, 10, s.Ground);
         var rc = E.Recipe(StationRecipe);
-        Assert.That(E.StationRefillText(s, rc, 1), Is.EqualTo("先用余料滤材×1，再从随身与当前地面取脏水×5"));
+        Assert.That(E.StationRefillText(s, rc, 1), Is.EqualTo("先用余料滤材×1"), "散落水卡不再计入");
         s.Items.RemoveAll(i => i.ItemId == Dirty && i.Owner == s.Ground);
         Make(s, Canteen, s.Ground, Dirty, 1000);
         Assert.That(E.StationRefillText(s, rc, 1), Is.EqualTo("先用余料滤材×1"), "容器补的水不写进这句（另列来源行）");

@@ -447,7 +447,7 @@ public class B59bTests : TestBase
         var carried = Make(s, "berry", 1, ItemInstance.Carried, u + 300);
 
         var m = SaveSerializer.Deserialize(AsSchema(s, "58"), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("63"));   // B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
+        Assert.That(m.SchemaVersion, Is.EqualTo("64"));   // B57b 改期望：存档升 60（59→60 进行中建造迁成工地，SaveMigrator.From59To60；S09 文首 Q935 B）：原 "59"；B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
         (int? E, int? R) Of(GameState g, ItemInstance i) { var x = g.Items.Single(y => y.InstanceId == i.InstanceId); return (x.ExpiresAt, x.ShelfPausedMinutes); }
         Assert.That(Of(m, resBerry), Is.EqualTo(((int?)null, (int?)100)), "余料位 R＝旧E−U，截止暂空");
         Assert.That(Of(m, stopMeat), Is.EqualTo(((int?)null, (int?)50)), "停止位原料同样冻结");
