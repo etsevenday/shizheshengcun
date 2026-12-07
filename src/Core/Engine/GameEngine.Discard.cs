@@ -181,8 +181,8 @@ namespace Survival.Core.Engine
             if (i.InContainer && IsPotAux(s, i)) return true;
             // B51c2b（S11 §Q924 B）：余料位／余料条目里的余料已不在加工中
             if (ItemInstance.TryDrying(i.Owner, out var place, out var slot) && DryingSlotAt(s, place, slot) is DryingSlot b && b.Status != DryingSlot.Done && b.Status != DryingSlot.Residual) return true;
-            if (AllFacilityStates(s).Any(x => x.Fac.StationBatches.Any(sb => !sb.Residual && sb.InputInstanceIds.Contains(i.InstanceId)))) return true;
-            if (ItemInstance.TryStation(i.Owner, out var splace, out var sbid) && StationBatchAt(s, splace, sbid) is { Residual: false }) return true;   // B51c2a1：设施批内原料
+            if (AllFacilityStates(s).Any(x => x.Fac.StationBatches.Any(sb => IsProcessing(sb) && sb.InputInstanceIds.Contains(i.InstanceId)))) return true;
+            if (ItemInstance.TryStation(i.Owner, out var splace, out var sbid) && StationBatchAt(s, splace, sbid) is StationBatch psb && IsProcessing(psb)) return true;   // B51c2a1：设施批内原料
             if (IsPot(i)) return PotContents(s, i.InstanceId).Any(c => DiscardProcessing(s, c));
             return false;
         }
@@ -297,6 +297,7 @@ namespace Survival.Core.Engine
                 var unit = liquid != null ? _items[liquid].UnitVolumeMl ?? cfg.TransferMl : cfg.TransferMl;
                 var total = liquid != null ? c.LiquidMl : 0;
                 if (DiscardProcessing(s, c)) whys.Add(DiscardCopy.Processing);
+                if (ContainerHeldMl(s, c) > 0) whys.Add(DiscardCopy.Busy);   // B61a2a（Q1108）：有配方预留的水时整只占用
                 if (DiscardOccupied(s, c)) whys.Add(DiscardCopy.Busy);
                 if (c.LoanSlot != null || !DiscardOwnerAllowed(s, c) || c.IsWorn) whys.Add(DiscardCopy.NoPermission);
                 if (whys.Count == 0 && total <= 0) whys.Add(DiscardCopy.NoWater);

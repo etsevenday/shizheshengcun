@@ -523,14 +523,17 @@ namespace Survival.Core.Engine
                     // 不足「燃料不足，先添加{燃料名}。」（Q905 B／Q940 A 燃料独立拦开工），不从随身／地面暗补
                     // B35a2b（S14 Q596）：已授权同伴供料时，本人随身＋当前地面仍缺的部分须由合格同伴补齐全部缺口，签名与所见不同整次拒
                     // 「材料来源已变化，请重新确认。」；未授权沿原缺料原因
+                    // B61a2a（S10 Q1108／Q1177）：配方净水另从本人随身、当前地面与已授权同伴的瓶、壶自动凑（只扣液体）；不足写「净水不足（{有}/{需}毫升）。」
                     if (CompanionSupplyCheck(s, r.UseCompanions, r.SupplyKey,
-                            rc.Inputs.Select(kv => (kv.Key, kv.Value * batch, AvailableCount(s, kv.Key, true))), out var coTakes) is string coWhy) return coWhy;
+                            rc.Inputs.Select(kv => (kv.Key, kv.Value * batch, CraftOwnCount(s, kv.Key))), out var coTakes, true) is string coWhy) return coWhy;
                     plan.CompanionTakes = coTakes;
                     foreach (var kv in rc.Inputs)
                     {
-                        var have = AvailableCount(s, kv.Key, true) + coTakes.Where(t => t.ItemId == kv.Key).Sum(t => t.Count);
+                        var have = CraftOwnCount(s, kv.Key) + coTakes.Where(t => t.ItemId == kv.Key).Sum(t => t.Count);
                         var need = kv.Value * batch;
-                        if (have < need) return $"缺少{ItemName(kv.Key)}（{have}/{need}）";
+                        if (have < need)
+                            return IsCraftWater(kv.Key) ? CraftWaterCopy.ShortText(have * WaterUnitMl(kv.Key), need * WaterUnitMl(kv.Key)) : $"缺少{ItemName(kv.Key)}（{have}/{need}）";
+                        if (IsCraftWater(kv.Key)) plan.Notes.AddRange(CraftWaterPlan(s, need, coTakes).Select(t => t.Text));
                     }
                     if (StationFuelShort(s, rc, batch) is string fuelLack) return fuelLack;
                     // BM5b2（S06／S08 Q606）：取消手工指定材料批次，旧请求里的 PreferredInstanceIds 一律忽略，按同一合格来源级内早到期自动配够
@@ -977,7 +980,9 @@ namespace Survival.Core.Engine
                     {
                         // B35a2b（Q596）：先本人随身与当前地面，同伴只补缺口——同伴那份转到本次工作地点及区域的地面并立即按本行动预留
                         foreach (var kv in rc.Inputs)
-                            a.ReservedItemIds.AddRange(ReserveWithCompanions(s, kv.Key, kv.Value * p.Batch, a.ActionId, p.CompanionTakes));
+                            a.ReservedItemIds.AddRange(IsCraftWater(kv.Key)
+                                ? ReserveCraftWater(s, a, kv.Value * p.Batch, p.CompanionTakes)   // B61a2a（Q1108／Q1177）：瓶壶只按毫升预留
+                                : ReserveWithCompanions(s, kv.Key, kv.Value * p.Batch, a.ActionId, p.CompanionTakes));
                         HoldStationFuel(s, rc, p.Batch, a.ActionId);   // B35a2a（Q799）：本座燃料库存按本行动预留，完成一次核销、退出只解锁
                     }
                     foreach (var c in p.Catalysts) a.LockedItemIds.Add(c.InstanceId);

@@ -127,7 +127,9 @@ public class B17StationTests : TestBase
         Ok(E.ExitSafehouse(s));
         Assert.That(E.StationBatchesHere(s, "water_station"), Is.Empty);
         AdvanceTo(s, t0 + 30);
-        Assert.That(Sum(s, "clean_water", "safehouseFloor:sh_camp"), Is.EqualTo(20));   // B56（W100-Q929-11）：一批 2 升＝20 份（原 4）
+        // B61a2a 改期望（S10 B61a「完成后净水留在该批的成品槽，占原批位置」、B61a-01）：原断言屋内地面净水卡×20；现留在本批成品格 2000 毫升、地面没有
+        Assert.That(Sum(s, "clean_water", "safehouseFloor:sh_camp"), Is.EqualTo(0));
+        Assert.That(E.StationWaterMl(s, "safehouseFloor:sh_camp", "water_station", "clean_water"), Is.EqualTo(2000));
         Assert.That(Sum(s, "dirty_water") + Sum(s, "filter_media"), Is.EqualTo(0));
     }
 }

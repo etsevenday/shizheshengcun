@@ -102,6 +102,8 @@ namespace Survival.Core.Engine
         public string? FacilityItemTakeBlocked(GameState s, ItemInstance i, int count, string zone)
         {
             if (FacilityItemGate(s, i) is string gate) return gate;
+            // B61a2a（S10 Q1111／Q1112）：净水台格内的水不再取成水卡落随身或地面，只能用容器接（StationWater 的「取出」选容器）
+            if (i.InStation && IsWaterItem(i.ItemId)) return DrawWaterCopy.NeedContainer;
             if (zone != ItemInstance.Carried && zone != s.Ground) return "只能取到随身或当前地面";
             if (count < 1) return "数量无效";
             var set = FacilityItemTakeSet(s, i);
@@ -189,7 +191,7 @@ namespace Survival.Core.Engine
             var fac = FacOf(s, place)!;
             var b = StationBatchAt(s, place, batchId);
             if (b == null) return;
-            if (!b.Residual)
+            if (IsProcessing(b))
             {
                 ReleaseStationFuel(s, b);
                 b.Residual = true;
@@ -210,6 +212,7 @@ namespace Survival.Core.Engine
                 DropTargetKind.Card => dst.Id.Split('|')[0],
                 _ => null,
             };
+            if (head.InStation && IsWaterItem(head.ItemId)) return DropIntent.Quiet();   // B61a2a：格内的水拖到随身／地面静默（只能用容器接）
             if (zone == null) return DropIntent.No(Unsupported);
             if (zone != ItemInstance.Carried && zone != s.Ground) return DropIntent.No("只能放到随身或当前地面");
             if (FacilityItemTakeBlocked(s, head, 1, zone) is string why) return DropIntent.No(why);

@@ -210,7 +210,7 @@ namespace Survival.Core.Engine
             foreach (var kv in rc.Inputs)
             {
                 var need = kv.Value * Math.Max(1, batch);
-                var have = AvailableCount(s, kv.Key, true);
+                var have = RecipeOwnCount(s, rc, kv.Key);   // B61a2a（Q1108／Q1110）：配方净水、净水台脏水含容器里的水
                 if (have >= need) continue;
                 list.Add(("材料缺口", $"{ItemName(kv.Key)}缺{need - have}（现有{have}/需{need}）", kv.Key));
                 var src = ItemSources(s, kv.Key);

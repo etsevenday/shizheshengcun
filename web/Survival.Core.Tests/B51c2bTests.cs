@@ -811,7 +811,10 @@ public class B51c2bTests : TestBase
         Assert.That(E.StationRefillText(w, rc, 2), Is.EqualTo("先用余料黏土×2，再从随身与当前地面取黏土×2"));   // B35a2a 改期望（S14 Q799）：原「…取黏土×2、木炭×2」
     }
 
-    /// <summary>净水台（无燃料）余料已齐：预览只写「先用余料脏水×20、滤材×1」，不接补足来源。</summary>
+    /// <summary>
+    /// 净水台（无燃料）余料已齐：预览只写「先用余料滤材×1」，不接补足来源。B61a2a 改期望（S10／S11 Q1141「预览列出复用的毫升数及各补水来源与数量」）：
+    /// 原「先用余料脏水×20、滤材×1」，原格脏水改由 StationWaterLines 单列「原格余水2000毫升」（暂用）。
+    /// </summary>
     [Test]
     public void MT_StationRefillText_NothingMore()
     {
@@ -826,7 +829,8 @@ public class B51c2bTests : TestBase
         E.FacOf(s, s.Ground)!.StationBatches.Add(b);
         MakeIn(s, "dirty_water", 20, ItemInstance.StationOwner(s.Ground, b.BatchId));
         MakeIn(s, "filter_media", 1, ItemInstance.StationOwner(s.Ground, b.BatchId));
-        Assert.That(E.StationRefillText(s, rc, 1), Is.EqualTo("先用余料脏水×20、滤材×1"));
+        Assert.That(E.StationRefillText(s, rc, 1), Is.EqualTo("先用余料滤材×1"));
+        Assert.That(E.StationWaterLines(s, rc, 1), Is.EqualTo(new[] { "原格余水2000毫升" }));
     }
 
     /// <summary>

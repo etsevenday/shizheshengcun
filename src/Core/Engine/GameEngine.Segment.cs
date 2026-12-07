@@ -609,6 +609,7 @@ namespace Survival.Core.Engine
                     }
                     foreach (var id in a.ReservedItemIds) s.Items.RemoveAll(i => i.InstanceId == id);
                     a.ReservedItemIds.Clear();
+                    ConsumeWaterHolds(s, a);   // B61a2a（Q1108／Q1177）：瓶壶只扣本单预留的毫升，容器留原处
                     ConsumeStationFuelHolds(s, a.ActionId);   // B35a2a（Q799）：本座燃料预留完成时一次核销
                     if (a.SiteId is int doneSite) RemoveSite(s, doneSite);   // B57b（Q980-02）：只核销本工地材料、移除这处工地
                     var made = new List<string>();

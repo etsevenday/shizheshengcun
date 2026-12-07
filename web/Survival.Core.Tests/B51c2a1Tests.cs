@@ -73,6 +73,13 @@ public class B51c2a1Tests : TestBase
     private ActionResult TakeAllNow(GameState s, string station, string? req = null) =>
         E.TakeAll(s, s.Ground, station, E.StationTakeStamp(s, s.Ground, station), req);
 
+    /// <summary>B61a2a 起点：当前地面一只空分量水壶（2000 毫升，接净水台取出的水用；S10 Q1111／Q1112）。</summary>
+    private ItemInstance Box(GameState s) => E.CreateItems(s, "ration_canteen", 1, s.Ground).Single();
+
+    /// <summary>B61a2a：取出这一批并把批内的水接进 box（S10 Q1111）。</summary>
+    private ActionResult TakeBatchInto(GameState s, StationBatch b, ItemInstance box, string? req = null) =>
+        E.TakeStationBatch(s, s.Ground, b.StationId, b.BatchId, E.StationTakeStamp(s, s.Ground, b.StationId, b.BatchId), req, box.InstanceId);
+
     // ───────────── Q872 B：原料真入设施、燃料仍地面预留（Q921 过渡） ─────────────
 
     /// <summary>
@@ -108,9 +115,12 @@ public class B51c2a1Tests : TestBase
         Ok(E.StartStationBatch(s, Water, "w"));
         var b = Batches(s, "water_station").Single();
         var dirty = E.StationBatchInputs(s, s.Ground, b).Single(i => i.ItemId == "dirty_water");
+        var filter = E.StationBatchInputs(s, s.Ground, b).Single(i => i.ItemId == "filter_media");
         Assert.That(E.WherePath(s, dirty), Is.EqualTo("临时营地／固定净水台"));   // 02 Q1007 A：{区域}／{设施名}（区名 camp＝临时营地，设施名 water_station＝固定净水台）
         Ok(TakeBatch(s, b));
-        Assert.That(E.WherePath(s, dirty), Is.Not.EqualTo("临时营地／固定净水台"), "取出后不再是设施位置");
+        // B61a2a 改期望（S10 Q1111：没选容器时脏水留在原批格）：原断言取出后脏水不再是设施位置；现改看回地面的滤材，脏水仍在设施里
+        Assert.That(E.WherePath(s, filter), Is.Not.EqualTo("临时营地／固定净水台"), "取出后不再是设施位置");
+        Assert.That(E.WherePath(s, dirty), Is.EqualTo("临时营地／固定净水台"), "没接走的脏水留格");
     }
 
     // ───────────── Q870 B：每批取出 ─────────────
@@ -132,18 +142,20 @@ public class B51c2a1Tests : TestBase
         Assert.That(q.Select(b => b.DoneMinutes), Is.EqualTo(new[] { 10, 0, 0 }));
         var keep = new[] { q[0].BatchId, q[2].BatchId };
         var now = s.GameMinute;
-        Ok(TakeBatch(s, q[1], "t1"));
+        var box = Box(s);
+        Ok(TakeBatchInto(s, q[1], box, "t1"));   // B61a2a（S10 Q1111）：脏水用所选空水壶接回
         Assert.That(s.GameMinute, Is.EqualTo(now), "0 分钟");
         Assert.That(s.Main, Is.Null, "不开行动");
         var left = Batches(s, "water_station");
         Assert.That(left.Select(b => (b.BatchId, b.DoneMinutes)), Is.EqualTo(new[] { (keep[0], 10), (keep[1], 0) }), "其他批不动、进度保留");
         Assert.That(BatchBound(s, q[1].BatchId), Is.Empty, "该批原料已全部离开设施");
-        Assert.That((GroundSum(s, "dirty_water"), GroundSum(s, "filter_media")), Is.EqualTo((20, 1)), "配方脏水20＋滤材1回地面");   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 (4, 1)
+        // B61a2a 改期望（S10 Q1111）：原断言脏水×20 回地面；现脏水 2000 毫升进所选水壶、地面没有水卡，滤材沿原回地面
+        Assert.That((GroundSum(s, "dirty_water"), GroundSum(s, "filter_media"), box.LiquidMl), Is.EqualTo((0, 1, 2000)), "脏水进水壶、滤材1回地面");
         Assert.That(s.Items.Where(i => i.Owner == s.Ground && i.ItemId is "dirty_water" or "filter_media").All(i => i.ReservedBy == null), Is.True, "回地面后解锁");
         Assert.That(Sum(s, "clean_water"), Is.EqualTo(0), "没有产物");
         Assert.That(s.Skills["crafting"].Xp, Is.EqualTo(0), "没有经验");
-        // S11 Q876 B：「已取出至{地点}地面：{物品清单}。」名×数、顿号；Q878 不接「已中止…」尾句；Q882 不接保质句
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：脏水×20、滤材×1。"));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原「脏水×4」
+        // S11 Q876 B：「已取出至{地点}地面：{物品清单}。」名×数、顿号；Q878 不接「已中止…」尾句；Q882 不接保质句；B61a2a 接「{水种}{毫升}毫升装入{容器名}。」（暂用）
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：滤材×1。脏水2000毫升装入分量水壶。"));
 
         AdvanceTo(s, t0 + 40);
         Assert.That(Sum(s, "clean_water"), Is.EqualTo(40), "其余两批照常完成（配方净水20×2）");   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 8
@@ -177,7 +189,7 @@ public class B51c2a1Tests : TestBase
         Ok(E.StartStationBatch(s, Water, "w", 2));
         var q = Batches(s, "water_station");
         var stamp = E.StationTakeStamp(s, s.Ground, "water_station", q[0].BatchId);
-        Ok(E.TakeStationBatch(s, s.Ground, "water_station", q[0].BatchId, stamp, "a"));
+        Ok(E.TakeStationBatch(s, s.Ground, "water_station", q[0].BatchId, stamp, "a", Box(s).InstanceId));   // B61a2a（Q1111）：脏水接进空水壶，这一批取空即结束
         var logs = s.Log.Count;
         var r = E.TakeStationBatch(s, s.Ground, "water_station", q[0].BatchId, stamp, "b");
         Assert.That((r.Ok, r.Reason), Is.EqualTo((false, "物品已变，请重选。")));
@@ -204,16 +216,21 @@ public class B51c2a1Tests : TestBase
         AdvanceTo(s, t0 + 20);
         Assert.That(E.TakeAllBlocked(s, s.Ground, "water_station"), Is.Null);
         var now = s.GameMinute;
-        Ok(TakeAllNow(s, "water_station", "all"));
+        // B61a2a 改期望（S10 Q1112／Q1178「每种水一次只选一只合法容器，同种水按批格从上到下接至容器可接量用完，未接走的留在原格」）：
+        // 原断言两批脏水×40 合堆回地面、设施取空；现脏水只选一只 2000 毫升空水壶，接尽上格 2000 毫升，下格 2000 毫升留格成余料条目，滤材×2 照原回地面
+        var box = Box(s);
+        var picks = new Dictionary<string, int?> { ["dirty_water"] = box.InstanceId };
+        var q = Batches(s, "water_station");
+        Ok(E.TakeAll(s, s.Ground, "water_station", E.StationTakeStamp(s, s.Ground, "water_station"), "all", picks));
         Assert.That(s.GameMinute, Is.EqualTo(now), "0 分钟");
-        Assert.That(Batches(s, "water_station"), Is.Empty);
+        Assert.That(Batches(s, "water_station").Select(b => (b.BatchId, b.Residual)), Is.EqualTo(new[] { (q[1].BatchId, true) }), "上格取空释放，下格留水成余料");
+        Assert.That(E.StationWaterMl(s, s.Ground, "water_station", "dirty_water"), Is.EqualTo(2000));
         Assert.That(Batches(s, "kiln").Select(b => b.DoneMinutes), Is.EqualTo(new[] { 20 }), "陶窑那批不动");
-        Assert.That((GroundSum(s, "dirty_water"), GroundSum(s, "filter_media")), Is.EqualTo((40, 2)));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 (8, 2)
-        Assert.That(s.Items.Where(i => i.Owner == s.Ground && i.ItemId == "dirty_water").ToList(), Has.Count.EqualTo(1), "回地面后合堆");
+        Assert.That((GroundSum(s, "dirty_water"), GroundSum(s, "filter_media"), box.LiquidMl), Is.EqualTo((0, 2, 2000)));
         Assert.That((Sum(s, "clean_water"), s.Skills["crafting"].Xp), Is.EqualTo((0, 0)));
-        // S11 Q876 B：同名按真实移出量合为「名×数」，顿号连接
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：脏水×40、滤材×2。"));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原「脏水×8」
-        Assert.That(E.TakeAllBlocked(s, s.Ground, "water_station"), Is.EqualTo("没有可取出的物品。"), "取完后空了");
+        // S11 Q876 B：同名按真实移出量合为「名×数」，顿号连接；B61a2a 接「{水种}{毫升}毫升装入{容器名}。」（暂用）
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：滤材×2。脏水2000毫升装入分量水壶。"));
+        Assert.That(E.TakeAllBlocked(s, s.Ground, "water_station"), Is.Null, "格里还有水，可再次「全部取出」");
     }
 
     /// <summary>逐字稿 B51 表：设施里没有可取出的物品时「全部取出」拒「没有可取出的物品。」，不写日志；有批时可取（配对）。</summary>
@@ -245,7 +262,9 @@ public class B51c2a1Tests : TestBase
         Assert.That(Batches(s, "water_station"), Has.Count.EqualTo(2));
         Assert.That(GroundSum(s, "dirty_water"), Is.EqualTo(0), "一样不动");
         Ok(TakeAllNow(s, "water_station", "new"));
-        Assert.That(GroundSum(s, "dirty_water"), Is.EqualTo(40));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 8
+        // B61a2a 改期望（S10 Q1112：没选接水容器时水留在原格，别的原料照原取出）：原断言脏水×40 回地面
+        Assert.That((GroundSum(s, "dirty_water"), GroundSum(s, "filter_media")), Is.EqualTo((0, 2)));
+        Assert.That(E.StationWaterMl(s, s.Ground, "water_station", "dirty_water"), Is.EqualTo(4000));
     }
 
     /// <summary>B51-Q778-04：同一请求号只生效一次——重复提交返回重复、不再动别的批。</summary>
@@ -337,10 +356,13 @@ public class B51c2a1Tests : TestBase
         s.Items.RemoveAll(i => i.ItemId == "filter_media" && i.Owner == ItemInstance.StationOwner(s.Ground, q[1].BatchId));   // 起点：第二批丢了滤材
         AdvanceTo(s, t0 + 30);
         Assert.That(Sum(s, "clean_water"), Is.EqualTo(20), "第一批照常完成");   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 4
-        Assert.That(BatchBound(s, q[0].BatchId), Is.Empty, "完成批原料已核销");
-        Assert.That(s.Items.Any(i => i.InStation), Is.False, "设施里不留原料");
-        Assert.That(GroundSum(s, "dirty_water"), Is.EqualTo(20), "失败批剩下的脏水回地面");   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 4
-        Assert.That(s.Items.Where(i => i.ItemId == "dirty_water").All(i => i.ReservedBy == null && i.Owner == s.Ground), Is.True);
+        // B61a2a 改期望（S10 B61a「净水留在该批的成品槽」、Q1111「批次自行中止时，仍可取回的脏水同样留在原格等人接」）：
+        // 原断言完成批原料核销后设施里不留物品、失败批脏水×20 回地面；现完成批只剩成品净水 2000 毫升，失败批的脏水 2000 毫升留格成余料条目
+        Assert.That(BatchBound(s, q[0].BatchId).Select(i => (i.ItemId, i.Count)), Is.EqualTo(new[] { ("clean_water", 20) }), "完成批原料已核销，只留成品净水");
+        Assert.That((q[0].Finished, q[1].Residual), Is.EqualTo((true, true)));
+        Assert.That(BatchBound(s, q[1].BatchId).Select(i => (i.ItemId, i.Count)), Is.EqualTo(new[] { ("dirty_water", 20) }), "失败批剩下的脏水留格");
+        Assert.That(GroundSum(s, "dirty_water"), Is.EqualTo(0));
+        Assert.That(s.Items.Where(i => i.ItemId == "dirty_water").All(i => i.ReservedBy == null), Is.True);
         Assert.That(s.Log.Any(l => l.Text == "临时营地固定净水台：原料不全，这一批没有产物，剩下的原料已解锁。"), Is.True);   // B17 原失败句，{区}{设施}
     }
 
@@ -551,8 +573,9 @@ public class B51c2a1Tests : TestBase
     public void MT_StationBatchSummary_Text()
     {
         // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原「脏水×4、滤材×1 → 净水×4」
+        // B61a2a 改期望（S10 B61a「完成后净水留在该批的成品槽」；落点句暂用）：原「完成后放在本区地面」，产物是水的改「完成后留在本批成品格」；陶窑不变
         Assert.That(E.StationBatchSummary(Cfg.Recipes.Single(r => r.Id == Water)),
-            Is.EqualTo("脏水×20、滤材×1 → 净水×20，被动30世界分钟（不占行动，离开也继续），完成后放在本区地面；取出退回原料，时间不退"));
+            Is.EqualTo("脏水×20、滤材×1 → 净水×20，被动30世界分钟（不占行动，离开也继续），完成后留在本批成品格；取出退回原料，时间不退"));
         Assert.That(E.StationBatchSummary(Cfg.Recipes.Single(r => r.Id == Kiln)),
             Is.EqualTo("黏土×2＋燃料木炭×1 → 陶壳×2，被动60世界分钟（不占行动，离开也继续），完成后放在本区地面；取出退回原料，时间不退"));
     }
@@ -585,8 +608,9 @@ public class B51c2a1Tests : TestBase
         var r = E.TakeStationBatch(s, s.Ground, "water_station", b.BatchId, stamp, "x");
         Assert.That((r.Ok, r.Reason), Is.EqualTo((false, "物品已变，请重选。")));
         Assert.That(BatchBound(s, b.BatchId).Sum(i => i.Count), Is.EqualTo(4), "一样不动（脏水3＋滤材1）");
-        Ok(TakeBatch(s, b, "y"));
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：脏水×3、滤材×1。"));   // S11 Q876 B
+        Ok(TakeBatchInto(s, b, Box(s), "y"));
+        // S11 Q876 B；B61a2a 改期望（S10 Q1111：脏水用所选容器接回）：原「脏水×3、滤材×1」回地面，现按真实 300 毫升接进水壶
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：滤材×1。脏水300毫升装入分量水壶。"));
     }
 
     /// <summary>批已结束后即使用此刻重算的戳再取，仍拒「物品已变，请重选。」（批不在），不报「没有可取出的物品。」。</summary>
@@ -597,7 +621,7 @@ public class B51c2a1Tests : TestBase
         WaterInputs(s, 1);
         Ok(E.StartStationBatch(s, Water, "w"));
         var b = Batches(s, "water_station").Single();
-        Ok(TakeBatch(s, b, "a"));
+        Ok(TakeBatchInto(s, b, Box(s), "a"));   // B61a2a（Q1111）：脏水接进空水壶，这一批取空即结束
         var r = TakeBatch(s, b, "b");
         Assert.That((r.Ok, r.Reason), Is.EqualTo((false, "物品已变，请重选。")));
     }
@@ -622,9 +646,11 @@ public class B51c2a1Tests : TestBase
         Ok(E.StartStationBatch(s, Water, "full"));
         AdvanceTo(s, s.GameMinute + 10);
         var done = Batches(s, "water_station").Single(b => b.BatchId == empty.BatchId).DoneMinutes;
+        var full = Batches(s, "water_station").Single(b => b.BatchId != empty.BatchId);
         Ok(TakeAllNow(s, "water_station", "a1"));
-        Assert.That(Batches(s, "water_station").Select(b => (b.BatchId, b.DoneMinutes)), Is.EqualTo(new[] { (empty.BatchId, done) }), "空批留着、进度不变");
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：脏水×20、滤材×1。"));   // S11 Q876 B；B56 改期望（配置 ex_station_water 脏水20，M1079）：原「脏水×4」
+        // B61a2a 改期望（S10 Q1112：没选接水容器时脏水留原格，别的原料照原取出）：原断言只剩空批、日志「脏水×20、滤材×1」
+        Assert.That(Batches(s, "water_station").Select(b => (b.BatchId, b.DoneMinutes, b.Residual)), Is.EqualTo(new[] { (empty.BatchId, done, false), (full.BatchId, 10, true) }), "空批留着、进度不变；有原料的批结束、脏水留格");
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：滤材×1。"));   // S11 Q876 B
     }
 
     /// <summary>存档 56→57：配方已不存在的批不迁（读档不出错），它的地面预留原料原样留在地面；配方在的批照常移进设施（配对）。</summary>

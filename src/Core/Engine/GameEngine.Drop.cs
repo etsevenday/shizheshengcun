@@ -106,7 +106,7 @@ namespace Survival.Core.Engine
     /// 拖拽动词。Ignite 是 v0.7 第 4.1 节的点火专用修订：打火器松手即开始点火（不再打开需要再按“开始”的预览），
     /// 其余耗时交互（指定工具采集、配方）仍是预览类。
     /// </summary>
-    public enum DropVerb { None, Reorder, Transfer, AddFuel, Ignite, FillPot, Decant, PutInFire, PutFood, TakeOut, PreviewGatherTool, PreviewRecipe, MoveToPot, LoadDrying, InvestSite, AddStationFuel, DrawWater }
+    public enum DropVerb { None, Reorder, Transfer, AddFuel, Ignite, FillPot, Decant, PutInFire, PutFood, TakeOut, PreviewGatherTool, PreviewRecipe, MoveToPot, LoadDrying, InvestSite, AddStationFuel, DrawWater, Pour }
 
     /// <summary>落点解析结果：即时类带 Instant（壳直接提交），开始类带 Action（壳松手即开始），预览类带 Action 或候选配方（壳打开面板预选）。</summary>
     public sealed class DropIntent
@@ -329,6 +329,13 @@ namespace Survival.Core.Engine
 
             // 落到锅卡：等同锅的装水区；生块根拖到空锅看烹饪
             if (targetInst != null && IsPot(targetInst)) return DropOnPot(s, src, head, targetInst);
+            // B61a2a（S07／S10 Q1109、Q1142）：瓶、壶、锅（整卡或锅里的水）落到另一只水瓶／分量水壶卡上＝倒水，合法松手按最大可转量即倒；
+            // 不合法时锅里的水静默（不回落成倒出水卡），瓶壶整卡回落原整理（排序、跨区移动）
+            if (targetInst != null && IsWaterContainer(targetInst) && PourSourceOf(s, src, head) is ItemInstance pourSrc && pourSrc.InstanceId != targetInst.InstanceId)
+            {
+                if (PourDrop(s, pourSrc, targetInst) is DropIntent pour) return pour;
+                if (src.Kind == DropSourceKind.PotChild) return DropIntent.Quiet();
+            }
 
             if (src.Kind == DropSourceKind.Card && targetItem != head.ItemId
                 && IsRecipeMaterial(head.ItemId) && IsRecipeMaterial(targetItem))
@@ -349,6 +356,7 @@ namespace Survival.Core.Engine
         private DropIntent DropOnFuel(GameState s, ItemInstance head, string loc)
         {
             // B57a（Q981）：loc 为火堆键（首座为区 place，其余为火堆设施 ID），只投这一座
+            if (IsWaterContainer(head) && !IsPot(head)) return DropIntent.Quiet();   // B61a2a（次要按 A）：瓶、壶拖到火堆卡面静默
             if (FireAt(s, loc) is not FireRef fr || fr.Place != s.Ground) return DropIntent.No("只能给当前营地的火堆投料");
             // 燃料区与加工位都是火堆的一部分：打火器落在上面同样是点火
             if (IsLighter(head)) return DropOnFire(s, new DropSource { Kind = DropSourceKind.Card }, head, loc);
@@ -385,6 +393,7 @@ namespace Survival.Core.Engine
         /// </summary>
         private DropIntent DropOnFire(GameState s, DropSource src, ItemInstance head, string loc, int? slot = null)
         {
+            if (IsWaterContainer(head) && !IsPot(head) && !head.InStation) return DropIntent.Quiet();   // B61a2a（次要按 A）：瓶、壶拖到火堆卡面与加工位静默
             if (FireAt(s, loc) is not FireRef fr || fr.Place != s.Ground) return DropIntent.No("异地不能操作火堆");   // B57a（Q981）：只这一座
             if (src.Kind == DropSourceKind.Card && IsLighter(head) && !head.InFacility) return IgniteFor(s, head, loc);
             if (head.ItemId == "wood" && src.Kind == DropSourceKind.Card && !head.InFacility)
@@ -423,6 +432,8 @@ namespace Survival.Core.Engine
         {
             if (pot == null || !IsPot(pot)) return DropIntent.No(Unsupported);
             if (head.InstanceId == pot.InstanceId) return DropIntent.No(Unsupported, fallThrough: true);
+            // B61a2a（次要按 A）：水瓶、分量水壶拖到锅的食材区＝倒水（合法即倒，不合法静默）
+            if (src.Kind == DropSourceKind.Card && IsWaterContainer(head) && !IsPot(head)) return PourDrop(s, head, pot) ?? DropIntent.Quiet();
             // B59a（§Q1028「不接受该物的槽」）：液体拖到食材区静默
             if (IsLiquid(head)) return DropIntent.Quiet();
             if (head.Owner == ItemInstance.ContainerOwner(pot.InstanceId)) return DropIntent.No(Unsupported, fallThrough: true);
@@ -434,7 +445,9 @@ namespace Survival.Core.Engine
             if (pot == null || !IsPot(pot)) return DropIntent.No(Unsupported);
             if (head.InstanceId == pot.InstanceId || head.Owner == ItemInstance.ContainerOwner(pot.InstanceId))
                 return DropIntent.No(Unsupported, fallThrough: true);
-            if (src.Kind == DropSourceKind.PotChild) return DropIntent.No(IsLiquid(head) ? "暂不支持锅与锅之间倒水" : "先把它从原来的锅里取出来");
+            // B61a2a（S10 Q1142）：撤下「暂不支持锅与锅之间倒水」——锅里的水拖到另一口锅、瓶壶或整口锅拖到锅＝倒水（合法即倒，不合法静默）
+            if (PourSourceOf(s, src, head) is ItemInstance pourSrc) return PourDrop(s, pourSrc, pot) ?? DropIntent.Quiet();
+            if (src.Kind == DropSourceKind.PotChild) return DropIntent.No("先把它从原来的锅里取出来");
             if (!IsLiquid(head)) return DropFoodOnPot(s, head, pot);
             if (!PotConfig(pot).Accepts.Contains(head.ItemId)) return DropIntent.No(Unsupported);
             var grouped = Groupable(head);   // BM5b2（Q606）：拖放与按钮同一配批，可堆叠的水按同组合计

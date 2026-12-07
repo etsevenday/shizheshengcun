@@ -174,7 +174,7 @@ public class BM10Tests : BattleTestBase
         Assert.That(E.StationBatchXpPreview(s, rc, 1), Is.EqualTo(XpFull), "独立预估无句号");
         var r = E.StartStationBatch(s, "ex_station_water", $"q869-{++_seq}", 1);
         Assert.That(r.Ok, Is.True, r.Reason);
-        Assert.That(E.StationBatchXpNote(s, E.StationBatchesHere(s, "water_station").Single()), Is.EqualTo(XpFull), "在途批提示无句号");
+        Assert.That(E.StationBatchXpNote(s, E.StationBatchesHere(s, "water_station").Single(GameEngine.IsProcessing) /* B61a2a 改：已完成批的净水留在成品格占位（S10 B61a、B61a-01），只取在途批 */), Is.EqualTo(XpFull), "在途批提示无句号");
         var log = s.Log.Last(l => l.Text.Contains("投料（1批）")).Text;
         Assert.That(log, Does.EndWith("；各批同时开始加工；" + XpFull + "。"), "S08 Q869：……各批同时开始加工；今日可获得生产制造经验已满。");
         Assert.That(log, Does.Not.EndWith("。。"), "不重复追加句号");

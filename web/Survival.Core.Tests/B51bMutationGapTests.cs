@@ -224,7 +224,9 @@ public class B51bMutationGapTests : TestBase
         Assert.That(Sum(s, "clean_water"), Is.EqualTo(0), "无产物");
         Assert.That(s.Skills["crafting"].Xp, Is.EqualTo(0), "无经验");
         Assert.That(s.Items.Where(i => i.ItemId is "dirty_water" or "filter_media").All(i => i.ReservedBy == null), Is.True, "预留解开");
-        Assert.That(Batches(s, "water_station"), Is.Empty);
+        // B61a2a 改期望（S10 Q1111「批次自行中止时，仍可取回的脏水同样留在原格等人接」）：原断言该批记录已删；现脏水 2000 毫升留格成余料条目
+        Assert.That(Batches(s, "water_station").Select(b => b.Residual), Is.EqualTo(new[] { true }));
+        Assert.That(E.StationWaterMl(s, s.Ground, "water_station", "dirty_water"), Is.EqualTo(2000));
     }
 
     /// <summary>配对：输入全部仍在原地时同一批按时完成，出净水×20（A07 ex_station_water；B56 原×4）、不出原料不全句。</summary>

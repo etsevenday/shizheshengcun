@@ -377,11 +377,13 @@ public class B61a1MutationGapTests : TestBase
         Assert.That((n.Ok, n.Silent, n.Reason), Is.EqualTo((false, false, "只能对当前地点已发现的资源点使用")));
     }
 
-    // ───────────── 同伴喂水来源（B61a2 前不列水瓶） ─────────────
+    // ───────────── 同伴喂水来源 ─────────────
 
-    /// <summary>水瓶给同行者喝属 B61a2（Q1133），本批不列为来源；分量水壶有水才列，记着净水但 0 毫升的不列。</summary>
+    /// <summary>
+    /// B61a2a 改期望（Q1133 A：水瓶也用于合格同行同伴饮水，S12 B61a2）：原断言 B61a2 前水瓶不列为来源，现有水的瓶与有水的壶都列；记着净水但 0 毫升的壶不列。
+    /// </summary>
     [Test]
-    public void FeedRows_BottleExcluded_CanteenNeedsWater()
+    public void FeedRows_BottleIncluded_CanteenNeedsWater()
     {
         var s = New();
         s.Progress.Flags.UnionWith(new[] { "hub_registered", "church_route_record", "academy_safety_record" });
@@ -394,7 +396,7 @@ public class B61a1MutationGapTests : TestBase
         var jug = Make(s, Canteen, ItemInstance.Carried, "clean_water", 300);
         var ids = E.FeedClassRows(s, "npc_lin_zhao", "clean_water").Select(r => r.InstanceId).ToList();
         Assert.That(ids, Does.Contain(jug.InstanceId), "有水的壶列为来源");
-        Assert.That(ids, Does.Not.Contain(bottle.InstanceId));
+        Assert.That(ids, Does.Contain(bottle.InstanceId), "有水的瓶列为来源（Q1133 A）");
         Assert.That(ids, Does.Not.Contain(dry.InstanceId));
     }
 

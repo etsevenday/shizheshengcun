@@ -98,7 +98,7 @@ namespace Survival.Core.Engine
             var liquid = DrinkLiquidOf(i);
             if (liquid == null || !_items.TryGetValue(liquid, out var lc) || lc.UnitVolumeMl is not int unit || unit <= 0) return null;
             int free;
-            if (CanteenOf(i) != null) free = i.LiquidMl;
+            if (CanteenOf(i) != null) free = ContainerFreeMl(s, i);   // B61a2a（Q1108）：配方预留的毫升不能再喝
             else if (i.InContainer) free = PotFreeWaterUnits(s, i) * unit;
             else free = i.Count * unit;
             return new DrinkSourceInfo { LiquidId = liquid, WaterName = ItemName(liquid), UnitMl = unit, FreeMl = Math.Max(0, free), MaxUnits = Math.Max(0, free) / unit };

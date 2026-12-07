@@ -214,7 +214,7 @@ namespace Survival.Core.Engine
         {
             var targets = FeedTargets(s);
             var i = FindItem(s, instanceId);
-            if (targets.Count == 0 || i == null || i.IsWorn || IsBottle(i)) return null;   // B61a1：水瓶给同行者喝属 B61a2（Q1133）
+            if (targets.Count == 0 || i == null || i.IsWorn) return null;   // B61a2a（Q1133 A）：水瓶也可给同行者喝，沿水壶入口
             var place = PlaceOf(s, i);
             var owner = place == ItemInstance.Carried ? GameState.PlayerId : targets.FirstOrDefault(t => ItemInstance.CarriedOwner(t.ActorId) == place)?.ActorId;
             if (owner == null) return null;
@@ -256,8 +256,8 @@ namespace Survival.Core.Engine
                 var seen = new HashSet<string>();
                 foreach (var i in s.Items.Where(x => !x.IsWorn && PlaceOf(s, x) == root).OrderBy(x => x.InstanceId))
                 {
-                    // B61a1：水瓶给同行者喝属 B61a2（Q1133），本批不列为来源
-                    var same = IsBottle(i) ? false : _items[i.ItemId].Canteen != null ? i.LiquidId == classItemId && i.LiquidMl > 0 : i.ItemId == classItemId;
+                    // B61a2a（Q1133 A、S12 B61a2）：水瓶与水壶一样列为同行饮水来源
+                    var same = _items[i.ItemId].Canteen != null ? i.LiquidId == classItemId && i.LiquidMl > 0 : i.ItemId == classItemId;
                     if (same && seen.Add(FeedRowKey(s, i))) rows.Add(FeedRow(s, targetActorId, source, i, units));
                 }
             }
@@ -283,7 +283,8 @@ namespace Survival.Core.Engine
                 var ml = ("毫升", i.LiquidMl.ToString());
                 var cap = ("容量", cfg.Canteen.CapacityMl.ToString());
                 row.Kind = FeedSourceKind.Canteen;
-                row.Text = FeedCopy.Fill(FeedPanelCopy.RowCanteen, who, ("水壶", ItemName(i.ItemId)), ("壶号", id), water, ml, cap, ("可饮份数", usable));
+                // B61a2a（Q1133 A，暂用沿水壶格式）：水瓶一行写真实三态名（S10 D6），其余同水壶
+                row.Text = FeedCopy.Fill(FeedPanelCopy.RowCanteen, who, ("水壶", InstanceName(i)), ("壶号", id), water, ml, cap, ("可饮份数", usable));
                 row.PortionText = FeedCopy.Fill(FeedPanelCopy.PortionCanteen, water, ("所选毫升", (units * UnitMlOf(i.LiquidId!)).ToString()));
                 row.MaxUnits = portions;
                 row.UnitMl = UnitMlOf(i.LiquidId!);

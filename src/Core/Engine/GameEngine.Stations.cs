@@ -46,7 +46,7 @@ namespace Survival.Core.Engine
 
         /// <summary>主角随身与当前区地面上可用、未预留、未锁的这种物品份数（投料来源）。</summary>
         private int StationFreeCount(GameState s, string itemId) =>
-            UsableBatches(s, itemId, true).Where(i => !IsLocked(s, i)).Sum(i => i.Count);
+            StationCardCount(s, itemId) + (IsWaterItem(itemId) ? StationContainerUnits(s, itemId) : 0);   // B61a2a（Q1110）：水另从合格瓶、壶、离火锅里凑
 
         /// <summary>原料足够的完整批数（不看余位；B35a2a 起燃料只看本座库存，不在这里算）。</summary>
         public int StationBatchAffordable(GameState s, RecipeConfig rc) =>
@@ -79,7 +79,7 @@ namespace Survival.Core.Engine
         /// </summary>
         private bool StationRefillable(GameState s, string place, StationBatch b, RecipeConfig rc)
         {
-            if (!b.Residual || b.RecipeId != rc.Id) return false;
+            if (!b.Residual || b.Finished || b.RecipeId != rc.Id) return false;
             var items = StationBatchInputs(s, place, b);
             return items.All(i => rc.Inputs.ContainsKey(i.ItemId) && !IsSpoiledMatter(i) && !IsSpoiled(s, i))
                    && items.GroupBy(i => i.ItemId).All(g => g.Sum(i => i.Count) <= rc.Inputs[g.Key]);
@@ -134,10 +134,14 @@ namespace Survival.Core.Engine
         {
             var reuse = StationReusable(s, rc).Take(Math.Max(0, batches)).ToList();
             if (reuse.Count == 0) return null;
+            // B61a2a（Q1141）：原格余水与从容器补的水另按 StationWaterLines 逐行列（「原格余水{毫升}毫升」＋来源行），这里只列非水余料与水卡部分
             var res = new List<(string Name, int Count)>();
             foreach (var b in reuse)
-                foreach (var i in StationBatchInputs(s, s.Ground, b)) res.Add((ItemName(i.ItemId), i.Count));
-            var more = StationNeeds(s, rc, batches).Where(kv => kv.Value > 0).Select(kv => (Name: ItemName(kv.Key), Count: kv.Value)).ToList();
+                foreach (var i in StationBatchInputs(s, s.Ground, b).Where(i => !IsWaterItem(i.ItemId))) res.Add((ItemName(i.ItemId), i.Count));
+            var more = StationNeeds(s, rc, batches).Where(kv => kv.Value > 0)
+                .Select(kv => (Name: ItemName(kv.Key), Count: IsWaterItem(kv.Key) ? Math.Min(kv.Value, StationCardCount(s, kv.Key)) : kv.Value))
+                .Where(x => x.Count > 0).ToList();
+            if (res.Count == 0) return more.Count > 0 ? $"从随身与当前地面取{ItemListText(more)}" : null;
             return $"先用{ResidualText}{ItemListText(res)}" + (more.Count > 0 ? $"，再从随身与当前地面取{ItemListText(more)}" : "");
         }
 
@@ -197,16 +201,23 @@ namespace Survival.Core.Engine
         public static string StationTitle(int batches, bool helpShown) => helpShown ? $"加工中{batches}批" : $"加工中{batches}批（最多{StationParallelCap}批）";
 
         /// <summary>Q727 并行批次主行（逐字稿 B51 表 batchRow）：「批次{序号} · {配方名} · {已进行}/{所需}分 · 预计{日期时刻}完成」，序号只作显示。</summary>
-        public string StationBatchRow(GameState s, StationBatch b, int seq) => b.Residual
+        public string StationBatchRow(GameState s, StationBatch b, int seq) => b.Finished
+            // B61a2a（S10 B61a、B61a-01）：已完成、水留在本批成品格（暂用「成品」）
+            ? $"批次{seq} · {RecipeNameOf(b.RecipeId)} · {StationFinishedText}"
+            : b.Residual
             // B51c2b（S11 §Q924「短状态可用“余料”」）：余料条目只写序号、配方与「余料」（暂用拼接，见开发记录 B51c2b.5）
             ? $"批次{seq} · {RecipeNameOf(b.RecipeId)} · {ResidualText}"
             : $"批次{seq} · {RecipeNameOf(b.RecipeId)} · {b.DoneMinutes}/{b.RequiredMinutes}分 · 预计{Clock.DayTime(StationBatchFinish(s, b))}完成";
 
         /// <summary>B51c2b（S11 §Q870 B「只数真实正在加工的批」／§Q924）：这座设施真实正在加工的批数（标题「加工中{批数}批」只数这些，余料条目不算）。</summary>
-        public int StationProcessingCount(GameState s, string stationId) => StationBatchesHere(s, stationId).Count(b => !b.Residual);
+        public int StationProcessingCount(GameState s, string stationId) => StationBatchesHere(s, stationId).Count(IsProcessing);
 
         /// <summary>Q727 每批原产物落点（逐字稿 B51 表 outputGround）：「完成后放在{区域}地面。」，区域为这座设施原所在区。</summary>
         public string StationOutputGround(GameState s, string place) => $"完成后放在{ZoneName(s, place)}地面。";
+
+        /// <summary>B61a2a（S10 B61a）：按配方写落点——产物是水的写「完成后留在本批成品格，用容器接取。」（暂用），其余沿原句。</summary>
+        public string StationOutputGround(GameState s, string place, string recipeId) =>
+            _recipes.TryGetValue(recipeId, out var rc) && rc.Outputs.Keys.Any(IsWaterItem) ? StationWaterCopy.OutputStays : StationOutputGround(s, place);
 
         /// <summary>
         /// Q727 工坊汇总（逐字稿 B51 表 workshopSummary／workshopIdle）：有加工批「{设施名} · 加工中{批数}批 · 最近{日期时刻}完成」（取全部在办批最早完成），
@@ -216,7 +227,7 @@ namespace Survival.Core.Engine
         {
             var name = StationName(stationId);
             var all = StationList(FacOf(s, place), stationId);
-            var list = all.Where(b => !b.Residual).ToList();   // B51c2b（Q924）：余料条目不计加工中
+            var list = all.Where(IsProcessing).ToList();   // B51c2b（Q924）：余料条目不计加工中；B61a2a：成品格不计加工中
             if (list.Count > 0) return $"{name} · 加工中{list.Count}批 · 最近{Clock.DayTime(list.Min(b => StationBatchFinish(s, b)))}完成";
             var residual = all.Count(b => b.Residual);
             return residual > 0 ? $"{name} · {IdleText} · {ResidualText}{residual}" : $"{name} · {IdleText}";
@@ -230,7 +241,9 @@ namespace Survival.Core.Engine
             var ins = string.Join("、", rc.Inputs.Select(kv => $"{ItemName(kv.Key)}×{kv.Value}"));
             var fuel = rc.Fuel.Count > 0 ? "＋燃料" + string.Join("、", rc.Fuel.Select(kv => $"{ItemName(kv.Key)}×{kv.Value}")) : "";
             var outs = string.Join("、", rc.Outputs.Select(kv => $"{ItemName(kv.Key)}×{kv.Value}"));
-            return $"{ins}{fuel} → {outs}，被动{rc.BaseMinutes}世界分钟（不占行动，离开也继续），完成后放在本区地面；取出退回原料，时间不退";   // B51c2a1（S11 Q880）：撤取消入口，原句只把动词「取消」换成「取出」
+            // B61a2a（S10 B61a）：产物是水的，落点改为本批成品格（暂用）
+            var where = rc.Outputs.Keys.Any(IsWaterItem) ? "完成后留在本批成品格" : "完成后放在本区地面";
+            return $"{ins}{fuel} → {outs}，被动{rc.BaseMinutes}世界分钟（不占行动，离开也继续），{where}；取出退回原料，时间不退";   // B51c2a1（S11 Q880）：撤取消入口，原句只把动词「取消」换成「取出」
         }
 
         private const string DailyStationXp = "stationXp";
@@ -255,7 +268,7 @@ namespace Survival.Core.Engine
             foreach (var (place, fac) in AllFacilityStates(s).ToList())
                 foreach (var g in fac.StationBatches.GroupBy(b => b.StationId).ToList())
                     foreach (var b in g.ToList())
-                        if (!b.Residual) yield return (place, fac, b);   // B51c2b（Q924）：余料条目不推进、不结算、不计经验预估
+                        if (IsProcessing(b)) yield return (place, fac, b);   // B51c2b（Q924）：余料条目不推进、不结算、不计经验预估；B61a2a：成品格同样不推进
         }
 
         /// <summary>
@@ -410,6 +423,13 @@ namespace Survival.Core.Engine
                 list.Add(take < b.Count ? SplitOff(s, b, take) : b);
                 need -= take;
             }
+            // B61a2a（Q1110）：水卡用完仍缺的水，从本人随身、当前地面的合格瓶、壶、离火锅按顺序取（最后一只只取所需）
+            if (need > 0 && IsWaterItem(itemId))
+            {
+                var boxes = TakeStationWaterFromContainers(s, itemId, need);
+                list.AddRange(boxes);
+                need -= boxes.Sum(i => i.Count);
+            }
             // B35a2b（Q596）：本人随身与当前地面用完仍缺的，按整单分配从同伴那几堆补（同一分配跨批依次用掉）；调用方改归属进本批
             foreach (var t in companions?.Where(t => t.ItemId == itemId && t.Count > 0) ?? Enumerable.Empty<CompanionTake>())
             {
@@ -465,6 +485,7 @@ namespace Survival.Core.Engine
             {
                 b.DoneMinutes += Tick;
                 if (b.DoneMinutes < b.RequiredMinutes) continue;
+                var at = fac.StationBatches.IndexOf(b);
                 fac.StationBatches.Remove(b);
                 var rc = _recipes[b.RecipeId];
                 var inputs = StationBatchInputs(s, place, b);
@@ -475,13 +496,33 @@ namespace Survival.Core.Engine
                 {
                     // BM11（S08 Q882 用户新裁定）：撤 B54（Q791）失败句后的恢复保质短句，原失败句与真实返料不变；
                     // B51c2a1：设施内剩余原料放回所在区地面（沿原句「剩下的原料已解锁」），燃料解锁
-                    ReleaseStationBatch(s, place, b);
+                    // B61a2a（S10 Q1111「批次自行中止时，仍可取回的脏水同样留在原格等人接」）：水不落地面，留格成余料条目
+                    if (StationBatchInputs(s, place, b).Any(i => IsWaterItem(i.ItemId)))
+                    {
+                        fac.StationBatches.Insert(at, b);
+                        EndStationBatchForTake(s, place, b);
+                        foreach (var it in StationBatchInputs(s, place, b).Where(i => !IsWaterItem(i.ItemId)).ToList()) { it.Owner = place; it.PlacedOrder = null; it.ReservedBy = null; }
+                    }
+                    else ReleaseStationBatch(s, place, b);
                     Normalize(s, place);
                     Emit(s, GameEventKind.Info, $"{ZoneName(s, place)}{StationName(b.StationId)}：原料不全，这一批没有产物，剩下的原料已解锁。");
                     continue;
                 }
                 foreach (var it in inputs) s.Items.Remove(it);   // 受保护原料直接核销，不返 R
                 ConsumeStationFuelHolds(s, b.BatchId);   // B35a2a（Q799）：本座燃料预留一次核销
+                if (rc.Outputs.Keys.Any(IsWaterItem))
+                {
+                    // B61a2a（S10 B61a「完成后净水留在该批的成品槽，占原批位置」、B61a-01）：水留在本批成品格，其余产物沿原落地面
+                    var kept = new List<string>();
+                    KeepStationWaterOutputs(s, place, b, rc, kept);
+                    b.Finished = true;
+                    fac.StationBatches.Insert(at, b);
+                    Normalize(s, place);
+                    var kxp = StationBatchXp(s, b);
+                    Emit(s, GameEventKind.FacilityDone, StationWaterCopy.Done.Replace("{区}", ZoneName(s, place)).Replace("{设施}", StationName(b.StationId))
+                        .Replace("{产物}", string.Join("、", kept)).Replace("{经验}", kxp));
+                    continue;
+                }
                 var made = new List<string>();
                 foreach (var kv in rc.Outputs)
                 {

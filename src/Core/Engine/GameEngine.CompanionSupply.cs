@@ -13,6 +13,11 @@ namespace Survival.Core.Engine
         public string ItemId { get; set; } = "";
         public int InstanceId { get; set; }
         public int Count { get; set; }
+        /// <summary>
+        /// B61a2a（S10 Q1177）：这一笔是从同伴随身的水瓶／分量水壶取净水——InstanceId 为容器、Count 为整份（每份 100 毫升）；
+        /// 开工只按毫升预留、容器留在同伴身上（不走 Q596 转到工作地面）。
+        /// </summary>
+        public bool FromContainer { get; set; }
     }
 
     /// <summary>B35a2b：一种材料的供料情况（本人随身＋当前地面可用、合格同伴可用、需求）。</summary>
@@ -149,17 +154,25 @@ namespace Survival.Core.Engine
 
         /// <summary>分配签名（同伴、实例、份数逐笔）：提交时与所见不同即“材料来源已变化，请重新确认。”。</summary>
         public static string CompanionTakeKey(IEnumerable<CompanionTake> takes) =>
-            string.Join(",", takes.Select(t => $"{t.ActorId}:{t.InstanceId}x{t.Count}"));
+            string.Join(",", takes.Select(t => $"{t.ActorId}:{(t.FromContainer ? "c" : "")}{t.InstanceId}x{t.Count}"));
 
         /// <summary>Q596／Q994 分配分句：同人同材料合计，按首次出现先后。</summary>
         public List<string> CompanionTakeTexts(IEnumerable<CompanionTake> takes) =>
-            takes.GroupBy(t => (t.ActorId, t.ItemId)).Select(g => CompanionTakeText(g.First().Name, ItemName(g.Key.ItemId), g.Sum(t => t.Count))).ToList();
+            takes.Where(t => !t.FromContainer)   // B61a2a（Q1177）：同伴瓶壶的净水另按「{容器名}（{同伴名}随身）取{毫升}毫升」逐件列（CraftWaterLines）
+                .GroupBy(t => (t.ActorId, t.ItemId)).Select(g => CompanionTakeText(g.First().Name, ItemName(g.Key.ItemId), g.Sum(t => t.Count))).ToList();
 
         /// <summary>
         /// Q596 固定配方供料预估：lines 为（物品, 需求, 本人＋地面可用）。仍有缺口且同伴合计能补齐全部缺口时显示复选框；
         /// 已授权（consent）且显示时给出逐笔分配。不改状态。
         /// </summary>
-        public CompanionSupplyQuote QuoteCompanionSupply(GameState s, IEnumerable<(string ItemId, int Need, int Own)> lines, bool consent)
+        public CompanionSupplyQuote QuoteCompanionSupply(GameState s, IEnumerable<(string ItemId, int Need, int Own)> lines, bool consent) =>
+            QuoteCompanionSupply(s, lines, consent, false);
+
+        /// <summary>
+        /// 同上；craftWater 为手工制作配方用水（B61a2a，S10 Q1108／Q1177）：净水的同伴可用另加合格同伴随身瓶、壶里的净水整份，
+        /// 分配先同伴水卡（原批次顺序）、再同伴瓶壶（队伍顺序、同一人余水少的先用）。
+        /// </summary>
+        public CompanionSupplyQuote QuoteCompanionSupply(GameState s, IEnumerable<(string ItemId, int Need, int Own)> lines, bool consent, bool craftWater)
         {
             var q = new CompanionSupplyQuote();
             foreach (var (item, need, own) in lines)
@@ -167,14 +180,19 @@ namespace Survival.Core.Engine
                 if (need <= 0) continue;
                 var existing = q.Lines.FirstOrDefault(l => l.ItemId == item);
                 if (existing != null) { existing.Need += need; continue; }
-                q.Lines.Add(new SupplyLine { ItemId = item, Need = need, Own = own, Companion = CompanionCount(s, item) });
+                q.Lines.Add(new SupplyLine { ItemId = item, Need = need, Own = own, Companion = CompanionCount(s, item) + (craftWater && IsCraftWater(item) ? CompanionContainerWaterUnits(s) : 0) });
             }
             var anyShort = q.Lines.Any(l => l.Short > 0);
             q.Show = anyShort && q.Lines.All(l => l.Short <= l.Companion);
             q.Active = consent && q.Show;
             if (q.Active)
                 foreach (var l in q.Lines.Where(l => l.Short > 0))
-                    q.Takes.AddRange(PlanCompanionTakes(s, l.ItemId, l.Short));
+                {
+                    if (!(craftWater && IsCraftWater(l.ItemId))) { q.Takes.AddRange(PlanCompanionTakes(s, l.ItemId, l.Short)); continue; }
+                    var cards = Math.Min(l.Short, CompanionCount(s, l.ItemId));
+                    q.Takes.AddRange(PlanCompanionTakes(s, l.ItemId, cards));
+                    q.Takes.AddRange(PlanCompanionWaterTakes(s, l.Short - cards));
+                }
             q.Key = CompanionTakeKey(q.Takes);
             q.TakeTexts = CompanionTakeTexts(q.Takes);
             foreach (var g in q.Takes.GroupBy(t => t.ItemId)) q.TakeTextsByItem[g.Key] = CompanionTakeTexts(g);
@@ -186,7 +204,7 @@ namespace Survival.Core.Engine
         /// 燃料另看本座设施库存（Q799／Q940），不在此补。
         /// </summary>
         public CompanionSupplyQuote CraftCompanionQuote(GameState s, Config.RecipeConfig rc, int batch, bool consent) =>
-            QuoteCompanionSupply(s, rc.Inputs.Select(kv => (kv.Key, kv.Value * Math.Max(1, batch), AvailableCount(s, kv.Key, true))), consent);
+            QuoteCompanionSupply(s, rc.Inputs.Select(kv => (kv.Key, kv.Value * Math.Max(1, batch), CraftOwnCount(s, kv.Key))), consent, true);   // B61a2a（Q1108）：净水含瓶壶
 
         /// <summary>
         /// 执行同伴供料（调用方已整单重验）：逐笔从同伴那一堆拆出实际份数改到 newOwner；reserveBy 非空时立即按该行动预留（Q596：开工时转到本次工作地面并预留）。
@@ -225,11 +243,11 @@ namespace Survival.Core.Engine
         /// 能补齐且与所见签名（<see cref="ActionRequest.SupplyKey"/>）一致返回 null 并给出分配；不能补齐或签名变了返回“材料来源已变化，请重新确认。”。
         /// 不带授权返回 null、无分配（沿原本人／地面校验）。
         /// </summary>
-        private string? CompanionSupplyCheck(GameState s, bool consent, string? expectKey, IEnumerable<(string ItemId, int Need, int Own)> lines, out List<CompanionTake> takes)
+        private string? CompanionSupplyCheck(GameState s, bool consent, string? expectKey, IEnumerable<(string ItemId, int Need, int Own)> lines, out List<CompanionTake> takes, bool craftWater = false)
         {
             takes = new List<CompanionTake>();
             if (!consent) return null;
-            var q = QuoteCompanionSupply(s, lines, true);
+            var q = QuoteCompanionSupply(s, lines, true, craftWater);
             if (q.Lines.Any(l => l.Short > 0) && !q.Active) return CompanionSupplyChangedText;
             if (expectKey != null && expectKey != q.Key) return CompanionSupplyChangedText;
             takes = q.Takes;

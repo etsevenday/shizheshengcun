@@ -113,13 +113,17 @@ namespace Survival.Core.Engine
         /// 陶窑／净水台的一批「取出」（Q870 B）：只结束所点的这一批（稳定 batchId），批内原料放回设施所在区地面，燃料只解锁；其他批不动。0 分钟。
         /// stamp 为渲染时的 <see cref="StationTakeStamp"/>（本批范围）；批已结束或计划变了拒「物品已变，请重选。」。同一 requestId 只生效一次。
         /// </summary>
-        public ActionResult TakeStationBatch(GameState s, string place, string stationId, int batchId, string stamp, string? requestId = null)
+        public ActionResult TakeStationBatch(GameState s, string place, string stationId, int batchId, string stamp, string? requestId = null, int? containerId = null)
         {
             if (SeenRequest(s, requestId)) return ActionResult.Repeated();
             if (StationTakeBlocked(s, place) is string why) return ActionResult.Fail(why);
             var plan = StationTakePlan(s, place, stationId, batchId);
             if (plan.Count == 0 || StationTakeStamp(s, place, stationId, batchId) != stamp) return ActionResult.Fail(TakeChangedText);
             if (plan.All(p => p.Inputs.Count == 0)) return ActionResult.Fail(TakeEmptyText);
+            // B61a2a（S10 Q1111／Q1112）：批内有水时先选容器接，余水留格；别的原料沿原流程回地面（containerId 为玩家所选，没选为 null）
+            if (plan.Any(p => p.Inputs.Any(i => IsWaterItem(i.ItemId))))
+                return CommitStationTakeWithWater(s, place, plan.Select(p => p.Batch).ToList(),
+                    StationWaterKinds(s, place, stationId, batchId).ToDictionary(w => w, w => containerId), requestId);
             return CommitStationTake(s, place, plan, requestId);
         }
 
@@ -128,7 +132,13 @@ namespace Survival.Core.Engine
         /// 燃料只解锁、原地不动、不列清单（Q921）。0 分钟。stamp 为渲染时的 <see cref="StationTakeStamp"/>（全部范围），计划变了整次拒「物品已变，请重选。」；
         /// 没有可取出的原料拒「没有可取出的物品。」。同一 requestId 只生效一次。
         /// </summary>
-        public ActionResult TakeAll(GameState s, string place, string facility, string stamp, string? requestId = null)
+        public ActionResult TakeAll(GameState s, string place, string facility, string stamp, string? requestId = null) =>
+            TakeAll(s, place, facility, stamp, requestId, null);
+
+        /// <summary>
+        /// 同上；waterPicks 为陶窑／净水台范围含水时玩家按水种选的接水容器（B61a2a，S10 Q1112／Q1178：每种水各最多一只，没选的水留格）。
+        /// </summary>
+        public ActionResult TakeAll(GameState s, string place, string facility, string stamp, string? requestId, IDictionary<string, int?>? waterPicks)
         {
             if (SeenRequest(s, requestId)) return ActionResult.Repeated();
             if (!TakeAllSupported(facility)) return ActionResult.Fail(TakeEmptyText);
@@ -138,6 +148,8 @@ namespace Survival.Core.Engine
             if (StationTakeStamp(s, place, facility, null) != stamp) return ActionResult.Fail(TakeChangedText);
             var plan = StationTakePlan(s, place, facility, null).Where(p => p.Inputs.Count > 0).ToList();
             if (plan.Count == 0) return ActionResult.Fail(TakeEmptyText);
+            if (plan.Any(p => p.Inputs.Any(i => IsWaterItem(i.ItemId))))
+                return CommitStationTakeWithWater(s, place, plan.Select(p => p.Batch).ToList(), waterPicks ?? new Dictionary<string, int?>(), requestId);
             return CommitStationTake(s, place, plan, requestId);
         }
 

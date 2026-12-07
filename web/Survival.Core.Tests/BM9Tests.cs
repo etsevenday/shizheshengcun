@@ -244,7 +244,7 @@ public class BM9Tests : B41cTestBase
         Assert.That(GameEngine.StationXpDailyFullText, Is.EqualTo("今日可获得生产制造经验已满"));
         var r = E.StartStationBatch(s, "ex_station_water", $"q842-{++_seq}", 1);
         Assert.That(r.Ok, Is.True, r.Reason);
-        var note = E.StationBatchXpNote(s, E.StationBatchesHere(s, "water_station").Single());
+        var note = E.StationBatchXpNote(s, E.StationBatchesHere(s, "water_station").Single(GameEngine.IsProcessing) /* B61a2a 改：已完成批的净水留在成品格占位（S10 B61a、B61a-01），只取在途批 */);
         Assert.That(note, Is.EqualTo("今日可获得生产制造经验已满"), "在途批");
         Assert.That(note, Does.Not.Contain("在途批次预计占").And.Not.Contain("完成不再给经验").And.Not.Contain("已满12").And.Not.EndWith("。"));
         var xp = s.Skills["crafting"].Xp;

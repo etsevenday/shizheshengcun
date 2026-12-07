@@ -140,7 +140,7 @@ namespace Survival.Core.Engine
             var ml = ("所选毫升", IsWaterKind(f.Kind) ? FeedMl(f).ToString() : "");
             return f.Kind switch
             {
-                FeedSourceKind.Canteen => FeedCopy.Fill(FeedCopy.ConfirmCanteen, target, ("水壶", ItemName(f.Item.ItemId)), ("水种", ItemName(f.Item.LiquidId!)), ml),
+                FeedSourceKind.Canteen => FeedCopy.Fill(FeedCopy.ConfirmCanteen, target, ("水壶", InstanceName(f.Item)), ("水种", ItemName(f.Item.LiquidId!)), ml),   // B61a2a（Q1133）：水瓶写三态名
                 FeedSourceKind.Water or FeedSourceKind.PotWater => FeedCopy.Fill(FeedCopy.ConfirmWater, target, ("水种", ItemName(f.Item.ItemId)), ml),
                 _ => FeedCopy.Fill(FeedCopy.ConfirmFood, target, ("物品", ItemName(f.Item.ItemId))),
             };
@@ -167,7 +167,7 @@ namespace Survival.Core.Engine
         /// <summary>Start 的 Use 分支：结算并发结果句。不记 PRO02（只算主角自己吃喝）。</summary>
         private void StartFeed(GameState s, FeedPlan f)
         {
-            var name = ItemName(f.Item.ItemId);
+            var name = f.Kind == FeedSourceKind.Canteen ? InstanceName(f.Item) : ItemName(f.Item.ItemId);   // B61a2a（Q1133）：水瓶用喝前的三态名
             var liquid = f.Item.LiquidId;
             var ml = IsWaterKind(f.Kind) ? FeedMl(f) : 0;
             var change = ConsumeFeed(s, f);
@@ -223,7 +223,6 @@ namespace Survival.Core.Engine
             var cfg = _items[inst.ItemId];
             if (inst.ReservedBy != null || IsLocked(s, inst) || (pot != null && (pot.ReservedBy != null || IsLocked(s, pot)))) return ReservedText;
             FeedSourceKind kind;
-            if (cfg.Bottle != null) return FeedCopy.InvalidItem;   // B61a1：水瓶给同行者喝属 B61a2（Q1133），本批不开
             if (cfg.Canteen != null)
             {
                 if (inst.LiquidId == null || inst.LiquidMl <= 0) return "水壶是空的";
@@ -375,7 +374,7 @@ namespace Survival.Core.Engine
                 },
                 TargetBefore = actor.Stats.Clone(), TargetAfterImmediate = after.Clone(), TargetAfter = after.Clone(),
                 ChangeText = change,
-                ResultText = FeedResultText(c, sim, ItemName(f.Item.ItemId), f.Item.LiquidId, change, ml),
+                ResultText = FeedResultText(c, sim, f.Kind == FeedSourceKind.Canteen ? InstanceName(f.Item) : ItemName(f.Item.ItemId), f.Item.LiquidId, change, ml),
             };
         }
     }

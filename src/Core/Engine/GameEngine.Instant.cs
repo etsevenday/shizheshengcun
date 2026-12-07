@@ -155,6 +155,8 @@ namespace Survival.Core.Engine
                     return FillCanteen(s, r);
                 case InstantKind.PourCanteen:
                     return PourCanteen(s, r);
+                case InstantKind.PourWater:
+                    return PourWater(s, r);   // B61a2a（Q1109／Q1142）：容器互倒
                 case InstantKind.LoadPotRecipe:
                     return LoadPotRecipe(s, r.CardKey, r.TargetInstanceId, r.UseCompanions, r.SupplyKey);
                 case InstantKind.StoreCabinet:

@@ -721,6 +721,12 @@ namespace Survival.Core.State
         /// </summary>
         public bool Residual { get; set; }
 
+        /// <summary>
+        /// B61a2a（S10 B61a「固定净水台」、Q1112、B61a-01）：这一批已完成，产出的水留在本批成品格（批内 owner 仍为本批），占原批位置、不计加工中、不推进；
+        /// 用合法容器分次接走，取空才释放。旧档没有这个字段读出 false（旧档已完成的批早已把产物落在地面）。
+        /// </summary>
+        public bool Finished { get; set; }
+
         public StationBatch Clone()
         {
             var c = (StationBatch)MemberwiseClone();
@@ -1523,6 +1529,11 @@ namespace Survival.Core.State
         /// <summary>B61a1（D6a、Q1056 A）：开工时按容器余量、可用库存与 30 公斤裁出的本次计划装水份数（每份 100 毫升）；完成时只会更少不会更多。</summary>
         public int DrawUnits { get; set; }
         public List<int> ReservedItemIds { get; set; } = new List<int>();
+        /// <summary>
+        /// B61a2a（S10 Q1108、Q1177）：配方从水瓶、分量水壶按毫升预留的净水——容器留在原持有人处、只预留液体；完成时按此扣水，取消、中止即释放。
+        /// 旧档没有这个字段读出空表。
+        /// </summary>
+        public List<WaterHold> WaterHolds { get; set; } = new List<WaterHold>();
         public List<int> LockedItemIds { get; set; } = new List<int>();
         public int? ToolInstanceId { get; set; }
         /// <summary>
@@ -1653,6 +1664,7 @@ namespace Survival.Core.State
         {
             var c = (ActionState)MemberwiseClone();
             c.ReservedItemIds = new List<int>(ReservedItemIds);
+            c.WaterHolds = WaterHolds.Select(h => h.Clone()).ToList();
             c.LockedItemIds = new List<int>(LockedItemIds);
             c.CookTargets = new List<string>(CookTargets);
             c.CookTargetItems = new List<int>(CookTargetItems);
@@ -1661,6 +1673,14 @@ namespace Survival.Core.State
             c.Stealth = Stealth?.Clone();
             return c;
         }
+    }
+
+    /// <summary>B61a2a（S10 Q1108、Q1177）：一笔配方用水预留——哪只水瓶／水壶（实例）预留多少毫升净水。</summary>
+    public sealed class WaterHold
+    {
+        public int ContainerId { get; set; }
+        public int Ml { get; set; }
+        public WaterHold Clone() => (WaterHold)MemberwiseClone();
     }
 
     /// <summary>

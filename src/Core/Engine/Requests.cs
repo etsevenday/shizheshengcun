@@ -190,7 +190,7 @@ namespace Survival.Core.Engine
         public string ResultText { get; set; } = "";
     }
 
-    public enum InstantKind { Pickup, Drop, AddFuel, Extinguish, FillPot, Decant, PutInFire, PutFoodInPot, TakeOut, Reorder, LoadCharcoal, FillCanteen, PourCanteen, LoadPotRecipe, StoreCabinet, TakeCabinet, MoveToPot, FacilityTake, DryingDrop, SiteInvest, StationFuel }
+    public enum InstantKind { Pickup, Drop, AddFuel, Extinguish, FillPot, Decant, PutInFire, PutFoodInPot, TakeOut, Reorder, LoadCharcoal, FillCanteen, PourCanteen, LoadPotRecipe, StoreCabinet, TakeCabinet, MoveToPot, FacilityTake, DryingDrop, SiteInvest, StationFuel, PourWater }
 
     public sealed class InstantRequest
     {
@@ -296,6 +296,9 @@ namespace Survival.Core.Engine
         /// <summary>B16 分量水壶：count 份水卡（每份 100 毫升，B56）装进水壶。</summary>
         public static InstantRequest FillCanteen(int waterInstanceId, int canteenInstanceId, int count = 1) =>
             new InstantRequest { Kind = InstantKind.FillCanteen, InstanceId = waterInstanceId, TargetInstanceId = canteenInstanceId, Count = count };
+        /// <summary>B61a2a（S10 Q1109／Q1142）：从瓶、壶或锅 src 倒 ml 毫升进另一件容器 dst（0 分钟）；ml＝0 按提交时最大可转量（拖放）。</summary>
+        public static InstantRequest PourWater(int srcInstanceId, int dstInstanceId, int ml) =>
+            new InstantRequest { Kind = InstantKind.PourWater, InstanceId = srcInstanceId, TargetInstanceId = dstInstanceId, Count = ml };
         /// <summary>B16 分量水壶：倒出 count 份水卡（每份 100 毫升，B56）到随身或当前地面。</summary>
         public static InstantRequest PourCanteen(int canteenInstanceId, string zone, int count = 1) =>
             new InstantRequest { Kind = InstantKind.PourCanteen, InstanceId = canteenInstanceId, Zone = zone, Count = count };

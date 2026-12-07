@@ -75,9 +75,11 @@ public class B51bTests : TestBase
         Ok(E.TakeStationBatch(s, s.Ground, "water_station", b.BatchId, E.StationTakeStamp(s, s.Ground, "water_station", b.BatchId), "p1c"));   // B51c2a1：原 CancelStationBatch（S11 Q870 B）
         var back = s.Items.Where(i => i.ItemId == "dirty_water").ToList();
         Assert.That(back.Sum(i => i.Count), Is.EqualTo(20));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原 4
-        Assert.That(back.All(i => i.ShelfPausedMinutes == null && i.ExpiresAt == s.GameMinute + 20 && i.ReservedBy == null && i.Owner == s.Ground), Is.True, "恢复 C＋R，回到本区地面");
-        // B51c2a1 改期望（S11 Q876 B 清单、Q878 不接中止／成本尾句、Q882 不接保质恢复句）：原为取消日志全文
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：脏水×20、滤材×1。"));   // B56 改期望（配置 ex_station_water 脏水20＋滤材1→净水20，M1079；b56-q973-q974 契约配方表×5）：原「脏水×4」
+        // B61a2a 改期望（S10 Q1111「未接部分仍作为脏水留在原批格」，取出时没选容器）：原断言脏水回到本区地面；现留在原批格（余料条目），同样恢复 C＋R
+        Assert.That(back.All(i => i.ShelfPausedMinutes == null && i.ExpiresAt == s.GameMinute + 20 && i.ReservedBy == null && i.Owner == ItemInstance.StationOwner(s.Ground, b.BatchId)), Is.True, "恢复 C＋R，脏水留格");
+        Assert.That(b.Residual, Is.True);
+        // B51c2a1 改期望（S11 Q876 B 清单、Q878 不接中止／成本尾句、Q882 不接保质恢复句）：原为取消日志全文；B61a2a：脏水不在地面清单里
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已取出至临时营地地面：滤材×1。"));
     }
 
     /// <summary>Q701-A03：受保护输入超过原截止仍按时完成核销；完成产物正常出、无残留 R。</summary>

@@ -95,12 +95,12 @@ public class B22dTests : TestBase
         Assert.That(Sum(s, "clean_water"), Is.EqualTo(20));   // B56（W100-Q929-11）：一批 2 升＝20 份（原 4）
         Assert.That(CraftXp(s) - xp0, Is.EqualTo(9), "净水台整批 3（2L 共 3）");
         Water(s);
-        Assert.That(E.StationBatchXpNote(s, E.StationBatchesHere(s, "water_station").Single()), Does.Contain("+3"));
+        Assert.That(E.StationBatchXpNote(s, E.StationBatchesHere(s, "water_station").Single(GameEngine.IsProcessing) /* B61a2a 改：已完成批的净水留在成品格占位（S10 B61a、B61a-01），只取在途批 */), Does.Contain("+3"));
         AdvanceTo(s, s.GameMinute + 30);
         Assert.That((CraftXp(s) - xp0, StationXpToday(s, day)), Is.EqualTo((12, 12)), "两类共享每日 12");
 
         Water(s);
-        Assert.That(E.StationBatchXpNote(s, E.StationBatchesHere(s, "water_station").Single()), Is.EqualTo("今日可获得生产制造经验已满"), "BM9（S08 Q842）：今日已完成批次用满日额时的在途说明");
+        Assert.That(E.StationBatchXpNote(s, E.StationBatchesHere(s, "water_station").Single(GameEngine.IsProcessing) /* B61a2a 改：已完成批的净水留在成品格占位（S10 B61a、B61a-01），只取在途批 */), Is.EqualTo("今日可获得生产制造经验已满"), "BM9（S08 Q842）：今日已完成批次用满日额时的在途说明");
         AdvanceTo(s, s.GameMinute + 30);
         Assert.That(Sum(s, "clean_water"), Is.EqualTo(60), "日额满了产物照出");   // B56（W100-Q929-11）：三批×20 份（原 12）
         Assert.That(CraftXp(s) - xp0, Is.EqualTo(12), "日额满后再完成给 0");
@@ -390,7 +390,7 @@ public class B22dTests : TestBase
         AdvanceTo(s, s.GameMinute + 5);
         Water(s);  // 在途 3（30 分钟后，先完成）
         // 已得 0，在途陶窑 6、净水台 3
-        Assert.That(E.StationBatchXpNote(s, E.StationBatchesHere(s, "water_station").Single()), Does.Contain("+3").And.Not.Contain("只剩"), "净水台先完成，不被陶窑占");
+        Assert.That(E.StationBatchXpNote(s, E.StationBatchesHere(s, "water_station").Single(GameEngine.IsProcessing) /* B61a2a 改：已完成批的净水留在成品格占位（S10 B61a、B61a-01），只取在途批 */), Does.Contain("+3").And.Not.Contain("只剩"), "净水台先完成，不被陶窑占");
         Assert.That(E.StationBatchXpNote(s, E.StationBatchesHere(s, "kiln").Single()), Does.Contain("+6").And.Not.Contain("只剩"), "陶窑在净水台之后完成：12−3 仍够 6");
         // 模拟当天已得 6：净水台先完成占 3，陶窑预计只剩 3
         s.Player.DailyCounts[$"{Clock.Day(s.GameMinute)}|stationXp|crafting"] = 6;
