@@ -461,6 +461,7 @@ public class B51c1Tests : TestBase
         Assert.That(GameEngine.OutputStatusText(yes, ActionType.Craft), Does.StartWith("产出 · 留在"));
         var pv = Web("Components", "PreviewView.razor");
         Assert.That(pv, Does.Contain("else if (!p.Ok && p.Outputs.Count > 0 && GameEngine.IsFixedRecipeOutput(Request.Type))"));
-        Assert.That(pv, Does.Contain("@GameEngine.StaticRecipeOutputLine(p.Outputs.Select(o => $\"{o.Name}×{o.Count}\"))"));
+        // B61a2b 试玩修复 3 改期望（出处 S10 B61a Q1053 撤水卡；净水片／滤芯产物整行改写，02 Q1113／Q1129 暂用）：有整行文案时用 o.Text
+        Assert.That(pv, Does.Contain("@GameEngine.StaticRecipeOutputLine(p.Outputs.Select(o => o.Text ?? $\"{o.Name}×{o.Count}\"))"));
     }
 }

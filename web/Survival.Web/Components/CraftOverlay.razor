@@ -211,7 +211,9 @@
                                被动面板（①②）里粘在卡顶、卡内怎么滚都在；行多时本块限高自滚。不能投料（有原因）时不列，与原来一致 *@
                             var stRefill = e.StationRefillText(s, rc, batch);
                             var stLines = e.StationWaterLines(s, rc, batch);
-                            @if (stRefill != null || stLines.Count > 0)
+                            @* B61a2b 试玩修复 1：撤水卡后来源拆成多只瓶（常有 5 行），这块粘在卡顶会盖住批次列表里「取出」／格内水「取出」的选容器层与「全部取出」选容器层——
+                               任一选容器层展开时让位不列，收起后恢复 *@
+                            @if ((stRefill != null || stLines.Count > 0) && _batchTake == null && _waterTake == null && !_takeAllOpen)
                             {
                                 <div class="st-src" data-pt="station-src" role="group" aria-label="@GameEngine.CraftRunTitle">
                                     <b class="tiny" data-pt="station-src-title">@GameEngine.CraftRunTitle</b>
@@ -412,10 +414,13 @@
                             <ItemRow Icon="@RecipeIcon(rc)" Name="@rc.Name.Replace("建", "").Replace("铺", "")" Qty="×1" Status="@($"建在{e.ZoneName(s, s.Ground)}，不可搬动{(rc.Group == "workshop" ? "，每区每类一座" : GameEngine.IsWildFireRecipe(rc) ? "、不能拾取或拆除" : "")}")" />
                             @* B57b（S09 Q981“系统说明、配方、预估和实际校验同步去掉这项旧限制与对应旧提示”）：删“，每区只能有一处火源” *@
                         }
+                        @{ var treatOut = e.TreatOutputText(s, rc, request.ToolInstanceId); }
                         @foreach (var kv in rc.Outputs)
                         {
                             @* B61a2a（S10 B61a）：固定净水台的水留在本批成品格（暂用「完成后留在本批成品格，用容器接取。」） *@
-                            @* B61a2b（Q1113、Q1129 B）：净水片原容器原位变净水、滤芯净水进所选滤水器，不落地面——这两条不写落点句 *@
+                            @* B61a2b（Q1113、Q1129 B）：净水片原容器原位变净水、滤芯净水进所选滤水器，不落地面——这两条不写落点句；
+                               试玩修复 3：产物整行写「所选容器内脏水2000毫升原位变为净水」／「净水2000毫升存入{滤水器}」（暂用），不写「净水×20」 *@
+                            @if (treatOut != null && e.IsWaterItem(kv.Key)) { <ItemRow Icon="@kv.Key" Name="@treatOut" CssClass="treat-out" /> continue; }
                             <ItemRow Icon="@kv.Key" Name="@e.ItemName(kv.Key)" Qty="@($"×{kv.Value * batch}")" Status="@(tabletRecipe || filterRecipe ? null : rc.IsDrying ? "完成后留在晾制位占位，回到晾制架所在地取出" : stationRecipe && e.IsWaterItem(kv.Key) ? StationWaterCopy.OutputStays : $"完成后放在{e.ZoneName(s, s.Ground)}地面")" />
                         }
                         </div>
@@ -738,7 +743,7 @@
                             </div>
                         }
                         @* 逐字稿 P06a「耗时」「产物」：耗时只在能开工时有（字段无数据省略该行，§2）；产物是配方产物×份数 *@
-                        var runOut = RunOutputs(rc, batch);
+                        var runOut = RunOutputs(rc, batch, request.ToolInstanceId);
                         <dl class="cr-facts">
                             @if (p.Ok)
                             {
@@ -1014,8 +1019,10 @@ else
     private static string MatRatioTitle(int have, int need) => $"可选{have}，需要{need}";
 
     /// <summary>B35b（逐字稿 P06a「产物」）：本次制作区的产物“{名}×{数}”（“、”连接，同配方产物静态行写法）；建造写设施×1；没有产物（维修）为 null。</summary>
-    private string? RunOutputs(RecipeConfig r, int n)
+    private string? RunOutputs(RecipeConfig r, int n, int? filterId = null)
     {
+        // B61a2b 试玩修复 3：净水片／滤芯的产物整句（暂用），不写「净水×20」
+        if (G.E.TreatOutputText(G.S, r, filterId) is string treat) return treat;
         var parts = new List<string>();
         if (r.FacilityResult != null) parts.Add($"{r.Name.Replace("建", "").Replace("铺", "")}×1");
         parts.AddRange(r.Outputs.Select(kv => $"{G.E.ItemName(kv.Key)}×{kv.Value * n}"));
@@ -1043,10 +1050,11 @@ else
         G.SelectCraftRecipe(id);
     }
 
-    // B61a2b：净水片勾选、滤水器与脏水来源点选（本窗口状态，换配方或关窗后重选；提交时内核按真实实例重验）
+    // B61a2b：净水片勾选（本窗口状态）；滤水器与脏水来源点选放在 GameSession（试玩修复 4：右栏预估是另一个组件实例，也要看到所选，否则一直写「选择容器」）。
+    // 换配方或关窗后重选；提交时内核按真实实例重验
     private readonly HashSet<int> _tabletPicks = new();
-    private int? _filterPick;
-    private int? _filterSrc;
+    private int? _filterPick { get => G.CraftFilterPick; set => G.CraftFilterPick = value; }
+    private int? _filterSrc { get => G.CraftFilterSource; set => G.CraftFilterSource = value; }
 
     private void ToggleTablet(int id)
     {

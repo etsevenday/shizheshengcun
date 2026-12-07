@@ -199,7 +199,8 @@ public class BM9Tests : B41cTestBase
         Assert.That(GameEngine.OutputStatusText(p, ActionType.Gather), Is.EqualTo("可能产物"), "采集不可靠写可能产物");
         var view = Web("Components", "PreviewView.razor");
         Assert.That(view, Does.Contain("Status=\"@GameEngine.OutputStatusText(p, Request.Type)\""));
-        Assert.That(view, Does.Contain("@foreach (var o in p.Outputs) { <ItemRow Icon=\"@o.ItemId\" Name=\"@o.Name\" Qty=\"@($\"×{o.Count}\")\" Status=\"产出\" /> }"), "不可开工分支沿原");
+        // B61a2b 试玩修复 3 改期望（出处 S10 B61a Q1053 撤水卡；净水片／滤芯产物整行改写，02 Q1113／Q1129 暂用）：无整行文案时仍「×数量」「产出」
+        Assert.That(view, Does.Contain("@foreach (var o in p.Outputs) { <ItemRow Icon=\"@o.ItemId\" Name=\"@(o.Text ?? o.Name)\" Qty=\"@(o.Text != null ? null : $\"×{o.Count}\")\" Status=\"@(o.Text != null ? null : \"产出\")\" /> }"), "不可开工分支沿原");
     }
 
     private GameState Workshop()

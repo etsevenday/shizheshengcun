@@ -83,6 +83,8 @@
             @foreach (var o in p.Outputs)
             {
                 @* B51c1（S08 B51 Q776）：采集完成不可靠时状态「可能产物」、数量「未预估（{实际原因}）」；可靠照旧 *@
+                @* B61a2b 试玩修复 3：净水片／滤芯产物整行改写（OutputLine.Text），不写「×20」与「留在…地面」 *@
+                @if (o.Text != null) { <ItemRow Icon="@o.ItemId" Name="@o.Text" /> continue; }
                 <ItemRow Icon="@o.ItemId" Name="@o.Name" Qty="@GameEngine.OutputQtyText(p, Request.Type, o.Count)" Status="@GameEngine.OutputStatusText(p, Request.Type)" />
             }
         </div>
@@ -90,12 +92,12 @@
     else if (!p.Ok && p.Outputs.Count > 0 && GameEngine.IsFixedRecipeOutput(Request.Type))
     {
         @* B51c1（S08 B51 Q776）：不能开工的制作只列已知静态「配方产物：{产物清单}」，不冒充本次已做成 *@
-        <div class="outputs outputs-static tiny">@GameEngine.StaticRecipeOutputLine(p.Outputs.Select(o => $"{o.Name}×{o.Count}"))</div>
+        <div class="outputs outputs-static tiny">@GameEngine.StaticRecipeOutputLine(p.Outputs.Select(o => o.Text ?? $"{o.Name}×{o.Count}"))</div>
     }
     else if (!p.Ok && p.Outputs.Count > 0)
     {
         <div class="outputs">
-            @foreach (var o in p.Outputs) { <ItemRow Icon="@o.ItemId" Name="@o.Name" Qty="@($"×{o.Count}")" Status="产出" /> }
+            @foreach (var o in p.Outputs) { <ItemRow Icon="@o.ItemId" Name="@(o.Text ?? o.Name)" Qty="@(o.Text != null ? null : $"×{o.Count}")" Status="@(o.Text != null ? null : "产出")" /> }
         </div>
     }
     @* B61a1（S05 D6「水源说明及预估展示选定容器、按公式算出的预计可装水量」；Q1057 A 暂用）：取水／领取装进所选容器的估算行 *@

@@ -120,16 +120,9 @@
       "label": "先关菜单去装锅"
     },
     {
-      "drag": "pt=shelf-ground >> pt=card-dirty_water",
-      "to": "pt=shelf-carried >> pt=card-pot >> .pot-fill",
-      "shift": true,
-      "label": "脏水 Shift 拖进锅"
-    },
-    {
-      "click": "[aria-label=选择数量] .tbar-max"
-    },
-    {
-      "key": "Enter"
+      "drag": "pt=shelf-ground >> pt=card-water_bottle >> text=瓶装脏水",
+      "to": "pt=shelf-carried >> pt=card-pot >> .pc-sum",
+      "label": "瓶装脏水倒进锅（B61a2b 试玩修复 2：开发入口地面物资改发水瓶，原地面脏水卡 Shift 拖进锅选最多）"
     },
     {
       "click": "pt=shelf-carried >> pt=card-pot >> .pc-head",

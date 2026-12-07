@@ -648,6 +648,9 @@ public sealed partial class GameSession
     public List<RecipeCandidate>? CraftCandidates { get; set; }
     /// <summary>材料槽里手工指定的批次与指定的锅，随确认一起传给 Craft 请求。</summary>
     public int? CraftPot { get; set; }
+    /// <summary>B61a2b（Q1130 B、Q1137 A）：「滤芯处理脏水」点选的滤水器与脏水来源（制作页中栏与右栏预估共用；随制作页真正关闭或重新打开清掉）。</summary>
+    public int? CraftFilterPick { get; set; }
+    public int? CraftFilterSource { get; set; }
     /// <summary>批量制作件数（v0.6 §03）；换配方时回到 1。</summary>
     public int CraftBatch { get; set; } = 1;
     /// <summary>工具维护的目标实例（v0.6 §05）。</summary>
@@ -992,6 +995,8 @@ public sealed partial class GameSession
             CraftQuery = "";   // B67（S08 D25）：离开当前制作工作区即清除搜索词（盖在下层或恢复时保留）
             CraftCandidates = null;
             CraftPot = null;
+            CraftFilterPick = null;
+            CraftFilterSource = null;
             CraftBatch = 1;
             CraftTarget = null;
             CraftPatch = null;

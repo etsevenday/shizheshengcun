@@ -327,6 +327,8 @@ namespace Survival.Core.Engine
                     var batch = Math.Max(1, r.BatchCount);
                     p.BaseMinutes = rc.BaseMinutes * batch;
                     p.Outputs = rc.Outputs.Select(kv => Line(kv.Key, kv.Value * batch)).ToList();
+                    // B61a2b 试玩修复 3：净水片／滤芯的产物整行改写（不写「净水×20」、不写放在地面）
+                    if (TreatOutputText(s, rc, r.ToolInstanceId) is string treat) foreach (var o in p.Outputs.Where(o => IsWaterItem(o.ItemId))) o.Text = treat;
                     // B35b（Q597、Q947、Q912、Q965）：先写动作名（不能开工时就是全文，份数不再拼进按钮）；能开工时在预估跑完后换成“{动作名}（{时长}）”（见 Preview 末尾）
                     p.ConfirmText = StartVerb(rc);
                     // Q57 选 B：制造等级不再折减工作量，只看装备与节点效果（见工作倍率行）

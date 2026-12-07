@@ -6,13 +6,11 @@
   "steps": [
     {"use": "continue"},
     {"key": "Escape", "until": "text==保存并返回标题", "max": 6},
-    {"click": "text==调试：在当前地面放一批物资", "label": "开发入口：地面物资（脏水×3、生块根×3、木材×3 等）"},
+    {"click": "text==调试：在当前地面放一批物资", "label": "开发入口：地面物资（瓶装脏水300毫升、生块根×3、木材×3 等）"},
     {"key": "Escape", "while": "text==保存并返回标题", "max": 3},
 
     {"note": "Q1046：锅只装脏水放上未点燃的火堆 → 锅格没有「等这一项」；锅水行热源只写「未点燃」"},
-    {"drag": "pt=shelf-ground >> pt=card-dirty_water", "to": "pt=shelf-carried >> pt=card-pot >> .pot-fill", "shift": true, "label": "脏水 Shift 拖进锅"},
-    {"click": "[aria-label=选择数量] .tbar-max"},
-    {"key": "Enter"},
+    {"drag": "pt=shelf-ground >> pt=card-water_bottle >> text=瓶装脏水", "to": "pt=shelf-carried >> pt=card-pot >> .pc-sum", "label": "瓶装脏水300倒进锅（B61a2b 试玩修复 2：开发入口地面物资改发水瓶，原地面脏水卡×3 Shift 拖进锅选最多）"},
     {"expect": "pt=shelf-carried >> pt=card-pot", "text": "脏水 300/1000"},
     {"click": "pt=shelf-carried >> pt=card-pot >> .pc-head", "label": "点锅卡标题"},
     {"click": "text==放入火堆加工位"},

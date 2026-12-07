@@ -42,13 +42,15 @@
                     </label>
                 }
             </div>
-            <div class="ca-drink" role="group" aria-label="@PourCopy.QtyTitle" data-pt="pour-qty">
-                <div class="ca-drink-head"><b>@PourCopy.QtyTitle</b></div>
+            @* B61a2b 试玩修复 6（02 Q1131 暂用）：滤水器的数量窗标题与入口同名「接出」；瓶、壶、锅仍是 Q978 A「倒出」 *@
+            var qtyTitle = e.IsFilter(src) ? FilterCopy.QtyTitle : PourCopy.QtyTitle;
+            <div class="ca-drink" role="group" aria-label="@qtyTitle" data-pt="pour-qty">
+                <div class="ca-drink-head"><b>@qtyTitle</b></div>
                 @* B61a2a 试玩修复 2：右栏只有约 190—280px 宽，原步进、毫升与「确认n」挤一行——1280 下确认被挤出右栏、毫升截断，1600／1920 下确认被压成竖条、输入框被拉高。
                    改成与饮水窗（DrinkBox）同式：步进与毫升一行（放不下时毫升折到下一行），「确认n」单独一行占满宽 *@
                 <div class="tbar-row pour-step-row" data-pt="pour-step-row">
                     <button type="button" class="tbar-step" aria-label="减少" @onclick="() => Step(-1, max)">−</button>
-                    <input type="text" inputmode="numeric" value="@_text" @oninput="OnInput" aria-label="@PourCopy.QtyTitle" data-pt="pour-input" />
+                    <input type="text" inputmode="numeric" value="@_text" @oninput="OnInput" aria-label="@qtyTitle" data-pt="pour-input" />
                     <button type="button" class="tbar-step" aria-label="增加" @onclick="() => Step(1, max)">+</button>
                     <span class="tbar-qlabel" data-pt="pour-ml">@DrinkCopy.AmountText(Math.Max(0, n) * unit)</span>
                 </div>
@@ -103,6 +105,7 @@
     {
         _target = id;
         _text = "1";
+        _reveal = true;   // B61a2b 试玩修复 6：1280 下选完目标行后「确认n」落到右栏可视区外，选行后同点开时一样滚到可见（M1292 做法）
     }
 
     private int Parse() => int.TryParse(_text.Trim(), out var v) ? v : 0;

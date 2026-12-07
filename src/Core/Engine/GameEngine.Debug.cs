@@ -389,7 +389,7 @@ namespace Survival.Core.Engine
         public void DebugFillGround(GameState s)
         {
             foreach (var it in Config.Items.Where(i => i.Id != SpoiledMatterId))   // BM5b2：腐败物只由真实到期转换产生
-                CreateItems(s, it.Id, it.IsStackable ? 3 : 1, s.Ground);
+                DebugPlace(s, it.Id, it.IsStackable ? 3 : 1, s.Ground);   // B61a2b 试玩修复 2（S10 B61a Q1053 撤水卡）：水按同总量装成水瓶，不发水卡
         }
 
         /// <summary>

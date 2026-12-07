@@ -375,6 +375,8 @@ namespace Survival.Core.Engine
         public string ItemId { get; set; } = "";
         public string Name { get; set; } = "";
         public int Count { get; set; }
+        /// <summary>B61a2b 试玩修复 3：整行改写（净水片原位变净水、滤芯存入滤水器）；有值时显示它，不写「{名}×{数}」与落点。</summary>
+        public string? Text { get; set; }
     }
 
     /// <summary>掉落表的一行：物品（null 为未获得）与概率百分比。</summary>

@@ -300,7 +300,7 @@ namespace Survival.Core.Engine
                 if (DiscardProcessing(s, c)) whys.Add(DiscardCopy.Processing);
                 if (IsPurifying(s, c)) whys.Add(PurifyCopy.Locked);   // B61a2b（Q1127）：处理中不能丢弃水
                 if (ContainerHeldMl(s, c) > 0) whys.Add(DiscardCopy.Busy);   // B61a2a（Q1108）：有配方预留的水时整只占用
-                if (DiscardOccupied(s, c)) whys.Add(DiscardCopy.Busy);
+                if (!IsPurifying(s, c) && DiscardOccupied(s, c)) whys.Add(DiscardCopy.Busy);   // B61a2b 试玩修复 5：处理中只写上面那句，不再叠「物品被占用」（整件丢弃仍沿占用句，Q1138 A）
                 if (c.LoanSlot != null || !DiscardOwnerAllowed(s, c) || c.IsWorn) whys.Add(DiscardCopy.NoPermission);
                 if (whys.Count == 0 && total <= 0) whys.Add(DiscardCopy.NoWater);
                 return (c, liquid, unit, total, whys.Count == 0 ? total : 0, whys);

@@ -40,6 +40,9 @@ namespace Survival.Core.Engine
         public const string RowLabel = "（放片后{分钟}分钟，可做别的事）";
         /// <summary>暂用（12-07 次要按 A）：制作列表材料行「脏水 {可凑}/2000毫升」。</summary>
         public const string Material = "脏水 {可凑}/{需}毫升";
+        /// <summary>暂用（B61a2b 试玩修复 3，02 Q1113 暂用登记）：配方产物、右栏与「本次制作」的产物写法（原「净水×20」，撤水卡后净水不另出）。</summary>
+        public const string Output = "所选容器内脏水{毫升}毫升原位变为净水";
+        public static string OutputText(int ml) => Output.Replace("{毫升}", ml.ToString());
 
         public static string RowText(string name, string place, int ml) => Row.Replace("{容器名}", name).Replace("{位置}", place).Replace("{毫升}", ml.ToString());
         public static string PickedText(int ml, int need) => Picked.Replace("{毫升}", ml.ToString()).Replace("{需}", need.ToString());

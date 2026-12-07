@@ -39,6 +39,8 @@ namespace Survival.Core.Engine
         public static string MaterialSourceText(int ml) => MaterialSource.Replace("{毫升}", ml.ToString());
         public static string NeedSourceText(int ml) => NeedSource.Replace("{毫升}", ml.ToString());
         public static string IntoText(int ml, string filter) => Into.Replace("{毫升}", ml.ToString()).Replace("{滤水器}", filter);
+        /// <summary>暂用（B61a2b 试玩修复 6，02 Q1131 暂用登记）：「接出…」数量窗标题（与入口同名；瓶、壶、锅「倒入…」仍是 Q978 A「倒出」）。</summary>
+        public const string QtyTitle = "接出";
     }
 
     /// <summary>
@@ -86,6 +88,20 @@ namespace Survival.Core.Engine
 
         /// <summary>滤水器卡面「净水{毫升}毫升」；不是滤水器或没水为 null。</summary>
         public string? FilterCardLine(ItemInstance i) => IsFilter(i) && i.LiquidMl > 0 ? FilterCopy.CardLineText(i.LiquidMl) : null;
+
+        /// <summary>
+        /// B61a2b 试玩修复 3（Q1113、Q1107；02 暂用登记）：净水片与滤芯两条配方的产物不写「净水×20」——净水片「所选容器内脏水2000毫升原位变为净水」，
+        /// 滤芯同完成句「净水2000毫升存入{滤水器}」（滤水器：所选的那只；没选时只有一只空的就写它，否则写物品名）。其余配方为 null（沿原「{名}×{数}」）。
+        /// </summary>
+        public string? TreatOutputText(GameState s, RecipeConfig rc, int? filterId = null)
+        {
+            if (IsTabletRecipe(rc)) return PurifyCopy.OutputText(TabletBatchMl);
+            if (!IsFilterRecipe(rc)) return null;
+            var choices = FilterChoices(s);
+            var f = filterId is int id ? FindItem(s, id) : choices.Count == 1 ? choices[0] : null;
+            var name = f != null && IsFilter(f) ? InstanceName(f) : Config.Items.First(i => i.ToolTag == ConfigLoader.FilterToolTag).Name;
+            return FilterCopy.IntoText(FilterBatchMl, name);
+        }
 
         /// <summary>
         /// 滤芯处理脏水的开工校验（替代原「脏水卡＋滤水器催化」）：滤水器（所选／唯一一只空的；只有带水的报「滤水器里还有净水…」，一只都没有沿原缺工具句，
