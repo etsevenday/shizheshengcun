@@ -27,7 +27,7 @@
     { "expect": "pt=site-start", "text": "继续建造（", "label": "已有累计进度：继续建造" },
     { "key": "Escape" },
     { "use": "save-to-title" },
-    { "eval": "JSON.parse(localStorage.getItem('survival.save.v2.auto5')).Schema", "equals": "63", "label": "再存是当前版本 63（B61a1 存档 62→63，SaveMigrator.From62To63；原期望 62，再前 B58 61→62、60）" },
+    { "eval": "JSON.parse(localStorage.getItem('survival.save.v2.auto5')).Schema", "equals": "64", "label": "再存是当前版本 64（B61a2b 存档 63→64，SaveMigrator.From63To64；原期望 63，再前 B61a1 62→63、B58 61→62、60）" },
     { "use": "continue" },
     { "expect": "pt=site-card", "count": 1, "label": "再读档工地仍是一处（迁移不重复）" },
     { "eval": "document.querySelector('[data-pt=site-card]').innerText.includes('进度' + document.documentElement.dataset.ptPct + '%')" },
