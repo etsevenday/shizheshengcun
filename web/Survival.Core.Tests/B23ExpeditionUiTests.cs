@@ -87,6 +87,27 @@ public class B23ExpeditionUiTests : BattleTestBase
         }
     }
 
+    /// <summary>
+    /// B61a2b 变异补测（12-07 次要按 A：水只装在容器里，封存物里有装着水的容器才写「封存中的水不计入（本次不可直接使用）」）：
+    /// 只封存布料、再封存一只空水瓶都不写；再封存一只装 200 毫升净水的水瓶后写（封存物里另有布料与空瓶也照写）。
+    /// </summary>
+    [Test]
+    public void B61a2b_SealedLine_OnlyWhenSealedContainerHasWater()
+    {
+        var s = At04();
+        s.Items.RemoveAll(i => i.ItemId is "clean_water" or "dirty_water");
+        const string line = "封存中的水不计入（本次不可直接使用）";
+        var cloth = E.CreateItems(s, "cloth", 1, s.Ground, rewardOrigin: s.Expedition!.InstanceId).Single();
+        Assert.That(E.SealReward(s, cloth.InstanceId).Ok, Is.True);
+        Assert.That(E.ExpeditionWaterLines(s, s.Expedition.DungeonId), Does.Not.Contain(line), "只有布料");
+        var empty = E.CreateItems(s, "water_bottle", 1, s.Ground, rewardOrigin: s.Expedition.InstanceId).Single();
+        Assert.That(E.SealReward(s, empty.InstanceId).Ok, Is.True);
+        Assert.That(E.ExpeditionWaterLines(s, s.Expedition.DungeonId), Does.Not.Contain(line), "空水瓶");
+        var water = E.CreateBottles(s, "clean_water", 2, s.Ground, s.Expedition.InstanceId).Single();
+        Assert.That(E.SealReward(s, water.InstanceId).Ok, Is.True);
+        Assert.That(E.ExpeditionWaterLines(s, s.Expedition.DungeonId), Does.Contain(line));
+    }
+
     /// <summary>远征物资面板：战利品行标“战利品”可封存；别的房间地面的东西列在“仍在旧实例”；不在远征里为 null。</summary>
     [Test]
     public void Stores_GroundRewardsAndElsewhere()
