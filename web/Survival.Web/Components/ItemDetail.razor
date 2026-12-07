@@ -231,6 +231,19 @@ else
             }
         </div>
 
+        @if ((potLiquid && sel.InstanceId is int purPot ? e.FindItem(s, purPot) : inst) is ItemInstance purC && e.PurifyStatus(s, purC) is string purifyLine)
+        {
+            @* B61a2b（S10 B61a2 Q1127；02 12-07 次要按 A 暂用）：净水片处理中的容器详情写「净水片处理中 · 还剩{分钟}分钟」；正式点选时有「取消净化」，
+               下面一行写取消后果。悬停只读、加工菜单只读、鸟瞰浏览只显示状态 *@
+            <div class="purify-box" data-pt="purify-box">
+                <div class="ca-note" data-pt="purify-status">@purifyLine</div>
+                @if (canDiscard)
+                {
+                    <div class="tbar-row keep-row"><button type="button" class="tbar-go alt" data-pt="purify-cancel" @onclick="() => CancelPurify(purC.InstanceId)">@PurifyCopy.Cancel</button></div>
+                    <div class="ca-note muted" data-pt="purify-cancel-hint">@PurifyCopy.CancelHint</div>
+                }
+            </div>
+        }
         @if (pourSource is int pourId) { <PourPanel SourceId="@pourId" /> }
 
         @* 当前风险／不可用原因：常驻首屏，不随折叠藏掉 *@
@@ -367,6 +380,9 @@ else
 
 @code {
     private sealed record Batch(string Key, int? ExpiresAt, int Count, bool Reserved, List<ItemInstance> Stacks);
+
+    /// <summary>B61a2b（Q1127）：取消这件容器所在的净水片批次（内核重验；失败原因走提示条）。</summary>
+    private void CancelPurify(int containerId) => G.Instant(InstantRequest.CancelTablet(containerId));
 
     private string? batchKey;
     private bool batchPicked;

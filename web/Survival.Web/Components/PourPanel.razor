@@ -14,14 +14,16 @@
     var busy = G.Running || e.IsBusy(s);
     var rows = e.PourTargets(s, src);
     var blocked = busy ? "行动进行中" : rows.Count == 0 ? e.PourTargetsBlocked(s, src) ?? DrawWaterCopy.NeedContainer : null;
+    // B61a2b（S10 B61a2 Q1131 A；02 12-02 次要按 A 暂用）：便携滤水器的入口写「接出…」，其余同「倒入…」（同一选去向与 Q978 数量窗）
+    var openText = e.IsFilter(src) ? FilterCopy.TakeOut : PourCopy.Open;
     <div class="pour-panel" data-pt="pour-panel" @ref="_box">
         <div class="tbar-row keep-row">
             <button type="button" class="tbar-go alt" data-pt="pour-open" disabled="@(blocked != null)" aria-expanded="@(_open && blocked == null ? "true" : "false")"
-                    title="@(blocked ?? PourCopy.QtyTitle)" @onclick="Toggle">@PourCopy.Open</button>
+                    title="@(blocked ?? PourCopy.QtyTitle)" @onclick="Toggle">@openText</button>
         </div>
         @if (blocked != null && !busy)
         {
-            <div class="ca-note bad" data-pt="pour-blocked">@PourCopy.Open.TrimEnd('…')：@blocked</div>
+            <div class="ca-note bad" data-pt="pour-blocked">@openText.TrimEnd('…')：@blocked</div>
         }
         else if (_open && blocked == null)
         {
@@ -30,7 +32,7 @@
             var max = pick.MaxMl / unit;
             var n = Parse();
             var invalid = n < 1 || n > max;
-            <div class="city-targets water-pick-rows" role="radiogroup" aria-label="@PourCopy.Open">
+            <div class="city-targets water-pick-rows" role="radiogroup" aria-label="@openText">
                 @foreach (var r in rows)
                 {
                     var id = r.InstanceId;

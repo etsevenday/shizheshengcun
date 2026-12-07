@@ -45,8 +45,20 @@
     // 所有工作区共用）；勾选且显示时请求带授权与所见分配签名，开工时内核原子重验。陶窑／净水台按投料批数只看原料缺口（燃料另看本座库存）。
     // 现场修补：本人与地面对该目标都没有可用修补包、合格同伴有包时才出复选框与同伴的包（开发假设 A2）
     var coPref = G.CompanionSupply;
+    // B61a2b（S10 B61a2 Q1136 A）：净水片的同伴补料只就净水片这一项（脏水只用本人勾选的容器）
+    var tabletRecipe = e.IsTabletRecipe(rc);
+    var filterRecipe = e.IsFilterRecipe(rc);
     var coQuote = GameEngine.IsSiteRecipe(rc) || rc.IsDrying || rc.Inputs.Count == 0 ? null
+        : tabletRecipe ? e.TabletCompanionQuote(s, coPref)
         : stationRecipe ? e.StationCompanionQuote(s, rc, batch, coPref) : e.CraftCompanionQuote(s, rc, batch, coPref);
+    // B61a2b（S10 B61a2 Q1137 A、Q1130 B）：滤芯处理脏水带所选滤水器（两只以上合法空滤水器才要选）与所选脏水来源
+    var filterChoices = filterRecipe && !other ? e.FilterChoices(s) : new List<ItemInstance>();
+    var filterSources = filterRecipe && !other ? e.FilterSources(s) : new List<ItemInstance>();
+    if (filterRecipe && !other)
+    {
+        request.ToolInstanceId = filterChoices.Count > 1 && filterChoices.Any(f => f.InstanceId == _filterPick) ? _filterPick : null;
+        request.ContainerInstanceId = filterSources.Any(c => c.InstanceId == _filterSrc) ? _filterSrc : null;
+    }
     var coPatch = GameEngine.IsFieldPatchRecipe(rc) && !other && e.CompanionPatchShown(s, G.CraftTarget);
     if (coQuote is { Active: true }) { request.UseCompanions = true; request.SupplyKey = coQuote.Key; }
     if (coPatch && coPref) request.UseCompanions = true;
@@ -325,6 +337,17 @@
                         {
                             var item = kv.Key;
                             var need = kv.Value * batch;
+                            if ((tabletRecipe || filterRecipe) && e.IsWaterItem(item))
+                            {
+                                @* B61a2b（S10 B61a2 Q1136 A、Q1137 A；02 12-07 次要按 A 暂用）：净水片的脏水行「脏水 {可凑}/2000毫升」（可凑＝本人随身与当前地面可勾选容器的脏水合计）；
+                                   滤芯的脏水行「单只容器脏水2000毫升」（要一只能独自供足一批的瓶、壶、锅） *@
+                                var tabletHave = tabletRecipe ? e.TabletDirtyAvailableMl(s) : 0;
+                                <div data-pt="@(tabletRecipe ? "tablet-mat" : "filter-mat-src")" style="display:contents">
+                                    <ItemRow Icon="@item" Name="@(tabletRecipe ? PurifyCopy.MaterialText(tabletHave, e.TabletBatchMl) : FilterCopy.MaterialSourceText(e.FilterBatchMl))" CssClass="mat-row"
+                                             Missing="@(tabletRecipe ? tabletHave < e.TabletBatchMl : filterSources.Count == 0)" />
+                                </div>
+                                continue;
+                            }
                             // B61a2a（S10 B61a2 Q1108、Q1110）：手工配方的净水、固定净水台的水另计本人随身与当前地面瓶壶（净水台另含离火的锅）里的整份
                             var have = e.RecipeOwnCount(s, rc, item);
                             var carried = e.UsableBatches(s, item, false).Sum(i => i.Count) + CarriedBoxUnits(rc, item);
@@ -369,6 +392,16 @@
                         @foreach (var tag in rc.Catalysts)
                         {
                             var cfg = e.Config.Items.First(i => i.ToolTag == tag);
+                            if (filterRecipe && tag == Survival.Core.Config.ConfigLoader.FilterToolTag)
+                            {
+                                @* B61a2b（S10 B61a2 Q1107、Q1130 B；02 12-07 次要按 A 暂用）：滤水器行「空滤水器」——只算没有余水的；只有带水的写「滤水器里还有净水，取空后才能再用。」 *@
+                                var wetOnly = filterChoices.Count == 0 && e.CanStart(s, ActionRequest.Craft(rc.Id)) == FilterCopy.HasWater;
+                                <div data-pt="filter-mat-filter" style="display:contents">
+                                    <ItemRow Icon="@cfg.Id" Name="@FilterCopy.MaterialFilter" Qty="催化工具" Missing="@(filterChoices.Count == 0)"
+                                             Status="@(filterChoices.Count > 0 ? "不消耗" : wetOnly ? FilterCopy.HasWater : "缺少：需随身或在当前地面")" />
+                                </div>
+                                continue;
+                            }
                             var tool = e.AccessibleProductionTool(s, tag);
                             <ItemRow Icon="@cfg.Id" Name="@(tool == null ? cfg.Name : $"{cfg.Name}")" Qty="催化工具" Missing="@(tool == null)"
                                      Status="@(tool == null ? "缺少：需随身或在当前地面" : $"{(tool.IsCarried ? "随身" : "地面")} · 不消耗")" />
@@ -382,7 +415,8 @@
                         @foreach (var kv in rc.Outputs)
                         {
                             @* B61a2a（S10 B61a）：固定净水台的水留在本批成品格（暂用「完成后留在本批成品格，用容器接取。」） *@
-                            <ItemRow Icon="@kv.Key" Name="@e.ItemName(kv.Key)" Qty="@($"×{kv.Value * batch}")" Status="@(rc.IsDrying ? "完成后留在晾制位占位，回到晾制架所在地取出" : stationRecipe && e.IsWaterItem(kv.Key) ? StationWaterCopy.OutputStays : $"完成后放在{e.ZoneName(s, s.Ground)}地面")" />
+                            @* B61a2b（Q1113、Q1129 B）：净水片原容器原位变净水、滤芯净水进所选滤水器，不落地面——这两条不写落点句 *@
+                            <ItemRow Icon="@kv.Key" Name="@e.ItemName(kv.Key)" Qty="@($"×{kv.Value * batch}")" Status="@(tabletRecipe || filterRecipe ? null : rc.IsDrying ? "完成后留在晾制位占位，回到晾制架所在地取出" : stationRecipe && e.IsWaterItem(kv.Key) ? StationWaterCopy.OutputStays : $"完成后放在{e.ZoneName(s, s.Ground)}地面")" />
                         }
                         </div>
                         </div>
@@ -595,10 +629,86 @@
                                     data-enter @onclick="() => G.PlaceSite(rc.Id)">@GameEngine.SitePlaceLabel<EnterCap On="@(placeWhy == null)" /></button>
                         </div>
                     }
+                    else if (tabletRecipe)
+                    {
+                        @* B61a2b（S10 B61a2 Q1136 A；02 12-07 次要按 A 暂用）：净水片不是制作行动——在这里勾选本人随身与当前地面装脏水的瓶、壶、离火锅
+                           （行「{容器名}（{位置}） · 脏水{毫升}毫升」，随身在前），下方「已选{毫升}/2000毫升」，所选整只合计正好 2000 毫升才能点
+                           「用净水片（20分钟后变净水）」（0 分钟、不占行动）；所选失效时内核报「容器已变，请重选。」 *@
+                        var tRows = e.TabletCandidates(s);
+                        var picks = _tabletPicks.Where(id => tRows.Any(r => r.InstanceId == id)).ToList();
+                        var pickedMl = tRows.Where(r => picks.Contains(r.InstanceId)).Sum(r => r.Ml);
+                        var tWhy = busy ? "行动进行中" : e.TabletBlocked(s, picks, coQuote is { Active: true }, coQuote?.Key, out _);
+                        <div class="tablet-pick" data-pt="tablet-pick" role="group" aria-label="@PurifyCopy.PickTitle">
+                            <b class="tiny" data-pt="tablet-pick-title">@PurifyCopy.PickTitle</b>
+                            <div class="city-targets water-pick-rows" data-wheel="y">
+                                @foreach (var r in tRows)
+                                {
+                                    var id = r.InstanceId;
+                                    <label data-pt="tablet-row" data-container="@id">
+                                        <input type="checkbox" checked="@picks.Contains(id)" @onchange="() => ToggleTablet(id)" />
+                                        <b>@r.Text</b>
+                                    </label>
+                                }
+                            </div>
+                            <small class="@(pickedMl == e.TabletBatchMl ? "muted" : "warn-text")" data-pt="tablet-picked">@PurifyCopy.PickedText(pickedMl, e.TabletBatchMl)</small>
+                        </div>
+                        <div class="craft-go">
+                            <span class="cg-facts">
+                                @if (tWhy != null) { <small class="warn-text" data-pt="craft-why">@tWhy</small> }
+                                else { <small class="cg-xp" data-pt="tablet-xp">@e.FixedWaitWaterXpPreview(s, rc, 1)</small> }
+                            </span>
+                            <button type="button" data-pt="tablet-confirm" class="primary cg-start" disabled="@(tWhy != null)" title="@tWhy"
+                                    data-enter @onclick="() => UseTablet(picks, coQuote)">@PurifyCopy.ConfirmText(e.TabletMinutes)<EnterCap On="@(tWhy == null)" /></button>
+                        </div>
+                    }
                     else
                     {
                         var p = runP!;
                         var startBusy = runBusy || _starting;
+                        @if (filterRecipe && !other)
+                        {
+                            @* B61a2b（S10 B61a2 Q1137 A、Q1130 B；02 12-02／12-07 次要按 A 暂用）：两只以上合法空滤水器时先点选一只（标题「选择滤水器」），只有一只直接用它；
+                               再点选一只能独自供足一批脏水的来源（标题沿取水「选择容器」，行「脏水来源：{名}（{位置}） 2000毫升」）。确认区写所用滤水器与来源 *@
+                            @if (filterChoices.Count > 1)
+                            {
+                                <div class="tablet-pick" data-pt="filter-pick" role="radiogroup" aria-label="@FilterCopy.PickFilter">
+                                    <b class="tiny">@FilterCopy.PickFilter</b>
+                                    <div class="city-targets water-pick-rows">
+                                        @foreach (var f in filterChoices)
+                                        {
+                                            var fid = f.InstanceId;
+                                            <label data-pt="filter-pick-row" data-container="@fid">
+                                                <input type="radio" name="filter-pick" checked="@(request.ToolInstanceId == fid)" @onchange="() => PickFilter(fid)" />
+                                                <b>@e.FilterLineOf(f)</b>
+                                            </label>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            @if (filterSources.Count > 0)
+                            {
+                                <div class="tablet-pick" data-pt="filter-src" role="radiogroup" aria-label="@DrawWaterCopy.PickTitle">
+                                    <b class="tiny">@DrawWaterCopy.PickTitle</b>
+                                    <div class="city-targets water-pick-rows">
+                                        @foreach (var c in filterSources)
+                                        {
+                                            var cid = c.InstanceId;
+                                            <label data-pt="filter-src-row" data-container="@cid">
+                                                <input type="radio" name="filter-src" checked="@(request.ContainerInstanceId == cid)" @onchange="() => PickFilterSource(cid)" />
+                                                <b>@e.FilterSourceLineOf(c)</b>
+                                            </label>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            @if (p.Ok)
+                            {
+                                @foreach (var note in p.Notes.Where(n => n.StartsWith("滤水器：") || n.StartsWith("脏水来源：")))
+                                {
+                                    <small class="tiny muted" data-pt="filter-confirm-line">@note</small>
+                                }
+                            }
+                        }
                         @if (batchable)
                         {
                             @* B35a2a（Q799／Q905 B）：材料够几份只按原料；本座燃料不足由开工原因「燃料不足，先添加{燃料名}。」独立拦 *@
@@ -729,6 +839,7 @@ else
     private string RecipeMeta(RecipeConfig r)
     {
         var lv = r.MinSkills.Count == 0 ? "" : " · " + string.Join("、", r.MinSkills.Select(kv => $"{G.E.SkillName(kv.Key)}{kv.Value}级"));
+        if (G.E.IsTabletRecipe(r)) return PurifyCopy.RowLabelText(r.BaseMinutes) + lv;   // B61a2b（Q1136 A；02 12-07 次要按 A 暂用）：净水片列表行「（放片后20分钟，可做别的事）」
         return $"{r.BaseMinutes}分钟{lv}{(r.IsBuild ? (GameEngine.IsWildFireRecipe(r) ? " · 普通野外" : " · 营地") : "")}";
     }
 
@@ -930,6 +1041,36 @@ else
         if (cand != null && cand.Workspace == null && GameEngine.IsSiteRecipe(G.E.Recipe(id)) && G.RouteCandidateToSite(id)) return;
         if (cand != null) { G.PickCandidate(cand); return; }
         G.SelectCraftRecipe(id);
+    }
+
+    // B61a2b：净水片勾选、滤水器与脏水来源点选（本窗口状态，换配方或关窗后重选；提交时内核按真实实例重验）
+    private readonly HashSet<int> _tabletPicks = new();
+    private int? _filterPick;
+    private int? _filterSrc;
+
+    private void ToggleTablet(int id)
+    {
+        if (!_tabletPicks.Remove(id)) _tabletPicks.Add(id);
+        G.Notify();
+    }
+
+    private void PickFilter(int id)
+    {
+        _filterPick = id;
+        G.Notify();
+    }
+
+    private void PickFilterSource(int id)
+    {
+        _filterSrc = id;
+        G.Notify();
+    }
+
+    /// <summary>B61a2b（Q1136 A）：用净水片（0 分钟），成功后清掉勾选。</summary>
+    private void UseTablet(List<int> picks, CompanionSupplyQuote? quote)
+    {
+        var res = G.Instant(InstantRequest.UseTablet(picks, quote is { Active: true }, quote?.Key));
+        if (res.Ok) _tabletPicks.Clear();
     }
 
     private void PickPot(int id)

@@ -167,7 +167,7 @@
                         var deployed = e.IsDeployed(s, t);
                         var tLine = deployed ? "已部署 · 先收起才能拾取" : Ui.ItemLine(e, s, t);
                         // B51c1（Q772）：被本单锁定、完成后确定归 0 的同一工具，第二行写「本次生产结束后损坏」
-                        var tLine2 = deployed ? tLine : CardStates.ToolOrderState(e, s, t) ?? Ui.CardLine2(e, s, t) ?? e.BottleCardLine(t);
+                        var tLine2 = deployed ? tLine : CardStates.ToolOrderState(e, s, t) ?? Ui.CardLine2(e, s, t) ?? e.BottleCardLine(t) ?? e.FilterCardLine(t);   // B61a2b（Q1128 B，暂用）：滤水器卡面「净水{毫升}毫升」
                     }
                     <div class="k2-info">
                         <div class="k2-name-row"><b class="k2-name" title="@tName">@tName</b>@if (t.Quality is "green" or "blue") { <i class="qtag q-@t.Quality" title="@($"{e.QualityName(t)}色品质：附加词条{t.Affixes?.Count ?? 0}条")">@e.QualityName(t)</i> }</div>
