@@ -1,5 +1,5 @@
 {
-  "desc": "B35a2b 同伴补料·设施与工地（改动项 7、8、9）。7 陶窑（Q596、Q940 A）：陶壳要黏土2，只有林昭有——复选框、勾选后「2/2」「同伴可用2」与「取用林昭的黏土×2」；燃料仍只看本座库存：林昭随身的木炭不算，「燃料不足，先添加木炭。」「无木炭。」；地面添炭入库后投料，林昭黏土进批、木炭不动、燃料「（预留1）」。8 工地（Q1016 A，合同 b35a2b-q1016-site-companion-supply.json）：遮蔽棚木材4、你随身2、林昭2——复选框在工地材料列表上方，数量窗上限未勾选「最多2」、勾选「最多4」；拖自己的木材卡到灰工地卡数量窗仍按这张卡「最多2」；投3按随身→同伴顺序（你2＋林昭1），行写「木材 3/4」。9 晾架（Q794／Q800）：肉干要生肉1＋盐1，盐在地面、生肉只在林昭——肉干行复选框、未勾选「缺少生肉」，勾选后来源小片「林昭×1 · 保质到…」与「取用林昭的生肉×1」，确认投料后林昭的生肉进晾制位。来源：doc/开发记录/B35a2b 同伴补料内核与火堆四类投料.md",
+  "desc": "B35a2b 同伴补料·设施与工地（改动项 7、8、9）。7 陶窑（Q596、Q940 A）：陶壳要黏土2，只有林昭有——复选框、勾选后「2/2」「同伴可用2」与「取用林昭的黏土×2」；燃料仍只看本座库存：林昭随身的木炭不算，「燃料不足，先添加木炭。」「无木炭。」；地面添炭入库后投料，林昭黏土进批、木炭不动、燃料「（预留1）」。8 工地（Q1016 A，合同 b35a2b-q1016-site-companion-supply.json）：遮蔽棚木材4、你随身2、林昭2——复选框在工地材料列表上方，数量窗上限未勾选「最多2」、勾选「最多4」；拖自己的木材卡到灰工地卡数量窗仍按这张卡「最多2」；投3按随身→同伴顺序（你2＋林昭1），行写「木材 3/4」。9 晾架（Q794／Q800）：肉干要生肉1＋盐1，盐在地面、生肉只在林昭——肉干行复选框、未勾选「缺少生肉」，勾选后来源小片「林昭×1 · 新鲜度100%」（B58 Q1000 取代「保质到…」）与「取用林昭的生肉×1」，确认投料后林昭的生肉进晾制位。来源：doc/开发记录/B35a2b 同伴补料内核与火堆四类投料.md",
   "batch": "B35a2b",
   "fixture": "companion-supply",
   "watch": ["pt=station-load", "pt=site-qty"],
@@ -94,7 +94,7 @@
     { "expect": "[data-dry-recipe=dry_meat] >> .warn-text", "text": "缺少生肉" },
     { "expect": "[data-dry-recipe=dry_meat] >> pt=dry-co-take", "absent": true },
     { "click": "[data-dry-recipe=dry_meat] >> pt=co-supply-check" },
-    { "eval": "[...document.querySelectorAll('[data-dry-recipe=dry_meat] .dry-src')].some(x => x.textContent.startsWith('林昭×1 · 保质到'))", "label": "S14 Q800「{姓名}×{n} · {保质}」" },
+    { "eval": "[...document.querySelectorAll('[data-dry-recipe=dry_meat] .dry-src')].some(x => x.textContent.trim() === '林昭×1 · 新鲜度100%')", "label": "S14 Q800「{姓名}×{n} · {保质}」：B58 Q1000 保质写新鲜度，林昭生肉剩720÷720＝100%（原「林昭×1 · 保质到…」）" },
     { "expect": "[data-dry-recipe=dry_meat] >> pt=dry-co-take", "textIs": "取用林昭的生肉×1" },
     { "eval": "(e => (e && e.scrollIntoView({ block: 'center' }), true))(document.querySelector('[data-dry-recipe=dry_meat] [data-pt=dry-co-take]'))", "label": "截图前把改动处滚进视野" },
     { "shot": "drying-checked", "mask": [".sl-now", ".event"] },

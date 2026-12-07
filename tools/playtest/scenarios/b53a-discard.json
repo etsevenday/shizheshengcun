@@ -1,5 +1,5 @@
 {
-  "desc": "B53a 右栏永久丢弃：野果两批选数量丢弃、子区开着时空格／回车不穿透到选卡盘（试玩修复1）、1280 入口首屏可见（试玩修复3）、壶水与锅水、存档往返。来源：doc/开发记录/B53a 永久丢弃与晾制待清理.md（B53a.7／B53a.9）",
+  "desc": "B53a 右栏永久丢弃：野果两批选数量丢弃、子区开着时空格／回车不穿透到选卡盘（试玩修复1）、1280 入口首屏可见（试玩修复3）、壶水与锅水、存档往返。来源：doc/开发记录/B53a 永久丢弃与晾制待清理.md（B53a.7／B53a.9）；B58 Q1000：丢弃确认清单与日志括注「（新鲜度{n}%）」（野果 120÷1440→8%）",
   "batch": "B53a",
   "fixture": "discard-kit",
   "watch": ["pt=discard", "pt=discard-water", "pt=discard-confirm", "pt=discard-next"],
@@ -20,9 +20,10 @@
     { "expect": "pt=discard-confirm", "inView": true },
     { "key": "Space" }, { "key": "Enter" },
     { "expect": "pt=shelf-ground >> pt=card-berry", "text": "×8" },
+    { "expect": "pt=discard-sub", "text": "永久丢弃：野果×2（新鲜度8%）。", "label": "B58 Q1000：丢弃清单括注（新鲜度{n}%），最早一批剩120÷1440＝8.3%→8%（原「（保质至…）」）" },
     { "shot": "berry-confirm" },
     { "click": "pt=discard-confirm" },
-    { "expectText": "已永久丢弃：野果×2" },
+    { "expectText": "已永久丢弃：野果×2（新鲜度8%）。", "label": "B58 Q1000：丢弃日志同括注" },
     { "expect": "pt=shelf-ground >> pt=card-berry", "text": "×6" },
 
     { "key": "Escape", "label": "关掉野果的操作窗" },

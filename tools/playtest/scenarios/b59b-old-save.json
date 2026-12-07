@@ -1,5 +1,5 @@
 {
-  "desc": "B59b 存档 58→59 迁移（B59b.5，静默）：58 版旧档里晾制余料位的生肉、锅里正受热的生肉，读档后显示「保质暂停，剩余…」，无迁移提示；再存再读不变。来源：doc/开发记录/B59b 晾制保鲜冻结与到期即转腐败.md（B59b.5）；fixture old58-cook-drying 用 B59a 包（存档 58）造，见 fixtures/build-old58/",
+  "desc": "B59b 存档 58→59 迁移（B59b.5，静默）：58 版旧档里晾制余料位的生肉、锅里正受热的生肉，读档后冻结（B58 起按 Q1021 只写「新鲜度86%」：58→59 冻结 R＝620，61→62 补完整时长＝config 生肉720，620÷720＝86.1%→86%），无迁移提示；再存再读不变（存档 62）。来源：doc/开发记录/B59b 晾制保鲜冻结与到期即转腐败.md（B59b.5）；fixture old58-cook-drying 用 B59a 包（存档 58）造，见 fixtures/build-old58/",
   "batch": "B59b",
   "fixture": "old58-cook-drying",
   "steps": [
@@ -8,24 +8,25 @@
     {"click": "#drying-rack"},
     {"expect": "[data-dry-slot='1'] >> .dry-title", "textIs": "生肉等"},
     {"click": "[data-dry-slot='1'] >> pt=dry-toggle", "label": "展开工位2（余料生肉）"},
-    {"expect": "[data-dry-slot='1'] >> pt=fac-item", "text": "保质暂停，剩余", "label": "余料生肉读档后冻结"},
+    {"expect": "[data-dry-slot='1'] >> pt=fac-item", "text": "新鲜度86%", "label": "余料生肉读档后冻结：R620÷720→新鲜度86%（B58 Q1021＋61→62 迁移按 config 补完整时长；原「保质暂停，剩余」）"},
     {"shot": "old58-drying", "mask": [".sl-now"]},
     {"key": "Escape", "while": ".drying-panel", "max": 3},
     {"click": "#fire-card .k2-art", "label": "打开火堆加工菜单"},
     {"click": ".fm-slot.pot .pc-head"},
-    {"expectText": "受热保护中", "in": "#fm-obj"},
+    {"expectText": "水煮中 受热5/30分钟", "in": "#fm-obj", "label": "锅里受热生肉：状态只写受热进度（B58 Q1039 撤「 · 受热保护中」后缀；原断「受热保护中」）"},
+    {"expectNoText": ["受热保护中", "保质暂停"], "in": "#fm-obj", "label": "B58 Q1039：撤「受热保护中」"},
     {"click": "#fm-obj .pc-row.food >> text=生肉", "label": "选锅里的生肉"},
-    {"expectText": "保质暂停，剩余", "label": "受热中的生肉读档后冻结（右栏批次）"},
-    {"eval": "(document.documentElement.dataset.ptFresh = document.body.innerText.match(/保质暂停，剩余[0-9小时分天]*/g).join('|'), true)"},
+    {"expectText": "新鲜度86%", "label": "受热中的生肉读档后冻结（右栏批次）：新鲜度86%（B58 Q1021，原「保质暂停，剩余」）"},
+    {"eval": "(document.documentElement.dataset.ptFresh = document.body.innerText.match(/新鲜度[0-9]+%/g).join('|'), true)"},
     {"shot": "old58-pot", "mask": [".sl-now"]},
     {"note": "再存再读：冻结余量不再变（只在 58→59 跳转执行一次）"},
     {"key": "Escape", "while": ".fm-slot", "max": 4},
     {"use": "save-to-title"},
-    {"eval": "JSON.parse(localStorage.getItem('survival.save.v2.auto5')).Schema", "equals": "61", "label": "存档版本：B35a2a Q799 存档 60→61（SaveMigrator.From60To61），原期望 60（再前 B57b 59→60）"},
+    {"eval": "JSON.parse(localStorage.getItem('survival.save.v2.auto5')).Schema", "equals": "62", "label": "存档版本：B58 存档 61→62（SaveMigrator.From61To62），原期望 61（再前 B35a2a 60→61、B57b 59→60）"},
     {"use": "continue"},
     {"click": "#fire-card .k2-art"},
     {"click": ".fm-slot.pot .pc-head"},
     {"click": "#fm-obj .pc-row.food >> text=生肉"},
-    {"eval": "document.body.innerText.match(/保质暂停，剩余[0-9小时分天]*/g).join('|') === document.documentElement.dataset.ptFresh", "label": "再读档冻结余量不变"}
+    {"eval": "document.body.innerText.match(/新鲜度[0-9]+%/g).join('|') === document.documentElement.dataset.ptFresh", "label": "再读档冻结余量不变"}
   ]
 }

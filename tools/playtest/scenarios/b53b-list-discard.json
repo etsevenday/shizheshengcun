@@ -1,5 +1,5 @@
 {
-  "desc": "B53b 无右栏清单的行末丢弃：右栏人物页「成员」里当地箱行与同伴随身行的「丢弃」／「丢弃水」，子区画在行下、ESC 逐层退、打开别的窗口先收起子区、箱删空即移除。来源：doc/开发记录/B53b 永久丢弃行末入口.md（B53b.3／B53b.8）",
+  "desc": "B53b 无右栏清单的行末丢弃：右栏人物页「成员」里当地箱行与同伴随身行的「丢弃」／「丢弃水」，子区画在行下、ESC 逐层退、打开别的窗口先收起子区、箱删空即移除。来源：doc/开发记录/B53b 永久丢弃行末入口.md（B53b.3／B53b.8）；B58 Q1000／Q1027：同伴随身行、锅内食材行、清单丢弃确认与日志括注「（新鲜度{n}%）」",
   "batch": "B53b",
   "fixture": "discard-list",
   "watch": ["pt=discard-confirm", "pt=discard-all"],
@@ -19,8 +19,9 @@
     { "expect": "pt=discard-sub", "inView": true, "label": "试玩修复 B3：子区展开即滚到可见" },
     { "click": "pt=discard-all" },
     { "expect": "pt=discard-confirm", "inView": true },
+    { "expect": "pt=discard-sub", "text": "永久丢弃：生肉×2（新鲜度100%）。", "label": "B58 Q1000：清单丢弃确认括注（新鲜度{n}%），生肉 720÷720＝100%（原「（保质至…）」）" },
     { "click": "pt=discard-confirm" },
-    { "expectText": "已永久丢弃：生肉×2" },
+    { "expectText": "已永久丢弃：生肉×2（新鲜度100%）。", "label": "B58 Q1000：丢弃日志同括注" },
     { "expect": "[data-remains]", "count": 3, "label": "回收箱删空后移除" },
 
     { "note": "子区开着时打开行动日志，子区先收起（试玩修复 B1）" },
@@ -33,6 +34,8 @@
 
     { "note": "同伴随身：展开林昭的随身物品，第一行「丢弃水」是锅里的水（1000毫升）" },
     { "click": "text==随身物品 3/5" },
+    { "expectText": ["野果×3（新鲜度100%）", "野果（新鲜度100%）"], "in": "[data-detail-rail]", "label": "B58 Q1000／Q1027：同伴随身行与锅内食材行括注「（新鲜度100%）」（1440÷1440）；净水、锅等无保质不加" },
+    { "expectNoText": ["保质到", "保质至", "后腐败"], "in": "[data-detail-rail]" },
     { "click": "pt=row-discard-water" },
     { "expect": "pt=discard-sub", "text": "总数1000毫升，可丢弃1000毫升" },
     { "key": "Space" }, { "key": "Enter" },

@@ -1,5 +1,5 @@
 {
-  "desc": "B57b 存档 59→60 迁移（开发假设 9：旧档里进行中／暂停的建造迁成一处工地，已做＝配方基础×已做占比，本行动预留材料移进工地，行动绑定该工地照常继续；04 文档旧档问题暂缓、开发方合理迁移）：59 版旧档临时营地遮蔽棚建造推进 5 分钟后因健康偏低暂停，读档后无迁移提示，仍是暂停弹窗；灰工地卡写施工中（Q985 自动暂停未退出）、进度n%；预留的木材4、植物纤维4 进了工地，地面余量不重复；退出后未完工、进度保留，工地页「继续建造」；再存再读是 60 版、工地不变。来源：doc/开发记录/B57b 持续工地.md（开发假设 9）；fixture old59-build-paused 用基线 d00a6ab4 包（存档 59）造，见 fixtures/build-old59/",
+  "desc": "B57b 存档 59→60 迁移（开发假设 9：旧档里进行中／暂停的建造迁成一处工地，已做＝配方基础×已做占比，本行动预留材料移进工地，行动绑定该工地照常继续；04 文档旧档问题暂缓、开发方合理迁移）：59 版旧档临时营地遮蔽棚建造推进 5 分钟后因健康偏低暂停，读档后无迁移提示，仍是暂停弹窗；灰工地卡写施工中（Q985 自动暂停未退出）、进度n%；预留的木材4、植物纤维4 进了工地，地面余量不重复；退出后未完工、进度保留，工地页「继续建造」；再存再读是 60 版、工地不变。来源：doc/开发记录/B57b 持续工地.md（开发假设 9）；fixture old59-build-paused 用基线 d00a6ab4 包（存档 59）造，见 fixtures/build-old59/；B58 起存档版本 62（61→62）",
   "batch": "B57b",
   "fixture": "old59-build-paused",
   "steps": [
@@ -27,7 +27,7 @@
     { "expect": "pt=site-start", "text": "继续建造（", "label": "已有累计进度：继续建造" },
     { "key": "Escape" },
     { "use": "save-to-title" },
-    { "eval": "JSON.parse(localStorage.getItem('survival.save.v2.auto5')).Schema", "equals": "61", "label": "再存是当前版本 61（B35a2a Q799 存档 60→61，SaveMigrator.From60To61；原期望 60）" },
+    { "eval": "JSON.parse(localStorage.getItem('survival.save.v2.auto5')).Schema", "equals": "62", "label": "再存是当前版本 62（B58 存档 61→62，SaveMigrator.From61To62；原期望 61，再前 60）" },
     { "use": "continue" },
     { "expect": "pt=site-card", "count": 1, "label": "再读档工地仍是一处（迁移不重复）" },
     { "eval": "document.querySelector('[data-pt=site-card]').innerText.includes('进度' + document.documentElement.dataset.ptPct + '%')" },

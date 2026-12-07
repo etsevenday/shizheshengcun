@@ -1,5 +1,5 @@
 {
-  "desc": "B59b 火堆直烤临期生肉开工冻结（Q1036、Q1036-02、B51C2A2-Q1028-02）：受热后卡上「保质暂停，剩余5分钟」与「受热保护中」、无「取出即腐败」；越过原截止中途取出不写「已过原保质期」、取出后从剩余时间计时；放回照常烤熟；越过旧截止点「全部取出」日志只写真实移动（S10 Q770 补正）。来源：doc/开发记录/B59b 晾制保鲜冻结与到期即转腐败.md（B59b.4 R375／R327）",
+  "desc": "B59b 火堆直烤临期生肉开工冻结（Q1036、Q1036-02、B51C2A2-Q1028-02）：受热后卡上冻结（B58 Q1021／Q1039 起只写「新鲜度1%」，撤「保质暂停」与「受热保护中」）、无「取出即腐败」；越过原截止中途取出不写「已过原保质期」、取出后从剩余时间计时；放回照常烤熟；越过旧截止点「全部取出」日志只写真实移动（S10 Q770 补正）。来源：doc/开发记录/B59b 晾制保鲜冻结与到期即转腐败.md（B59b.4 R375／R327）",
   "batch": "B59b",
   "fixture": "drying-rack",
   "watch": ["[data-drink]"],
@@ -15,7 +15,7 @@
     {"click": "text=随身 · 耐久", "label": "选打火器"},
     {"click": "text=点火（5分钟）"},
     {"waitGone": "text=行动进行中", "timeout": 60000},
-    {"expect": "pt=shelf-carried >> pt=card-raw_meat", "text": "5分钟后腐败", "label": "点火用掉5分钟，生肉剩约5分钟"},
+    {"expect": "pt=shelf-carried >> pt=card-raw_meat", "text": "新鲜度1%", "label": "点火用掉5分钟，生肉剩5÷720＝0.7%→新鲜度1%（B58 Q1020，原「5分钟后腐败」）"},
 
     {"note": "14. 生肉放进燃烧的火堆加工位，喝两次水（各5分钟）受热10分钟，越过原截止"},
     {"drag": "pt=shelf-carried >> pt=card-raw_meat", "to": "#fire-card", "label": "生肉拖到火堆"},
@@ -28,7 +28,8 @@
     {"click": "[data-drink] .tbar-go", "label": "再饮用100毫升（5分钟）"},
     {"waitGone": "text=行动进行中", "timeout": 60000},
     {"click": "#fire-card .k2-art", "label": "打开火堆加工菜单"},
-    {"expectText": ["受热10/30分钟 · 受热保护中", "保质暂停，剩余5分钟"], "in": ".fm-slot.food", "label": "Q1036：保质暂停，剩余5分钟＋受热保护中"},
+    {"expectText": ["受热10/30分钟", "新鲜度1%"], "in": ".fm-slot.food", "label": "Q1036 冻结：B58 Q1039 状态只写受热进度、Q1021 卡只写「新鲜度1%」（原「受热10/30分钟 · 受热保护中」「保质暂停，剩余5分钟」）"},
+    {"expectNoText": ["受热保护中", "保质暂停"], "in": ".fm-slot.food", "label": "B58 Q1039：撤「受热保护中」后缀；Q1021 不写暂停"},
     {"expectNoText": ["取出即腐败", "已过原"], "in": ".fm-slot.food"},
     {"shot": "q1036-protected", "mask": [".sl-now", ".event"]},
 
@@ -38,7 +39,7 @@
     {"expectNoText": ["已过原保质期", "取出即腐败", "失去烹饪保护", "变为腐败物"], "in": ".fm-obj"},
     {"shot": "q1036-takebox", "mask": [".sl-now", ".event"]},
     {"click": ".fm-obj >> text=取出生肉到随身"},
-    {"expect": "pt=shelf-carried >> pt=card-raw_meat", "text": "5分钟后腐败", "label": "取出后从剩余5分钟计时，不是腐败物"},
+    {"expect": "pt=shelf-carried >> pt=card-raw_meat", "text": "新鲜度1%", "label": "取出后从剩余5分钟计时（5÷720→新鲜度1%，B58 Q1020），不是腐败物"},
     {"expectNoText": "腐败物", "in": ".event"},
     {"key": "Escape", "while": ".fm-slot", "max": 4},
 
@@ -77,11 +78,12 @@
     {"expectText": "烤肉", "in": ".fm-slots", "label": "加工位1 照常烤熟成烤肉"},
     {"expectNoText": ["火堆加工位已满", "原因"], "label": "Q1028：满位原因句撤掉，菜单不给「原因」"},
     {"shot": "q1028-fire-full", "mask": [".sl-now", ".event"]},
-    {"expectText": ["受热15/30分钟 · 受热保护中", "保质暂停，剩余10分钟"], "in": ".fm-slots"},
+    {"expectText": ["受热15/30分钟", "新鲜度1%"], "in": ".fm-slots", "label": "B58 Q1039／Q1021：冻结生肉 R＝10÷720→新鲜度1%（原「受热15/30分钟 · 受热保护中」「保质暂停，剩余10分钟」）"},
+    {"expectNoText": ["受热保护中", "保质暂停"], "in": ".fm-slots", "label": "B58 Q1039：撤「受热保护中」"},
     {"click": "pt=fire-take-all"},
     {"expect": ".event", "text": "生肉×1。"},
     {"expectNoText": ["腐败", "变为"], "in": ".event"},
-    {"expect": "pt=shelf-ground >> pt=card-raw_meat", "text": "10分钟后腐败", "label": "取到地面的生肉从剩余10分钟计时"},
+    {"expect": "pt=shelf-ground >> pt=card-raw_meat", "text": "新鲜度1%", "label": "取到地面的生肉从剩余10分钟计时（10÷720→新鲜度1%，B58 Q1020，原「10分钟后腐败」）"},
     {"shot": "q770-takeall", "mask": [".sl-now"]}
   ]
 }
