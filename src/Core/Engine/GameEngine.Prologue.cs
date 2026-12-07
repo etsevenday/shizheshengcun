@@ -397,13 +397,18 @@ namespace Survival.Core.Engine
                     // PRO02：可直接食用/饮用（脏水等会致病的不算，交给 PRO08“先处理”）
                     if (u != null && !u.IsMedicine && !u.IsCare && !u.CausesDiarrhea && !ic.RequiresCooking && (u.Satiety > 0 || u.Hydration > 0)) yield return "PRO02";
                     // B61a1（S15 D6「开局引导引用瓶中可见净水」）：这一处有装着可直接饮用的水的水瓶时同样指向饮用
-                    if (ic.Bottle != null && s.Items.Any(x => x.ItemId == id && x.Owner == owner && x.LiquidMl >= WaterUnitMl(x.LiquidId ?? "") && x.LiquidId != null
+                    // B61b：撤水卡后净水也只在分量水壶、滤水器存水里（原先滤出、装壶前都是净水卡），同一口径扩到全部液体容器
+                    if (ic.Canteen != null && s.Items.Any(x => x.ItemId == id && x.Owner == owner && x.LiquidMl >= WaterUnitMl(x.LiquidId ?? "") && x.LiquidId != null
                                                                 && _items.TryGetValue(x.LiquidId, out var lw) && lw.Use != null && !lw.Use.CausesDiarrhea)) yield return "PRO02";
                     var groundOrCarried = owner == ItemInstance.Carried || owner == here;
                     // PRO03：随身/地面上的伤害型武器卡（卡下有装备入口）
                     if (groundOrCarried && _weapons.TryGetValue(id, out var w) && (w.WeaponKind == null || !NonDamageKinds.Contains(w.WeaponKind))) yield return "PRO03";
                     // PRO08：随身/锅里的脏水，或锅本身（净水配置）
                     if ((id == "dirty_water" && owner != here) || ic.ToolTag == "pot") yield return "PRO08";
+                    // B61b（S15 D6「用空瓶到已知水源取脏水，倒入现有金属锅煮为净水」）：撤水卡后脏水装在水瓶／分量水壶里，
+                    // 这一处有装着脏水的瓶、壶同样指向 PRO08；归属口径同原脏水卡（不在当前地面）
+                    else if (ic.Canteen != null && owner != here
+                             && s.Items.Any(x => x.ItemId == id && x.Owner == owner && x.LiquidId == "dirty_water" && x.LiquidMl > 0)) yield return "PRO08";
                     // PRO09：生块根食材卡
                     if (id == RootItemId) yield return "PRO09";
                     // PRO11：可在地面与随身之间转移的物资卡
