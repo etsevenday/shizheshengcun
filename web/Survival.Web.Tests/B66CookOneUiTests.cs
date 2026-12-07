@@ -148,8 +148,9 @@ public class B66CookOneUiTests : WebTestBase
         var potSlot = E.FireSlots(S, S.Ground).FindIndex(x => x != null && E.IsPot(x));
         G.FireMenuPickSlot(potSlot);
         cut.Render();
-        var rows = cut.FindAll(".fm-obj .pc-row.food");
-        Assert.That(rows, Has.Count.EqualTo(2), "起点：锅页两行食材");
+        // B50b3 改选择器（§Q850／§Q851：锅页食材由「每份一行」改为逐槽单卡 [data-pt=pot-food-card]），期望不变
+        var rows = cut.FindAll(".fm-obj [data-pt=pot-food-card]");
+        Assert.That(rows, Has.Count.EqualTo(2), "起点：锅页两张食材卡");
         Assert.That(rows.Select(r => r.QuerySelectorAll("[data-pt=cook-one-btn]").Length), Is.EqualTo(new[] { 1, 1 }));
     }
 
@@ -189,7 +190,7 @@ public class B66CookOneUiTests : WebTestBase
         RootsInPot(pot, 1);
         G.Notify();
         cut.Render();
-        Assert.That(cut.Find(".fm-obj .pc-row.food [data-pt=heat-src]").TextContent, Is.EqualTo("热源：火堆"), "还在等水净化：只呈现可信部分（D31-02）");
+        Assert.That(cut.Find(".fm-obj [data-pt=pot-food-card] [data-pt=heat-src]").TextContent, Is.EqualTo("热源：火堆"), "还在等水净化：只呈现可信部分（D31-02）");
     }
 
     // ───────────── 试玩修复（M1245） ─────────────

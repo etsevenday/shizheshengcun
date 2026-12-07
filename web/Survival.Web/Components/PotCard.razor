@@ -1,7 +1,7 @@
 @inherits GameComponent
 
 @* 共用锅卡（基础UI布局与操作修订案 v0.7 第 3 节）：地面栏、随身栏与火堆加工位三处是同一个组件、同一种内容结构——
-   锅图与“金属锅#N”、水量条、每种液体一行（图标、名称×份数、毫升、预留说明）、最多两个食材行（图标、名称#实例、加工状态）。
+   锅图与“金属锅#N”、水量条、每种液体一行（图标、名称×份数、毫升、预留说明）、最多两个食材行（图标、名称#实例、加工状态；B50b3 起展开内容按真实食材位逐槽单卡、空槽逐个显示）。
    锅在火堆内时只在火堆卡内渲染，地面/随身栏不出现副本。
    点击：标题行选中整口锅，液体行选中该锅该液体（PotLiquid），食材行选中该份食材；每次点击都阻止冒泡，不同时选中父火堆。
    拖拽把手：标题行（整锅，全部内容随行）、液体图标、食材图标；水量条、按钮、箭头不起拖。
@@ -122,7 +122,7 @@ else
             <div class="pc-recipe-why" title="@($"{o.Name}：{o.Reason}")">@o.Name：@o.Reason</div>
         }
     }
-    @* 展开内容（在选卡浮窗里）：每种液体一行、每份食材一行（选中、拖拽把手、取到随身箭头），空食材位落点 *@
+    @* 展开内容（选卡浮窗与火堆加工菜单锅页）：每种液体一行；食材区逐槽单卡（B50b3，见下），每张有选中、拖拽把手、取到随身箭头；整个食材区是落点 *@
     <div class="pot-pop-detail" @onclick:stopPropagation="true">
     @foreach (var w in liquids)
     {
@@ -142,46 +142,54 @@ else
             @* B61a2b（S10 B61a Q1053 撤水卡）：撤下锅水行「▼ 取1份到随身」（原倒成随身水卡），锅水只拖到瓶、壶、锅倒水 *@
         </div>
     }
+    @* B50b3（S06／S10 §Q850「烹饪容器内按真实槽位逐张显示食材，同名同批也不叠」、S14「火堆主层与烹饪容器内容层」§Q851「内容区按原食材槽位排列空槽／单卡」、
+       S11 §Q1028「锅页显示实际食材槽，一槽一张食材卡」、逐字稿 Q850「空槽沿原空位样式与原合法控件名」）：
+       食材区按这口锅的真实食材位逐槽排——占用的槽各一张食材卡（与火堆加工位食材卡同一卡面 fc-food），同名同批也各一张，不显示堆叠／展开或张数；
+       空槽逐个画原虚线空位，写原「拖入食材」；占槽「食材 {n}/{m}」沿原写法放在槽位上方。落点仍是整个食材区 potfood:（不分槽）。 *@
     <div class="pc-foods" data-drop="@($"potfood:{Pot.InstanceId}")" data-drop-level="hot" title="@($"食材区：生块根、生肉、烤肉拖到这里放进锅（水煮肉只存放），{e.PotFoodHint(s, Pot)}")">
+        <div class="pc-foods-head" data-pt="pot-food-count">食材 @foods.Count/@c.FoodSlots</div>
+        <div class="pc-food-slots" data-pt="pot-food-slots">
         @foreach (var f in foods)
         {
             var fid = f.InstanceId;
             var fsel = sel.Kind == SelectionKind.Tool && sel.InstanceId == fid;
             var p = e.ProcessOf(s, f);
             var spoiled = e.IsSpoiled(s, f);
-            var fname = $"{e.ItemName(f.ItemId)}";
-            <div data-peek="@FoodPeek(f)" class="pc-row food @(fsel ? "selected" : "") @(spoiled ? "spoiled" : "")" role="button" tabindex="0"
+            // 一槽一份；万一某份实例不止 1（旧档），名称照加工位食材卡原写法带「×{数量}」，不拆不合
+            var fname = f.Count > 1 ? $"{e.ItemName(f.ItemId)}×{f.Count}" : $"{e.ItemName(f.ItemId)}";
+            <div @key="@("f" + fid)" data-peek="@FoodPeek(f)" class="fc-food pc-food @(fsel ? "selected" : "") @(spoiled ? "spoiled" : "")" data-pt="pot-food-card" data-inst="@fid" role="button" tabindex="0"
                  title="@($"{fname} · {where}／{name}：{e.ContentStatus(s, f)}{(e.CookXpLine(s, f) is string cx ? " · " + cx : "")}")"
                  @onclick="() => SelectFood(f)" @onclick:stopPropagation="true" @onkeydown="ev => Key(ev, () => SelectFood(f))" @onkeydown:stopPropagation="true">
-                <span class="pc-ico" data-drag="@($"potchild:{fid}")" data-drag-title="@fname" data-drag-from="@($"{where}／{name}")">@Icons.Markup(f.ItemId)</span>
-                <span class="pc-text">
-                    <span class="pc-name">@fname</span>
-                    <span class="pc-status">@e.ContentStatus(s, f)</span>
-                    @if (!spoiled && e.CookXpLine(s, f) is string fcx) { <span class="pc-status">@fcx</span> }
-                    @if (p != null && !spoiled)
-                    {
-                        <span class="heat-track"><i style="width:@(Math.Min(100, p.HeatDoneMinutes * 100 / Math.Max(1, p.RequiredHeatMinutes)))%"></i></span>
-                        @* B66（S11 D31）：锅位受热进度旁的真实关联热源 *@
-                        @if (e.HeatSourceOf(s, f) is { } hs) { <span class="pc-status heat-src" data-pt="heat-src">@FoodCard.HeatLine(hs)</span> }
-                    }
-                    @* B66（S11 D7；Q1158 暂用 A）：锅页里指向实际加工目标的食材卡旁「等这一项」（锅食谱各张食材卡都指这一份食谱）；只在火堆加工菜单里 *@
-                    @if (act && OnPick.HasDelegate) { <CookOneButton Card="f" /> }
-                </span>
-                <button type="button" class="row-arrow" aria-label="@($"把{fname}从锅中取到随身")" title="@($"从锅中取到随身：成为独立随身卡{(Pot.IsCarried ? "，总携重不变" : "")}")"
-                        disabled="@busy" @onclick="() => TakeFood(f)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">▼</button>
+                <div class="ff-head">
+                    <span class="pc-ico" data-drag="@($"potchild:{fid}")" data-drag-title="@fname" data-drag-from="@($"{where}／{name}")">@Icons.Markup(f.ItemId)</span>
+                    <span class="pc-text"><span class="pc-name">@fname</span></span>
+                    <button type="button" class="row-arrow" data-pt="pot-food-take" aria-label="@($"把{fname}从锅中取到随身")" title="@($"从锅中取到随身：成为独立随身卡{(Pot.IsCarried ? "，总携重不变" : "")}")"
+                            disabled="@busy" @onclick="() => TakeFood(f)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">▼</button>
+                </div>
+                <div class="ff-status">@e.ContentStatus(s, f)</div>
+                @if (!spoiled && e.CookXpLine(s, f) is string fcx) { <div class="ff-status">@fcx</div> }
+                @if (p != null && !spoiled)
+                {
+                    <div class="heat-track"><i style="width:@(Math.Min(100, p.HeatDoneMinutes * 100 / Math.Max(1, p.RequiredHeatMinutes)))%"></i></div>
+                    @* B66（S11 D31）：锅位受热进度旁的真实关联热源 *@
+                    @if (e.HeatSourceOf(s, f) is { } hs) { <div class="heat-src" data-pt="heat-src">@FoodCard.HeatLine(hs)</div> }
+                }
+                @* B66（S11 D7；Q1158 暂用 A）：锅页里指向实际加工目标的食材卡旁「等这一项」（锅食谱各张食材卡都指这一份食谱）；只在火堆加工菜单里 *@
+                @if (act && OnPick.HasDelegate) { <CookOneButton Card="f" /> }
             </div>
         }
-        @if (foods.Count < c.FoodSlots)
+        @for (var slot = foods.Count; slot < c.FoodSlots; slot++)
         {
-            <div class="pc-slot" title="空位可拖入生块根、生肉、烤肉或水煮肉">食材 @foods.Count/@c.FoodSlots · 拖入食材</div>
+            <div @key="@("empty" + slot)" class="pc-slot pc-slot-empty" data-pt="pot-food-empty" title="空位可拖入生块根、生肉、烤肉或水煮肉">拖入食材</div>
         }
+        </div>
     </div>
     </div>
 }
 
 @code {
     [Parameter, EditorRequired] public ItemInstance Pot { get; set; } = null!;
-    /// <summary>true：选卡浮窗里的展开内容（液体行、食材行）；false：行内卡面摘要。</summary>
+    /// <summary>true：选卡浮窗／锅页里的展开内容（液体行、逐槽食材卡）；false：行内卡面摘要。</summary>
     [Parameter] public bool Expanded { get; set; }
     /// <summary>B45：右栏只读锅卡（无拖拽、落点、箭头与执行按钮；点击只换右栏显示）。</summary>
     [Parameter] public bool ReadOnly { get; set; }
