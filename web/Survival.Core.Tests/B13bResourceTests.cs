@@ -83,10 +83,13 @@ public class B13bResourceTests : TestBase
         var s = AtNode("h02_square");
         Assert.That(s.Resources["h02_square_water"].Discovered, Is.True);
         Assert.That(E.ResourceStock(s, water).Badge, Is.EqualTo("80/80"));   // B56 改期望：h02_square_water 库存 16→80、日补 12→60、每次净水 2→10 份（M1079，×5 保持原真实毫升）
-        Start(s, ActionRequest.Gather("h02_square_water"));
+        // B61a1 改期望（Q1054 A：营区净水配给处按散水领取，装进所选容器；D6a 按容器余量与库存装、只扣实际装入）：原地面净水卡 +10、库存 70
+        var bottle = E.CreateItems(s, "water_bottle", 1, ItemInstance.Carried).Single();
+        Start(s, ActionRequest.DrawWater("h02_square_water", bottle.InstanceId));
         Run(s);
-        Assert.That(Count(s, "clean_water", "h02_square"), Is.EqualTo(10));   // B56 改期望：h02_square_water 库存 16→80、日补 12→60、每次净水 2→10 份（M1079，×5 保持原真实毫升）
-        Assert.That(s.Resources["h02_square_water"].Available, Is.EqualTo(70));   // B56 改期望：h02_square_water 库存 16→80、日补 12→60、每次净水 2→10 份（M1079，×5 保持原真实毫升）
+        Assert.That(Count(s, "clean_water", "h02_square"), Is.EqualTo(0));
+        Assert.That((bottle.LiquidId, bottle.LiquidMl), Is.EqualTo(("clean_water", 500)));
+        Assert.That(s.Resources["h02_square_water"].Available, Is.EqualTo(75));
         Assert.That(s.Skills["gathering"].Xp + s.Skills["scavenging"].Xp, Is.EqualTo(0));
     }
 

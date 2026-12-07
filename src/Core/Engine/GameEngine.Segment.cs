@@ -701,6 +701,7 @@ namespace Survival.Core.Engine
             var here = s.CurrentLocation;
             var res = _res[a.TargetId];
             if (res.IsCampaign) return CompleteClaim(s, a, res);
+            if (a.DrawContainerId != null) return CompleteDraw(s, a, res);   // B61a1：散水装进所选容器；旧档在办（无容器记录）沿下面原兼容落水卡
             var rs = s.Resources[res.NodeId];
             var made = new List<string>();
             // B22（R03 D7.1）：地牢实例普通箱的产物记本实例来源（可封存）
@@ -709,8 +710,13 @@ namespace Survival.Core.Engine
             {
                 rs.Reserved -= a.ReservedResourceUnits;
                 var kv = res.Outputs.First();
-                CreateItems(s, kv.Key, a.ReservedResourceUnits, here, rewardOrigin: origin);
-                made.Add($"{ItemName(kv.Key)}+{a.ReservedResourceUnits}");
+                // B61a1（S10 B61a）：原瓶装补给点发水卡的改发同水种同总量的水瓶（散水源只有旧档在办才走到这里，沿原落水卡）
+                if ((res.BulkWater ? null : GrantPackaged(s, kv.Key, a.ReservedResourceUnits, here, origin)) is string bottles) made.Add(bottles);
+                else
+                {
+                    CreateItems(s, kv.Key, a.ReservedResourceUnits, here, rewardOrigin: origin);
+                    made.Add($"{ItemName(kv.Key)}+{a.ReservedResourceUnits}");
+                }
                 a.ReservedResourceUnits = 0;
             }
             else
@@ -722,6 +728,8 @@ namespace Survival.Core.Engine
                 }
                 foreach (var kv in res.Outputs)
                 {
+                    // B61a1（S10 B61a）：物资箱原发水卡的改发水瓶
+                    if ((res.BulkWater ? null : GrantPackaged(s, kv.Key, kv.Value, here, origin)) is string bottles) { made.Add(bottles); continue; }
                     CreateItems(s, kv.Key, kv.Value, here, res.Scavenged, rewardOrigin: origin);
                     made.Add($"{ItemName(kv.Key)}+{kv.Value}");
                 }
@@ -934,7 +942,8 @@ namespace Survival.Core.Engine
                 .GroupBy(i => i.InstanceId).Sum(g => g.First().Count);
             // “熟制块根”按烤熟与水煮合计
             // B56（Q929 数量换算×5）：净水 3 份×500 毫升＝15 份×100 毫升，与目标文字「净水15」一致
-            if (Count("clean_water") >= 15 && Count(CookedFoodIds) >= 2) f.Add("supplyReady");
+            // B61a1（S10 B61a、Q1055 A）：原检查范围（随身、营地）内水瓶与分量水壶里的净水每满 100 毫升计 1 份，营地锅水照旧
+            if (Count("clean_water") + CleanWaterPortionsIn(s, p => p == ItemInstance.Carried || p == camp) >= 15 && Count(CookedFoodIds) >= 2) f.Add("supplyReady");
             SyncLayout(s);
             // B15 任务安全边界：核心记录到手的主线完成、营区广场的公开说明与备份回报（幂等，不推进时间）
             QuestBoundary(s);

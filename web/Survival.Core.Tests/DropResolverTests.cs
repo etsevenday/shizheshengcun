@@ -37,7 +37,7 @@ public class DropResolverTests : TestBase
         var s = New();
         E.DebugGive(s, "wood", 6, "camp");
         var cards = E.OrderedCards(s, "camp");
-        Assert.That(cards.First(), Is.EqualTo("camp|clean_water"), "默认按配置顺序");
+        Assert.That(cards.First(), Is.EqualTo("camp|canned_food"), "默认按配置顺序");   // B61a1 改期望：开局净水改为两瓶瓶装净水（S15 D6），地面不再有净水卡，配置顺序第一张是罐头；原 "camp|clean_water"
         var i = R(s, Card("camp|wood"), "zone:camp", 0);
         Assert.That(i.Ok, Is.True, i.Reason);
         Assert.That(i.Verb, Is.EqualTo(DropVerb.Reorder));
@@ -115,6 +115,7 @@ public class DropResolverTests : TestBase
     public void Row4_WoodToFuel_AndRejects()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         var i = R(s, Card("camp|wood"), "fuel:camp");
         Assert.That(i.Ok && i.Verb == DropVerb.AddFuel, Is.True, i.Reason);
         Assert.That(i.Label, Is.EqualTo("投放1木材，燃料+60分钟"));
@@ -166,6 +167,7 @@ public class DropResolverTests : TestBase
     public void Row6_WaterToPotFill()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         E.DebugGive(s, "dirty_water", 10, "camp");   // B56：每份100毫升，×5 保持原 1000 毫升
         var i = R(s, Card("camp|dirty_water"), $"potfill:{Pot(s).InstanceId}");
         Assert.That(i.Ok && i.Verb == DropVerb.FillPot, Is.True, i.Reason);
@@ -181,6 +183,7 @@ public class DropResolverTests : TestBase
     public void Row7_PotChildDecant()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         var pot = Pot(s);
         E.DoInstant(s, InstantRequest.FillPot(First(s, "clean_water", "camp").InstanceId, pot.InstanceId, 2));
         var child = E.PotContents(s, pot.InstanceId).Single();
@@ -342,6 +345,7 @@ public class DropResolverTests : TestBase
     public void V04_FireSlot_RawRootRoasts_CookedRejected()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         E.DebugGive(s, "raw_root", 3, "camp");
         E.DebugGive(s, "cooked_root", 1, "camp");
         var i = R(s, Card("camp|raw_root"), "fireslot:camp");
@@ -376,6 +380,7 @@ public class DropResolverTests : TestBase
     public void V04_RootOnPotFoodInFire_HitsPot_NotParentFire()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         var pot = Pot(s);
         E.DoInstant(s, InstantRequest.PutInFire(pot.InstanceId));
         E.DebugGive(s, "raw_root", 1, "camp");
@@ -398,6 +403,7 @@ public class DropResolverTests : TestBase
     public void V04_FacilityContentsDraggedOut_TakeOut_AndHeavyRejected()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         var pot = Pot(s);
         E.DoInstant(s, InstantRequest.FillPot(First(s, "clean_water", "camp").InstanceId, pot.InstanceId, 10));   // B56：满锅 10 份×100，×5 保持原 1000 毫升
         E.DoInstant(s, InstantRequest.PutInFire(pot.InstanceId));

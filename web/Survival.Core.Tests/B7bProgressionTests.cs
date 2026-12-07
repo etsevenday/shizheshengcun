@@ -386,6 +386,9 @@ public class B7bProgressionTests : TestBase
         return s.GameMinute - t0;
     }
 
+    /// <summary>B61a1 起点：散水取水须装进所选容器（S05 D6、Q1054 A）；每次在小溪地面放一个新的空水瓶作容器，计时与余额期望不变。</summary>
+    private ActionRequest W(GameState s) => ActionRequest.DrawWater("water", E.CreateItems(s, "water_bottle", 1, s.Ground).Single().InstanceId);
+
     [Test]
     public void TIME_Q61a_W9_FiveTimes45_Bandage14_25_SevenTimes100()
     {
@@ -396,7 +399,7 @@ public class B7bProgressionTests : TestBase
         for (var k = 0; k < 5; k++)
         {
             SetStats(s, 20, 90, 90, 18, 90, 80);
-            mins.Add(Timed(s, ActionRequest.Gather("water")));
+            mins.Add(Timed(s, W(s)));
             credits.Add(E.CarryOf(s, "p0|gathering"));
         }
         Assert.That(mins, Is.EqualTo(new[] { 10, 10, 10, 10, 5 }), "前4次各10分钟，第5次5分钟，共45而非50");
@@ -430,7 +433,7 @@ public class B7bProgressionTests : TestBase
         SetStats(s, 20, 90, 90, 18, 90, 80);
         AdvanceTo(s, At(1, 22, 0));
         SetStats(s, 20, 90, 90, 18, 90, 80);
-        Assert.That(Timed(s, ActionRequest.Gather("water")), Is.EqualTo(15));
+        Assert.That(Timed(s, W(s)), Is.EqualTo(15));
         Assert.That(E.CarryOf(s, "p0|gathering"), Is.EqualTo(1.0).Within(1e-4));
     }
 
@@ -439,7 +442,7 @@ public class B7bProgressionTests : TestBase
     {
         var s = At("stream");
         Lv(s, "gathering", 7);
-        Timed(s, ActionRequest.Gather("water"));
+        Timed(s, W(s));
         Assert.That(E.CarryOf(s, "p0|gathering"), Is.EqualTo(1).Within(1e-9));
         // 制造不借采集余额
         E.DebugGive(s, "cloth", 1);
@@ -458,25 +461,25 @@ public class B7bProgressionTests : TestBase
     {
         var s = At("stream");
         Lv(s, "gathering", 7);
-        Timed(s, ActionRequest.Gather("water"));
-        Timed(s, ActionRequest.Gather("water"));   // 余 2
-        var p = E.Preview(s, ActionRequest.Gather("water"));
+        Timed(s, W(s));
+        Timed(s, W(s));   // 余 2
+        var p = E.Preview(s, W(s));
         Assert.That((p.CarryBefore, p.CarryAfter, p.EstimatedMinutes), Is.EqualTo((2.0, (double?)3.0, 10)));
         Assert.That(E.CarryOf(s, "p0|gathering"), Is.EqualTo(2).Within(1e-9), "预览不花余额");
-        Start(s, ActionRequest.Gather("water"));
+        Start(s, W(s));
         Assert.That((s.Main!.CarryReserved, E.CarryOf(s, "p0|gathering")), Is.EqualTo((2.0, 0.0)), "开工整笔锁住");
         E.Advance(s);
         E.Cancel(s);
         Assert.That(E.CarryOf(s, "p0|gathering"), Is.EqualTo(2).Within(1e-9), "取消退回原余额，本次不结新余额");
-        Start(s, ActionRequest.Gather("water"));
+        Start(s, W(s));
         E.Advance(s);
         var loaded = SaveSerializer.Deserialize(SaveSerializer.Serialize(s));
         Assert.That(loaded.Main!.CarryReserved, Is.EqualTo(2).Within(1e-9), "读档续原锁，不再锁第二次");
         Run(loaded);
         Assert.That(E.CarryOf(loaded, "p0|gathering"), Is.EqualTo(3).Within(1e-9));
-        Assert.That(E.Start(loaded, ActionRequest.Gather("water").WithRequestId("x")).Ok, Is.True);
+        Assert.That(E.Start(loaded, W(loaded).WithRequestId("x")).Ok, Is.True);
         var (id, held) = (loaded.Main!.ActionId, loaded.Main.CarryReserved);
-        E.Start(loaded, ActionRequest.Gather("water").WithRequestId("x"));
+        E.Start(loaded, W(loaded).WithRequestId("x"));
         Assert.That((loaded.Main!.ActionId, loaded.Main.CarryReserved, E.CarryOf(loaded, "p0|gathering")), Is.EqualTo((id, held, 0.0)), "重复请求不再开工、不再锁");
     }
 
@@ -578,8 +581,9 @@ public class B7bProgressionTests : TestBase
     {
         var s = At("stream");
         Lv(s, "gathering", 10);
-        for (var k = 0; k < 4; k++) Do(s, ActionRequest.Gather("water"));
-        Assert.That(s.Log.Where(l => l.Text.StartsWith("脏水+")).Select(l => l.Text).ToList(), Has.Count.EqualTo(4).And.All.Contains("采集已满10级").And.None.Contains("今日已计"));
+        for (var k = 0; k < 4; k++) Do(s, W(s));
+        // B61a1 改期望：取水装进容器后结果句为「已从{水源名}取{水种}{毫升}毫升，装入{容器名}。」（S05 D6），经验说明仍接在后面
+        Assert.That(s.Log.Where(l => l.Text.StartsWith("已从")).Select(l => l.Text).ToList(), Has.Count.EqualTo(4).And.All.Contains("采集已满10级").And.None.Contains("今日已计"));
     }
 
     [Test]

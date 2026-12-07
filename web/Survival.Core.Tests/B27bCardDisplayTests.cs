@@ -234,7 +234,8 @@ public class B27bCardDisplayTests : TestBase
         var per = r.Outputs.Values.First();
         var s = AtNode("h02_square");
         s.Resources[RefillNode].Available = per;
-        Start(s, ActionRequest.Gather(RefillNode));
+        // B61a1（Q1054 A）：营区净水配给处按散水领取，装进所选容器（空水壶 2000 毫升，能装下这一批全部）
+        Start(s, ActionRequest.DrawWater(RefillNode, E.CreateItems(s, "ration_canteen", 1, ItemInstance.Carried).Single().InstanceId));
         Assert.That(s.Resources[RefillNode].Available, Is.EqualTo(0));
         Assert.That(E.ResourceCardStock(s, r), Is.EqualTo(($"{per}/{r.Cap}", false)));
         Assert.That(E.ResourceStock(s, r), Is.EqualTo(($"0/{r.Cap}", true)));
@@ -243,7 +244,7 @@ public class B27bCardDisplayTests : TestBase
 
         var f = AtNode("h02_square");
         f.Resources[RefillNode].Available = r.Cap;
-        Start(f, ActionRequest.Gather(RefillNode));
+        Start(f, ActionRequest.DrawWater(RefillNode, E.CreateItems(f, "ration_canteen", 1, ItemInstance.Carried).Single().InstanceId));   // B61a1（Q1054 A）：装进所选容器
         Assert.That(E.ResourceCardStock(f, r).Badge, Is.EqualTo($"{r.Cap}/{r.Cap}"));
         Assert.That(E.ResourceStock(f, r).Badge, Is.EqualTo($"{r.Cap - f.Main!.ReservedResourceUnits}/{r.Cap}"));
         Run(f);

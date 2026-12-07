@@ -44,13 +44,17 @@ public class SurvivalTests : TestBase
     {
         var s = New();
         SetStats(s, 100, 80, 50, 90, 90, 60);
-        Start(s, ActionRequest.UseItem("clean_water", 5));   // B56（Q929 自选饮水）：选 5 份＝500 毫升、W+30，对上原一份
+        // B61a1 起点：开局净水改为营地地面两瓶各 500 毫升的瓶装净水（S15 D6），从其中一瓶喝（S12 D6 瓶装水在既有饮水入口进行）
+        var bottles = s.Items.Where(i => i.ItemId == "water_bottle" && i.Owner == "camp").OrderBy(i => i.InstanceId).ToList();
+        Assert.That(bottles.Count, Is.EqualTo(2));
+        Start(s, ActionRequest.UseInstance(bottles[0].InstanceId, 5));   // B56（Q929 自选饮水）：选 5 份＝500 毫升、W+30，对上原一份
         Assert.That(s.Stats.Hydration, Is.EqualTo(80), "即时生效");
         Assert.That(Run(s), Is.EqualTo(SegmentStatus.Completed));
         Assert.That(s.Stats.Hydration, Is.EqualTo(79.80).Within(1e-9), "S12-A03：W50喝净水先+30再按新wait率推进5分钟");
         Assert.That(s.GameMinute, Is.EqualTo(485));
-        // B56 配置（M1079：开局净水 10 份×100）：喝 5 份剩 5 份（原 2 份喝 1 剩 1）
-        Assert.That(Count(s, "clean_water"), Is.EqualTo(5));
+        // B61a1 改期望（S14 D6-01：喝空其中一瓶后同一实例显示空水瓶、30克，另一瓶仍有500毫升）：原「开局 10 份净水卡喝 5 份剩 5 份」
+        Assert.That((bottles[0].LiquidMl, E.InstanceName(bottles[0]), E.ItemGrams(s, bottles[0])), Is.EqualTo((0, "空水瓶", 30)));
+        Assert.That((bottles[1].LiquidMl, E.InstanceName(bottles[1]), E.ItemGrams(s, bottles[1])), Is.EqualTo((500, "瓶装净水", 530)));
     }
 
     [Test]
@@ -178,7 +182,7 @@ public class SurvivalTests : TestBase
             {
                 // B56（Q929 锅 1000 毫升＝10 份；配置 M1079 开局地面净水 10 份）：原 2／2
                 Assert.That(Count(s, "clean_water", pot), Is.EqualTo(10), "净水留在原锅");
-                Assert.That(Count(s, "clean_water", "camp"), Is.EqualTo(10), "地面只有开局的净水");
+                Assert.That(Count(s, "clean_water", "camp"), Is.EqualTo(0), "地面没有净水卡");   // B61a1 改期望：开局净水改为两瓶瓶装净水（S15 D6），烧好的水只在锅里；原 10（开局 10 份净水卡）
                 Assert.That(s.Progress.Flags, Does.Contain("boiled"));
             }
             else

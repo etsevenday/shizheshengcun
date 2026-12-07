@@ -114,6 +114,11 @@ namespace Survival.Core.State
         public string? OutputItemId { get; set; }
         /// <summary>开工时锁定的确切输出份数；跨午夜完成仍发这个数。</summary>
         public int ExactOutput { get; set; }
+        /// <summary>
+        /// B61a1（S10 B61a1 Q1106 B）：鉴定所兑换净水、施济处救助净水由玩家选的自带容器实例（开工锁定，完成时按实际可装量装入，最多原报价／救助额度）。
+        /// 不发水的事务为 null。
+        /// </summary>
+        public int? WaterContainerId { get; set; }
 
         public CityServiceTxn Clone()
         {

@@ -24,7 +24,7 @@ namespace Survival.Core.Engine
         /// B13b 试玩修复：原键漏了 BareHands，“改用徒手开始”按钮读到带工具的缓存预估，显示了用工具后的工时。
         /// </summary>
         public string PreviewKey =>
-            $"{Type}|{TargetId}|{InstanceId}|{Minutes}|{ToolInstanceId}|{PotInstanceId}|{BatchCount}|{string.Join(",", PreferredInstanceIds)}|{(BareHands ? "bare" : "")}|{(ConfirmExpedition ? "exp" : "")}|{PatchInstanceId}|{Feeding?.Key}|{WaterUnits}|{(UseCompanions ? "co:" + SupplyKey : "")}";
+            $"{Type}|{TargetId}|{InstanceId}|{Minutes}|{ToolInstanceId}|{PotInstanceId}|{BatchCount}|{string.Join(",", PreferredInstanceIds)}|{(BareHands ? "bare" : "")}|{(ConfirmExpedition ? "exp" : "")}|{PatchInstanceId}|{Feeding?.Key}|{WaterUnits}|{(UseCompanions ? "co:" + SupplyKey : "")}|{ContainerInstanceId}";
         /// <summary>
         /// B35a2b（S14 Q596）：玩家已勾选“允许使用同伴的材料”且该入口此刻显示复选框——本人随身与当前地面仍缺的部分由合格同伴补足（只补缺口）。
         /// 不带时沿原本人／地面来源。
@@ -54,6 +54,13 @@ namespace Survival.Core.Engine
         public static ActionRequest Survey() => new ActionRequest { Type = ActionType.Survey };
         public static ActionRequest Gather(string nodeId, int? toolInstanceId = null, bool bareHands = false) =>
             new ActionRequest { Type = ActionType.Gather, TargetId = nodeId, ToolInstanceId = toolInstanceId, BareHands = bareHands };
+        /// <summary>
+        /// B61a1（S05 D6、Q1054 A）：散水源（溪水、取水口、营门蓄水渠、蓄水池、营区净水配给处）取水／领取，装进这一件容器（水瓶、分量水壶或金属锅）。
+        /// </summary>
+        public static ActionRequest DrawWater(string nodeId, int containerInstanceId) =>
+            new ActionRequest { Type = ActionType.Gather, TargetId = nodeId, ContainerInstanceId = containerInstanceId };
+        /// <summary>B61a1：散水取水的目的容器实例；其他行动忽略。</summary>
+        public int? ContainerInstanceId { get; set; }
         public static ActionRequest Craft(string recipeId, int? potInstanceId = null, IEnumerable<int>? preferredInstanceIds = null, int batchCount = 1) =>
             new ActionRequest
             {
@@ -392,6 +399,8 @@ namespace Survival.Core.Engine
         public List<string> FactorReasons { get; set; } = new List<string>();
 
         public List<OutputLine> Outputs { get; set; } = new List<OutputLine>();
+        /// <summary>B61a1（S05 D6、Q1057 A 暂用）：散水取水的预估行「装入{容器名}：预计{毫升}毫升」；不是散水取水或不能开始为 null。</summary>
+        public string? WaterFillLine { get; set; }
         public string OutputPlace { get; set; } = "";
         public string? ToolName { get; set; }
         /// <summary>B13a2（Q137）：本次实际使用的工具物品 ID（界面据此列出“改用其他合格工具”）。</summary>

@@ -214,7 +214,7 @@ namespace Survival.Core.Engine
         {
             var targets = FeedTargets(s);
             var i = FindItem(s, instanceId);
-            if (targets.Count == 0 || i == null || i.IsWorn) return null;
+            if (targets.Count == 0 || i == null || i.IsWorn || IsBottle(i)) return null;   // B61a1：水瓶给同行者喝属 B61a2（Q1133）
             var place = PlaceOf(s, i);
             var owner = place == ItemInstance.Carried ? GameState.PlayerId : targets.FirstOrDefault(t => ItemInstance.CarriedOwner(t.ActorId) == place)?.ActorId;
             if (owner == null) return null;
@@ -256,7 +256,8 @@ namespace Survival.Core.Engine
                 var seen = new HashSet<string>();
                 foreach (var i in s.Items.Where(x => !x.IsWorn && PlaceOf(s, x) == root).OrderBy(x => x.InstanceId))
                 {
-                    var same = _items[i.ItemId].Canteen != null ? i.LiquidId == classItemId && i.LiquidMl > 0 : i.ItemId == classItemId;
+                    // B61a1：水瓶给同行者喝属 B61a2（Q1133），本批不列为来源
+                    var same = IsBottle(i) ? false : _items[i.ItemId].Canteen != null ? i.LiquidId == classItemId && i.LiquidMl > 0 : i.ItemId == classItemId;
                     if (same && seen.Add(FeedRowKey(s, i))) rows.Add(FeedRow(s, targetActorId, source, i, units));
                 }
             }

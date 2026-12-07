@@ -63,14 +63,14 @@ public class B13dGuideTests : BattleTestBase
         Assert.That(s.GameMinute, Is.EqualTo(m0), "引导 0 分钟");
 
         // PRO11 不经任何引导上下文直接做完：只记完成与短反馈，不补播它的短句
-        var water = s.Items.First(i => i.ItemId == "clean_water" && i.Owner == "camp");
+        var water = s.Items.First(i => i.ItemId == "water_bottle" && i.Owner == "camp");   // B61a1 起点：开局净水改为两瓶瓶装净水（S15 D6），拾一瓶
         Assert.That(E.DoInstant(s, InstantRequest.Pickup(water.InstanceId, 1)).Ok, Is.True);
         Assert.That(GameEngine.TaskDone(s, "PRO11"), Is.True);
         Assert.That(s.Prologue.LastDoneTask, Is.EqualTo("PRO11"));
         Assert.That(E.DialogueLocked(s), Is.False, "完成后不排短句");
         Assert.That(Played(s, "PRO11_reaction"), Is.False);
         Assert.That(s.Prologue.PendingReactions, Is.Empty);
-        Assert.That(E.GuideContext(s, "item", "clean_water", ItemInstance.Carried), Is.True, "同卡另有 PRO02 相关");
+        Assert.That(E.GuideContext(s, "item", "water_bottle", ItemInstance.Carried), Is.True, "同卡另有 PRO02 相关");   // B61a1：S15 D6「开局引导引用瓶中可见净水」，瓶装净水卡同样指向 PRO02
         Assert.That(s.Prologue.GuideActive, Is.EqualTo("PRO02"), "已完成的 PRO11 不再作为引导");
         ReadDialogues(s);
         Assert.That(Played(s, "PRO11_reaction"), Is.False, "已完成项永不补播");

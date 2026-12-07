@@ -106,7 +106,7 @@ namespace Survival.Core.Engine
     /// 拖拽动词。Ignite 是 v0.7 第 4.1 节的点火专用修订：打火器松手即开始点火（不再打开需要再按“开始”的预览），
     /// 其余耗时交互（指定工具采集、配方）仍是预览类。
     /// </summary>
-    public enum DropVerb { None, Reorder, Transfer, AddFuel, Ignite, FillPot, Decant, PutInFire, PutFood, TakeOut, PreviewGatherTool, PreviewRecipe, MoveToPot, LoadDrying, InvestSite, AddStationFuel }
+    public enum DropVerb { None, Reorder, Transfer, AddFuel, Ignite, FillPot, Decant, PutInFire, PutFood, TakeOut, PreviewGatherTool, PreviewRecipe, MoveToPot, LoadDrying, InvestSite, AddStationFuel, DrawWater }
 
     /// <summary>落点解析结果：即时类带 Instant（壳直接提交），开始类带 Action（壳松手即开始），预览类带 Action 或候选配方（壳打开面板预选）。</summary>
     public sealed class DropIntent
@@ -140,7 +140,7 @@ namespace Survival.Core.Engine
         public bool IsPreview => Verb == DropVerb.PreviewGatherTool || Verb == DropVerb.PreviewRecipe;
 
         /// <summary>松手即开始的耗时行动（点火）：Action 已通过开始校验，壳用起拖时的 requestId 提交。</summary>
-        public bool StartsAction => Verb == DropVerb.Ignite;
+        public bool StartsAction => Verb == DropVerb.Ignite || Verb == DropVerb.DrawWater;   // B61a1（S05 D6、Q1114 A）：容器拖到散水源松手即开始取水／领取
 
         public static DropIntent No(string reason, bool fallThrough = false) => new DropIntent { Ok = false, Reason = reason, FallThrough = fallThrough };
 
@@ -472,7 +472,16 @@ namespace Survival.Core.Engine
         private DropIntent DropOnResource(GameState s, DropSource src, ItemInstance head, string nodeId)
         {
             if (!_res.TryGetValue(nodeId, out var res) || res.LocationId != s.CurrentLocation || !s.Resources[nodeId].Discovered)
-                return DropIntent.No("只能对当前地点已发现的资源点使用");
+                return IsWaterContainer(head) ? DropIntent.Quiet() : DropIntent.No("只能对当前地点已发现的资源点使用");
+            // B61a1（S05 D6、S07 D6、Q1114 A）：空的或同种水且仍能装 100 毫升以上的水瓶、分量水壶、金属锅拖到可用散水源或营区净水配给处，
+            // 合法松手直接开始原取水／领取行动（不再选容器、不二次确认）；只发瓶装水的补给点、满容器、水种不符、超 30 公斤等一律静默
+            if (src.Kind == DropSourceKind.Card && IsWaterContainer(head))
+            {
+                if (!res.BulkWater) return DropIntent.Quiet();
+                var draw = ActionRequest.DrawWater(nodeId, head.InstanceId);
+                if (CanStart(s, draw) != null) return DropIntent.Quiet();
+                return new DropIntent { Ok = true, Verb = DropVerb.DrawWater, Label = BulkVerb(res), Action = draw };
+            }
             // Q137（S05 本轮章）：消防斧这类只在名单点合格的条件工具，拖到名单外的资源点明确提示没有加成（可用原工具或徒手），不暗换撬棍
             if (src.Kind == DropSourceKind.Card && !ToolQualifies(res, head) && IsConditionalTool(head.ItemId))
                 return DropIntent.No("这件工具对该资源点没有加成");

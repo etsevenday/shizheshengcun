@@ -215,12 +215,14 @@ public class B26aSubstituteTalkTests : TestBase
         var logs = s.Log.Count;
         var mark = s.Story.DialogueLog.Count;
         s.GameMinute = At(3, 9, 0);   // 全队每日一份额度，隔日再领
-        Assert.That(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_water").Ok, Is.True);
+        var bottle = E.CreateItems(s, "water_bottle", 1, ItemInstance.Carried).Single();   // B61a1（Q1106 B）：救助净水先选自带容器
+        Assert.That(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_water", null, bottle.InstanceId).Ok, Is.True);
         Run(s);
         Assert.That(E.DialogueLocked(s), Is.False, "Q237：已示后服务结束不开对话");
         Assert.That(Since(s, mark), Is.Empty);
         Assert.That(Plays(s, "npc_bai_ling", "service_end"), Is.Zero, "不改播“办完事项”");
-        Assert.That(s.Log.Skip(logs).Any(l => l.Text.Contains("可自行领取")), Is.True, "结束日志照写");
+        // B61a1 改期望（Q1106 B）：救助净水装进所选空水瓶，结束日志写暂用确认句「装入{容器名}：{毫升}毫升」，不再写「已放在…地面。可自行领取。」
+        Assert.That(s.Log.Skip(logs).Count(l => l.Text.Contains("装入空水瓶：500毫升。")), Is.EqualTo(1), "结束日志照写");
         Assert.That(s.City.QuotaUsed.Values.Sum(), Is.EqualTo(2), "事务效果不因省对白跳过");
     }
 
@@ -703,15 +705,18 @@ public class B26aSubstituteTalkTests : TestBase
         TalkRead(s, "npc_bai_ling");
         var logs = s.Log.Count;
         var mark = s.Story.DialogueLog.Count;
+        var bottle = E.CreateItems(s, "water_bottle", 1, ItemInstance.Carried).Single();   // B61a1（Q1106 B）：救助净水先选自带容器
         foreach (var (day, choice) in new[] { (2, "relief_food"), (3, "relief_water") })
         {
             s.GameMinute = At(day, 10, 0);
-            Assert.That(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, choice).Ok, Is.True);
+            Assert.That(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, choice, null, choice == "relief_water" ? bottle.InstanceId : null).Ok, Is.True);
             Run(s);
             Assert.That(E.DialogueLocked(s), Is.False);
         }
         Assert.That(Since(s, mark), Is.Empty, "不播 service_end，也不追加 Q236 兜底");
-        Assert.That(s.Log.Skip(logs).Count(l => l.Text.Contains("可自行领取")), Is.EqualTo(2), "每项一条结束日志");
+        // B61a1 改期望（Q1106 B：救助净水装进所选容器，结束日志为「装入{容器名}：{毫升}毫升。」暂用句，不再「已放在…地面。可自行领取。」）：原两条都含「可自行领取」
+        Assert.That(s.Log.Skip(logs).Count(l => l.Text.Contains("可自行领取")), Is.EqualTo(1), "食物一条");
+        Assert.That(s.Log.Skip(logs).Count(l => l.Text == "装入空水瓶：500毫升。"), Is.EqualTo(1), "净水一条");
         Assert.That(s.City.QuotaUsed.Values.Sum(), Is.EqualTo(2), "每项结算一次");
     }
 

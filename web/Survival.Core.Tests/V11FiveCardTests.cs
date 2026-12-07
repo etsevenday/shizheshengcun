@@ -58,6 +58,7 @@ public class V11FiveCardTests : TestBase
     public void S06_A09_S10_A07_PotChildNeedsSlot_FailKeepsOwnerAndProgress_ConsumeFrees()
     {
         var s = FiveCards();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         var pot = First(s, "pot");
         Assert.That(E.DoInstant(s, InstantRequest.FillPot(First(s, "clean_water", "camp").InstanceId, pot.InstanceId, 2)).Ok, Is.True);
         Assert.That(E.RootCardCount(s), Is.EqualTo(5), "锅与锅里的水合计1张");

@@ -302,6 +302,14 @@ namespace Survival.Core.Engine
                         p.Outputs = plan.Outputs;
                         p.Notes.AddRange(plan.Notes);
                     }
+                    if (res.BulkWater)
+                    {
+                        // B61a1（S05 D6「水源说明及预估展示选定容器、按公式算出的预计可装水量和原耗时」；Q1057 A 暂用）：水直接装进所选容器，不落地面
+                        p.WaterFillLine = plan?.FillLine;
+                        p.XpGains.Add(GatherXpPreview(s, res));
+                        p.ConfirmText = DrawWaterCopy.PickConfirmText(BulkVerb(res), Clock.Duration(res.BaseMinutes));
+                        break;
+                    }
                     if (!res.IsCampaign) p.Notes.Add("产物先放在当前地点地面，不会自动拾取");
                     if (res.IsInstance) p.Notes.Add("地牢物资箱按本次地牢记账：搜空后要等地牢换代才恢复，不随午夜补充");
                     p.XpGains.Add(GatherXpPreview(s, res));

@@ -101,12 +101,12 @@ public class B13PrologueTests : TestBase
         ReadDialogues(s);
         Assert.That(GameEngine.TaskDone(s, "PRO02"), Is.False);
         SetStats(s, 20, 50, 50, 18, 90, 60);
-        var water = s.Items.First(i => i.ItemId == "clean_water");
+        var water = s.Items.First(i => i.ItemId == "water_bottle");   // B61a1 起点：开局净水改为两瓶瓶装净水（S15 D6），拾一瓶
         var pick = E.DoInstant(s, InstantRequest.Pickup(water.InstanceId, 1));
         Assert.That(pick.Ok, Is.True, pick.Reason);
         Assert.That(GameEngine.TaskDone(s, "PRO11"), Is.True, "实际地面→随身转移");
         ReadDialogues(s);
-        Start(s, ActionRequest.UseItem("clean_water"));
+        Start(s, ActionRequest.UseInstance(water.InstanceId));   // B61a1：从瓶里喝（S12 D6 瓶装水在既有饮水入口进行）
         Run(s);
         ReadDialogues(s);
         Assert.That(s.Prologue.Tasks["PRO02"].EventId, Does.StartWith("use:"));

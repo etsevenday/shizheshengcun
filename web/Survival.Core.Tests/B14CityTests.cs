@@ -412,10 +412,14 @@ public class B14CityTests : TestBase
         Assert.That(v.Targets.Single().Blocked, Does.Contain("不低于40"));
         SetStats(s, 15, 30, 30, 15, 80, 70);
         Assert.That(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, null).Ok, Is.False, "只选一项");
-        Ok(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_water"));
+        // B61a1（S10 B61a1 Q1106 B）：救助净水先选自带的合法容器
+        var bottle = E.CreateItems(s, "water_bottle", 1, ItemInstance.Carried).Single();
+        Ok(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_water", null, bottle.InstanceId));
         E.Advance(s);
         Assert.That(s.Main, Is.Null, "5 分钟一段");
-        Assert.That(Count(s, "clean_water", "c04_alms"), Is.EqualTo(5));   // B56 改期望（M1079 配置 church_relief_ration relief_water：净水×5 保持原 500 毫升；b53a-q928-q929-water-100ml.json Q929 数量换算×5）
+        // B61a1 改期望（Q1106 B：原额度 500 毫升装进所选容器，不落地面、不生成水卡）：原地面净水卡 5 份
+        Assert.That(Count(s, "clean_water", "c04_alms"), Is.EqualTo(0));
+        Assert.That((bottle.LiquidId, bottle.LiquidMl), Is.EqualTo(("clean_water", 500)));
         Assert.That(s.Stats.Hydration, Is.LessThan(31), "不自动喝");
         ReadDialogues(s);
         Assert.That(E.CityServicePreview(s, "church_relief_ration")!.Blocked, Does.Contain("额度已用完"));

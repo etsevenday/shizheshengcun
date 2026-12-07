@@ -139,6 +139,7 @@ public class FacilityProcessTests : TestBase
     public void P405_WaterAndRootDraggedToPotInFire_SameAsMenuPath()
     {
         var a = New(5);
+        E.DebugGive(a, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         var potA = Pot(a);
         Ok(a, InstantRequest.PutInFire(potA.InstanceId));
         var b = a.Clone();
@@ -169,6 +170,7 @@ public class FacilityProcessTests : TestBase
     public void P418_CookedFoodToHeat_NoRecipe_NoExpiryRefresh()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         LightFire(s);
         E.DebugGive(s, "cooked_root", 1, "camp");
         E.DebugGive(s, "boiled_root", 1, "camp");

@@ -110,7 +110,7 @@ public class B37aArtTests
     [Test]
     public void M2_Items()
     {
-        Assert.That(Cfg.Items.Count, Is.EqualTo(181));
+        Assert.That(Cfg.Items.Count, Is.EqualTo(182));   // B61a1 改期望：新增水瓶 water_bottle（S10 D6、A07 D6），原 181
         var sprite = 0;
         foreach (var it in Cfg.Items)
         {
@@ -118,6 +118,12 @@ public class B37aArtTests
             if (it.Id == "spoiled_matter")
             {
                 Assert.That(plan, Is.EqualTo((ArtKind.Legacy, "spoiled_matter")), "Q838：腐败物保持现有占位");
+                continue;
+            }
+            if (it.Id == "water_bottle")
+            {
+                // B61a1：16 号稿清单里还没有水瓶图，统一占位（开发记录 B61a1 遗留：美术缺图），不借水壶图
+                Assert.That(plan, Is.EqualTo((ArtKind.Missing, "placeholder")), "水瓶暂无清单图");
                 continue;
             }
             Assert.That(plan, Is.EqualTo((ArtKind.Sprite, "item:" + it.Id)), it.Id);

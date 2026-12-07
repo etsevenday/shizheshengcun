@@ -149,7 +149,9 @@ public class B27aResourceCardTests : TestBase
         ReadDialogues(s);
         s.Resources[node].Available = r.Outputs.Values.First();
         var req = ActionRequest.Gather(node);
-        Start(s, req);
+        // B61a1（Q1054 A）：营区净水配给处按散水领取，装进所选容器（空水壶 2000 毫升，能装下最后这一批全部）
+        var jug = E.CreateItems(s, "ration_canteen", 1, ItemInstance.Carried).Single();
+        Start(s, ActionRequest.DrawWater(node, jug.InstanceId));
         Assert.That(s.Resources[node].Available, Is.EqualTo(0), "最后一批已被预留");
         Assert.That(E.ResourceCardReason(s, req, true), Is.Null);
         Run(s);

@@ -367,6 +367,7 @@ public class B10bWorkshopQTests : TestBase
             Assert.That(E.CraftXp(rc.BaseMinutes), Is.EqualTo(xp), recipe);
 
             var s = New();
+            E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
             E.DebugBuildAllWorkshops(s);
             s.Skills["medicine"].Level = min;
             foreach (var (id, n) in mats) E.CreateItems(s, id, n, "camp");
@@ -386,6 +387,7 @@ public class B10bWorkshopQTests : TestBase
 
         // 医疗满 10：不再加经验，也不转给制造
         var m = New();
+        E.DebugGive(m, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         E.DebugBuildAllWorkshops(m);
         m.Skills["medicine"].Level = 10;
         E.CreateItems(m, "clean_water", 1, "camp");
@@ -398,6 +400,7 @@ public class B10bWorkshopQTests : TestBase
 
         // 旧档在途（开工时还没有经验门类快照）：按旧规则给制造经验一次
         var o = New();
+        E.DebugGive(o, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         E.DebugBuildAllWorkshops(o);
         E.CreateItems(o, "clean_water", 1, "camp");
         E.CreateItems(o, "salt", 1, "camp");

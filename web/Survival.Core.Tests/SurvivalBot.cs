@@ -240,6 +240,18 @@ public sealed class SurvivalBot
         return ActionRequest.UseItem(waterId);
     }
 
+    /// <summary>B61a1（S12 D6 瓶装水在既有饮水入口进行）：从有净水的水瓶喝，仍按一次 500 毫升口径，不够喝瓶里实有。</summary>
+    private ActionRequest? DrinkBottle(bool allowGround)
+    {
+        foreach (var b in S.Items.Where(i => i.ItemId == "water_bottle" && i.LiquidId == "clean_water" && i.LiquidMl >= 100 && (i.IsCarried || (allowGround && i.Owner == S.Ground))))
+            for (var n = Math.Min(WaterUnitsPerDrink, b.LiquidMl / 100); n >= 1; n--)
+            {
+                var r = ActionRequest.UseInstance(b.InstanceId, n);
+                if (E.CanStart(S, r) == null) return r;
+            }
+        return null;
+    }
+
     private ActionRequest? NextNeed(bool sub)
     {
         var st = S.Stats;
@@ -247,6 +259,7 @@ public sealed class SurvivalBot
         bool Has(string id) => E.AvailableCount(S, id, allowGround, includeContainers: true) > 0;
 
         if (st.Hydration < 60 && Has("clean_water")) return Drink("clean_water");
+        if (st.Hydration < 60 && DrinkBottle(allowGround) is ActionRequest fromBottle) return fromBottle;   // B61a1：开局净水在两只水瓶里（S15 D6）
         if (st.Hydration < 12 && Has("dirty_water")) return Drink("dirty_water");
 
         // 快要腐败的野果先吃
@@ -329,6 +342,10 @@ public sealed class SurvivalBot
         // 出行携带一份净水（B56：原 1 份 500 毫升＝5 份×100，不足按实有）
         var w = S.Items.FirstOrDefault(i => i.Owner == Camp && i.ItemId == "clean_water" && i.ReservedBy == null);
         if (w != null) E.DoInstant(S, InstantRequest.Pickup(w.InstanceId, Math.Min(WaterUnitsPerDrink, w.Count)));
+        // B61a1：没有净水卡可带时，带一瓶最满的瓶装净水（开局净水在营地地面两只水瓶里；水瓶占卡位，只带一瓶）
+        else if (S.Items.Where(i => i.Owner == Camp && i.ItemId == "water_bottle" && i.LiquidId == "clean_water" && i.LiquidMl > 0 && i.ReservedBy == null)
+                     .OrderByDescending(i => i.LiquidMl).FirstOrDefault() is ItemInstance b)
+            E.DoInstant(S, InstantRequest.Pickup(b.InstanceId, 1));
     }
 
     private void ReturnToCamp()
@@ -341,7 +358,8 @@ public sealed class SurvivalBot
     /// <summary>随身与营地的存量，锅里的水按锅所在计入。</summary>
     private int Stock(string id) => S.Items.Where(i => i.ItemId == id && !E.IsSpoiled(S, i))
         .Where(i => { var p = E.PlaceOf(S, i); return p == ItemInstance.Carried || p == Camp; })
-        .Sum(i => i.Count);
+        .Sum(i => i.Count)
+        + S.Items.Where(i => i.ItemId == "water_bottle" && i.LiquidId == id && (i.IsCarried || i.Owner == Camp)).Sum(i => i.LiquidMl / 100);   // B61a1：瓶装水按 100 毫升一份计
 
     /// <summary>点火必须选定一把打火器（策划答复 2026-10-24 第 1 条）：脚本用随身或地面上的第一把。</summary>
     private ActionRequest IgniteRequest() => ActionRequest.Ignite(E.AccessibleTool(S, "lighter")?.InstanceId);
@@ -461,6 +479,20 @@ public sealed class SurvivalBot
         Trip();
     }
 
+    /// <summary>
+    /// B61a1（S05 D6：取水须装进所选容器）：原「取 3 次脏水卡」改为装满随身的锅（回营后照旧放火上烧开、倒出净水），
+    /// 锅不在身上或已满就不取；水瓶只装净水，不拿来装脏水（倒水在 B61a2）。
+    /// </summary>
+    private void DrawAtStream()
+    {
+        for (var i = 0; i < 3 && PotCanDraw() is ItemInstance pot; i++)
+            if (!Do(ActionRequest.DrawWater("water", pot.InstanceId))) return;
+    }
+
+    /// <summary>随身、未装净水且还有空的锅；没有为 null。</summary>
+    private ItemInstance? PotCanDraw() => S.Items.FirstOrDefault(x => x.ItemId == "pot" && x.IsCarried
+        && E.PotLiquid(S, x.InstanceId) != "clean_water" && E.PotUnits(S, x.InstanceId) < E.PotConfig(x).CapacityUnits);
+
     private void Trip()
     {
         var fac = S.Locations[Camp].Facility;
@@ -470,9 +502,9 @@ public sealed class SurvivalBot
 
         if (field.Progress < 50) { GoTo("field"); Do(ActionRequest.Explore()); Do(ActionRequest.Explore()); ReturnToCamp(); return; }
 
-        if (water < 6 * WaterUnitsPerDrink && GoTo("stream"))   // B56：原 6 份×500＝30 份×100 毫升
+        if (water < 6 * WaterUnitsPerDrink && PotCanDraw() != null && GoTo("stream"))   // B61a1：取水须装进容器（S05 D6），锅在身上有空才去取（锅还在火上烧就先做别的）   // B56：原 6 份×500＝30 份×100 毫升
         {
-            for (var i = 0; i < 3; i++) Do(ActionRequest.Gather("water"));
+            DrawAtStream();
             ReturnToCamp();
             return;
         }

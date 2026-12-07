@@ -325,9 +325,9 @@ public class B18AppraisalTests : TestBase
 
     private int Ground(GameState s, string id) => s.Items.Where(i => i.ItemId == id && i.Owner == s.Ground).Sum(i => i.Count);
 
-    private void Trade(GameState s, ItemInstance sample, string offer)
+    private void Trade(GameState s, ItemInstance sample, string offer, int? waterContainerId = null)
     {
-        Ok(E.StartAppraisalTrade(s, sample.InstanceId, offer));
+        Ok(E.StartAppraisalTrade(s, sample.InstanceId, offer, null, waterContainerId));
         Run(s);
         ReadDialogues(s);
     }
@@ -349,9 +349,12 @@ public class B18AppraisalTests : TestBase
         Assert.That(s.GameMinute - t0, Is.EqualTo(5));
         Assert.That(E.FindItem(s, a.InstanceId), Is.Null, "样本 1 份交出");
         Assert.That(Ground(s, "cloth") - cloth0, Is.EqualTo(snap.Offers["white_for_cloth"]), "按锁定的确切份数");
+        // B61a1 改期望（S10 B61a1 Q1106 B：兑换净水先选自带容器，报价 1 份＝100 毫升，装进容器、不落地面）：原地面净水卡增加报价份数
+        var jug = E.CreateItems(s, "ration_canteen", 1, s.Ground).Single();
         var water0 = Ground(s, "clean_water");
-        Trade(s, b, "white_for_water");
-        Assert.That(Ground(s, "clean_water") - water0, Is.EqualTo(snap.Offers["white_for_water"]));
+        Trade(s, b, "white_for_water", jug.InstanceId);
+        Assert.That(Ground(s, "clean_water") - water0, Is.EqualTo(0));
+        Assert.That((jug.LiquidId, jug.LiquidMl), Is.EqualTo(("clean_water", snap.Offers["white_for_water"] * 100)));
         var r = E.StartAppraisalTrade(s, c.InstanceId, "white_for_scrap");
         Assert.That(r.Ok, Is.False);
         Assert.That(r.Reason, Does.Contain("额度已用完"));
@@ -418,11 +421,14 @@ public class B18AppraisalTests : TestBase
         E.CreateItems(s, "scrap", 60, ItemInstance.Carried);
         var carried = s.Items.Where(i => i.IsCarried).Select(i => (i.InstanceId, i.Count)).OrderBy(x => x.InstanceId).ToList();
         Assert.That(E.IsOverweight(s), Is.True);
+        // B61a1 改期望（Q1106 B：净水装进所选的自带容器；这里选地面的水壶，随身超重也照发）：原落地面净水卡、日志「不会自动入包」
+        var jug = E.CreateItems(s, "ration_canteen", 1, s.Ground).Single();
         var water0 = Ground(s, "clean_water");
-        Trade(s, a, "white_for_water");
-        Assert.That(Ground(s, "clean_water") - water0, Is.EqualTo(s.City.Quotes.Single().Offers["white_for_water"]));
+        Trade(s, a, "white_for_water", jug.InstanceId);
+        Assert.That(Ground(s, "clean_water") - water0, Is.EqualTo(0));
+        Assert.That(jug.LiquidMl, Is.EqualTo(s.City.Quotes.Single().Offers["white_for_water"] * 100));
         Assert.That(s.Items.Where(i => i.IsCarried).Select(i => (i.InstanceId, i.Count)).OrderBy(x => x.InstanceId), Is.EqualTo(carried), "不自动挤包");
-        Assert.That(s.Log.Last(l => l.Text.Contains("换物完成")).Text, Does.Contain("不会自动入包"));
+        Assert.That(s.Log.Last(l => l.Text.Contains("换物完成")).Text, Does.Contain("装入分量水壶"));
     }
 
     /// <summary>AT09：同 requestId 重发不重复开工；完成后读档不重复发物；中途死亡不扣样本、不出物、不扣额度。</summary>

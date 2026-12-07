@@ -291,7 +291,7 @@ public class B58MutationGapTests : TestBase
 
         var m = SaveSerializer.Deserialize(AsSchema(s, "61"), Cfg);
         ItemInstance Of(ItemInstance i) => m.Items.Single(x => x.InstanceId == i.InstanceId);
-        Assert.That(m.SchemaVersion, Is.EqualTo("62"));
+        Assert.That(m.SchemaVersion, Is.EqualTo("63"));   // B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
         Assert.That((Of(kept).ShelfFullMinutes, GameEngine.FreshnessLine(m, Of(kept))), Is.EqualTo(((int?)1200, "新鲜度90%")));
         Assert.That((Of(filled).ShelfFullMinutes, GameEngine.FreshnessLine(m, Of(filled))), Is.EqualTo(((int?)1440, "新鲜度75%")));
         Assert.That(Of(bare).ShelfFullMinutes, Is.Null);

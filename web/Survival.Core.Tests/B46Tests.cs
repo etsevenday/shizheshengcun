@@ -261,11 +261,12 @@ public class B46Tests : TestBase
         var s3 = NewOn(E);
         E.DebugMapTeleport(s3, "c04_alms");
         E.DebugSetStats(s3, 15, 30, 30, 15, 80, 70);
-        Assert.That(E.StartCityService(s3, "church_relief_ration", GameState.PlayerId, "relief_water").Ok, Is.True);
+        var bottle3 = E.CreateItems(s3, "water_bottle", 1, ItemInstance.Carried).Single();   // B61a1（Q1106 B）：救助净水先选自带容器
+        Assert.That(E.StartCityService(s3, "church_relief_ration", GameState.PlayerId, "relief_water", null, bottle3.InstanceId).Ok, Is.True);
         Assert.That(E.SingleSegmentShowPending(s3), Is.True, "救助配给");
         var t3 = s3.GameMinute;
         E.Advance(s3);
-        Assert.That((s3.Main, s3.GameMinute - t3, Count(s3, "clean_water", "c04_alms")), Is.EqualTo(((ActionState?)null, 5, 5)));   // B56 改期望（配置 church_relief_ration relief_water 净水5份＝500毫升，M1079；S10 文首 B53a Q929 数量×5）：原 1
+        Assert.That((s3.Main, s3.GameMinute - t3, bottle3.LiquidMl), Is.EqualTo(((ActionState?)null, 5, 500)));   // B61a1 改期望（Q1106 B：原额度 500 毫升装进所选容器）：原地面净水卡 5 份   // B56 改期望（配置 church_relief_ration relief_water 净水5份＝500毫升，M1079；S10 文首 B53a Q929 数量×5）：原 1
     }
 
     [Test]
@@ -326,12 +327,13 @@ public class B46Tests : TestBase
         var s = NewOn(E);
         E.DebugMapTeleport(s, "c04_alms");
         E.DebugSetStats(s, 15, 30, 30, 15, 80, 70);
-        Assert.That(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_water").Ok, Is.True);
+        var bottle = E.CreateItems(s, "water_bottle", 1, ItemInstance.Carried).Single();   // B61a1（Q1106 B）：救助净水先选自带容器
+        Assert.That(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_water", null, bottle.InstanceId).Ok, Is.True);
         // 展示中刷新：读回的仍是未提交段的同一行动，不重新接受或扣额
         var t = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
         Assert.That((t.Main!.ActionId, t.Main.ElapsedMinutes, E.SingleSegmentShowPending(t)), Is.EqualTo((s.Main!.ActionId, 0, true)));
         E.Advance(t);
-        Assert.That((t.Main, Count(t, "clean_water", "c04_alms")), Is.EqualTo(((ActionState?)null, 5)), "唯一结果一次");   // B56 改期望（配置 church_relief_ration relief_water 净水5份＝500毫升，M1079；S10 文首 B53a Q929 数量×5）：原 1
+        Assert.That((t.Main, t.Items.Single(i => i.InstanceId == bottle.InstanceId).LiquidMl), Is.EqualTo(((ActionState?)null, 500)), "唯一结果一次");   // B61a1 改期望（Q1106 B：装进所选容器）：原地面净水卡 5 份   // B56 改期望（配置 church_relief_ration relief_water 净水5份＝500毫升，M1079；S10 文首 B53a Q929 数量×5）：原 1
         var done = SaveSerializer.Deserialize(SaveSerializer.Serialize(t), Cfg);
         Assert.That((done.Main, E.SingleSegmentShowPending(done)), Is.EqualTo(((ActionState?)null, false)), "已完成不复活、不重演");
 

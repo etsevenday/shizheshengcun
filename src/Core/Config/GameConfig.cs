@@ -333,6 +333,16 @@ namespace Survival.Core.Config
         public double GramsPerMl { get; set; } = 1;
     }
 
+    /// <summary>B61a1 水瓶三态名与空瓶用途短句（S10 D6「空水瓶」「瓶装脏水」「瓶装净水」；S07 D13「好想用来装点什么。」）。</summary>
+    public sealed class BottleConfig
+    {
+        public string EmptyName { get; set; } = "";
+        /// <summary>水种 → 有水时的名称。</summary>
+        public Dictionary<string, string> Names { get; set; } = new Dictionary<string, string>();
+        /// <summary>空瓶详情的用途短句（D13）。</summary>
+        public string EmptyHint { get; set; } = "";
+    }
+
     public sealed class ItemConfig
     {
         /// <summary>
@@ -362,6 +372,10 @@ namespace Survival.Core.Config
         public string? ContainerId { get; set; }
         /// <summary>分量水壶（B16）：不是锅容器，水量记在实例上；不是水壶为 null。</summary>
         public CanteenConfig? Canteen { get; set; }
+        /// <summary>
+        /// B61a1 水瓶（S10 D6、Q1058 A）：水量沿 <see cref="Canteen"/> 记在实例 LiquidId/LiquidMl 上，另按真实状态显示三态名；不是水瓶为 null。
+        /// </summary>
+        public BottleConfig? Bottle { get; set; }
         /// <summary>野外修补包品阶（B22b，Q168“修补包完整定稿”grades）：白/绿/蓝 rank 0/1/2，每包耐久上限 100；不是修补包为 null。</summary>
         public FieldPatchConfig? FieldPatch { get; set; }
         /// <summary>液体每份体积（毫升），可装入容器的物品必须有。</summary>
@@ -683,6 +697,11 @@ namespace Survival.Core.Config
         public int? RevealAt { get; set; }
         public bool RevealOnVisit { get; set; }
         public int BaseMinutes { get; set; }
+        /// <summary>
+        /// B61a1（S05 D6、Q1054 A）：散水源——溪水、取水口、营门蓄水渠、蓄水池与营区净水配给处；取水／领取必须装进玩家选的容器，按 D6a 装取。
+        /// 其余产水资源点（瓶装净水点、物资箱、任务补给）是包装补给，原发水卡改发水瓶。
+        /// </summary>
+        public bool BulkWater { get; set; }
         public int? Cap { get; set; }
         public int DailyRefill { get; set; }
         public string PoolMode { get; set; } = PoolModes.Renewable;

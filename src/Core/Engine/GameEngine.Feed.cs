@@ -223,6 +223,7 @@ namespace Survival.Core.Engine
             var cfg = _items[inst.ItemId];
             if (inst.ReservedBy != null || IsLocked(s, inst) || (pot != null && (pot.ReservedBy != null || IsLocked(s, pot)))) return ReservedText;
             FeedSourceKind kind;
+            if (cfg.Bottle != null) return FeedCopy.InvalidItem;   // B61a1：水瓶给同行者喝属 B61a2（Q1133），本批不开
             if (cfg.Canteen != null)
             {
                 if (inst.LiquidId == null || inst.LiquidMl <= 0) return "水壶是空的";

@@ -165,12 +165,14 @@ namespace Survival.Core.Engine
                 // B13b（Q120 RES-Q120-03/04）：实物包整包生成在当地地面（装备白色无词条满耐久），知识包只补缺；与领取账同一事务
                 var know = KnowledgeGrantedBy(s, ClaimFactsOf(res));
                 var made = new List<ItemInstance>();
+                var packaged = new Dictionary<string, string>();
                 // B22（R03 D7.1）：地牢里的唯一箱（d03 旧军械箱）产物记本实例来源，可封存
                 var origin = d != null ? RewardOriginAt(s, res.LocationId) : null;
                 foreach (var kv in res.Outputs)
                 {
                     if (_items[kv.Key].IsEquipment && res.EquipmentQuality != null)
                         for (var k = 0; k < kv.Value; k++) { var one = NewSingle(s, kv.Key, s.Ground, false, null, null, "white"); one.RewardOrigin = origin; made.Add(one); }
+                    else if (GrantPackaged(s, kv.Key, kv.Value, s.Ground, origin, made) is string bottles) packaged[kv.Key] = bottles;   // B61a1（S10 B61a）：任务补给原发水卡的改发水瓶
                     else made.AddRange(CreateItems(s, kv.Key, kv.Value, s.Ground, rewardOrigin: origin));
                 }
                 Normalize(s, s.Ground);
@@ -178,7 +180,7 @@ namespace Survival.Core.Engine
                 s.Resources[res.NodeId].Available = 0;
                 text.Add($"已领取{res.Name}（本局唯一）");
                 if (res.Outputs.Count > 0)
-                    text.Add(string.Join("，", res.Outputs.Select(kv => $"{ItemName(kv.Key)}+{kv.Value}")) + QualitySuffix(made) + $"，已放在{ZoneName(s, s.Ground)}地面");
+                    text.Add(string.Join("，", res.Outputs.Select(kv => packaged.TryGetValue(kv.Key, out var pk) ? pk : $"{ItemName(kv.Key)}+{kv.Value}")) + QualitySuffix(made) + $"，已放在{ZoneName(s, s.Ground)}地面");
                 if (know.Count > 0) text.Add("获得做法知识：" + string.Join("、", know));
             }
             else if (first)

@@ -52,6 +52,10 @@ namespace Survival.Core.Engine
         public string Id { get; set; } = "";
         public string Label { get; set; } = "";
         public string? Blocked { get; set; }
+        /// <summary>B61a1（Q1106 B）：选这一项发的水种；不发水为 null（界面据此先选自带容器）。</summary>
+        public string? WaterId { get; set; }
+        /// <summary>B61a1：原救助额度毫升（可装量的上限）。</summary>
+        public int? WaterLimitMl { get; set; }
     }
 
     /// <summary>
@@ -520,7 +524,7 @@ namespace Survival.Core.Engine
                     if (v.Blocked == null && svc.DailyPartyQuota is int q && used >= q) v.Blocked = $"第{day}日的全队救助额度已用完（每日{q}份）。";
                     v.Targets = PresentTargets(s, a => svc.Choices.Any(c => ReliefChoiceOk(a, c)) ? null : "饱食和水分均不低于40，当前没有可领的配给。", a => $"饱食{Fmt.N(a.Stats.Satiety)}、水分{Fmt.N(a.Stats.Hydration)}",
                         (name, why) => $"{name}的{why}");
-                    v.Choices = svc.Choices.Select(c => new CityChoiceView { Id = c.Id, Label = c.Label }).ToList();
+                    v.Choices = svc.Choices.Select(c => new CityChoiceView { Id = c.Id, Label = ReliefChoiceLabel(c), WaterId = ReliefWater(c)?.id, WaterLimitMl = ReliefWater(c)?.ml }).ToList();
                     break;
                 }
                 case "academy_observation_record":
@@ -703,6 +707,23 @@ namespace Survival.Core.Engine
 
         private static bool ReliefChoiceOk(ActorState a, CityServiceChoiceConfig c) => StatOf(a, c.Stat) < c.Below;
 
+        /// <summary>B61a1（Q1106 B）：救助选项发的水（水种、原额度毫升）；不发水为 null。</summary>
+        private (string id, int ml)? ReliefWater(CityServiceChoiceConfig c)
+        {
+            var w = c.Outputs.FirstOrDefault(kv => IsWaterItem(kv.Key));
+            return w.Key == null ? null : (w.Key, w.Value * WaterUnitMl(w.Key));
+        }
+
+        /// <summary>
+        /// B61a1（Q1106 B，暂用「净水{毫升}毫升」）：发水的救助选项把原「净水5份」写成原额度毫升，括注条件沿原配置；其余选项原样。
+        /// </summary>
+        public string ReliefChoiceLabel(CityServiceChoiceConfig c)
+        {
+            if (ReliefWater(c) is not var (id, ml)) return c.Label;
+            var cut = c.Label.IndexOf('（');
+            return DrawWaterCopy.OfferText(ItemName(id), ml) + (cut >= 0 ? c.Label.Substring(cut) : "");
+        }
+
         private static string QuotaKey(string serviceId, int day) => $"{serviceId}@{day}";
 
         /// <summary>某服务某世界日已核销 + 进行中预留的份数（R07 日桶：预留占额，未完成不扣，完成才核销）。</summary>
@@ -729,7 +750,7 @@ namespace Survival.Core.Engine
         /// 办理一项城市服务：先按预览校验（地点、空闲、目标、选项、材料、配额），0 分钟的当场提交；有工时的开工为主行动（wait 或 rest），
         /// 预留材料与配额、记事务快照，按 5 分钟段推进，完成时重验并原子核销（取消或失败不扣材料、不扣额度、无完成效果）。
         /// </summary>
-        public ActionResult StartCityService(GameState s, string serviceId, string? targetActorId = null, string? choiceId = null, string? requestId = null)
+        public ActionResult StartCityService(GameState s, string serviceId, string? targetActorId = null, string? choiceId = null, string? requestId = null, int? waterContainerId = null)
         {
             if (SeenRequest(s, requestId)) return ActionResult.Repeated();
             var svc = CityService(serviceId);
@@ -748,7 +769,17 @@ namespace Survival.Core.Engine
             {
                 choice = svc.Choices.FirstOrDefault(c => c.Id == choiceId);
                 if (choice == null) return ActionResult.Fail("先选一项。");
-                if (!string.IsNullOrEmpty(choice.Stat) && !ReliefChoiceOk(s.Actors[t!.ActorId], choice)) return ActionResult.Fail($"{t.Name}当前不符合「{choice.Label}」的领取条件。");
+                if (!string.IsNullOrEmpty(choice.Stat) && !ReliefChoiceOk(s.Actors[t!.ActorId], choice)) return ActionResult.Fail($"{t.Name}当前不符合「{ReliefChoiceLabel(choice)}」的领取条件。");
+            }
+            // B61a1（S10 B61a1 Q1106 B）：救助净水先选自带的合法容器（本人随身或当前区地面，给同伴领也只用这两处），按实际可装量发放、最多原额度
+            ItemInstance? reliefBox = null;
+            if (choice != null && ReliefWater(choice) is var (rw, rml))
+            {
+                if (waterContainerId is not int wcid) return ActionResult.Fail(WaterTargetsBlocked(s, rw, rml) ?? DrawWaterCopy.PickTitle);
+                reliefBox = FindItem(s, wcid);
+                if (reliefBox == null || !WaterContainerUsable(s, reliefBox)) return ActionResult.Fail(DrawWaterCopy.Changed);
+                WaterIntakeMl(s, reliefBox, rw, rml, out var rwhy);
+                if (rwhy != null) return ActionResult.Fail(rwhy);
             }
             var npc = Config.City.Npcs.FirstOrDefault(n => n.ServiceIds.Contains(serviceId))
                       ?? Config.City.Npcs.FirstOrDefault(n => Config.ExpansionQuests.Packs.Any(p => p.CopyServiceId == serviceId && p.CopyNpcId == n.NpcId));
@@ -835,6 +866,11 @@ namespace Survival.Core.Engine
                 act.ReservedItemIds.AddRange(ids);
                 txn.ReservedItemIds.AddRange(ids);
             }
+            if (reliefBox != null)
+            {
+                txn.WaterContainerId = reliefBox.InstanceId;
+                act.LockedItemIds.Add(reliefBox.InstanceId);
+            }
             s.City.Pending = txn;
             if (quest != null)
             {
@@ -909,10 +945,23 @@ namespace Survival.Core.Engine
                         var c = svc.Choices.FirstOrDefault(x => x.Id == p.ChoiceId);
                         // B38b（N02 附录 Q286）：失效、重验不合格、开工日额度用完三种原因，外层统一“{服务名}未完成。{真实原因}。材料和额度均未扣除。”
                         if (c == null) { fail = "所选配给项目已失效"; break; }
-                        if (!ReliefChoiceOk(target!, c)) { fail = $"{ActorDisplayName(s, target!.Id)}已不符合「{c.Label}」的领取条件"; break; }
+                        if (!ReliefChoiceOk(target!, c)) { fail = $"{ActorDisplayName(s, target!.Id)}已不符合「{ReliefChoiceLabel(c)}」的领取条件"; break; }
                         var key = QuotaKey(svc.Id, p.StartDay);
                         var used = s.City.QuotaUsed.TryGetValue(key, out var u) ? u : 0;
                         if (svc.DailyPartyQuota is int q && used >= q) { fail = $"第{p.StartDay}日的全队救助额度已用完"; break; }
+                        if (ReliefWater(c) is var (rw, rml) && p.WaterContainerId != null)   // 旧档在办（无容器记录）沿下面原兼容落水卡
+                        {
+                            // B61a1（Q1106 B）：完成时重验所选容器，按此刻实际可装量装入（最多原额度），重量按实际装入的水计
+                            var box = p.WaterContainerId is int bid ? FindItem(s, bid) : null;
+                            if (box == null || !IsWaterContainer(box) || !(box.Owner == ItemInstance.Carried || box.Owner == s.Ground)) { fail = NoStop(DrawWaterCopy.Changed); break; }
+                            var ml = WaterIntakeMl(s, box, rw, rml, out var bwhy);
+                            if (bwhy != null) { fail = NoStop(bwhy); break; }
+                            var boxName = InstanceName(box);
+                            s.City.QuotaUsed[key] = used + 1;
+                            PourIntoContainer(s, box, rw, ml);
+                            whole = DrawWaterCopy.IntoLineText(boxName, ml) + "。";
+                            break;
+                        }
                         s.City.QuotaUsed[key] = used + 1;
                         foreach (var kv in c.Outputs) CreateItems(s, kv.Key, kv.Value, s.Ground);
                         whole = $"{string.Join("、", c.Outputs.Select(kv => $"{ItemName(kv.Key)}×{kv.Value}"))}已放在{ZoneName(s, s.Ground)}地面。可自行领取。";

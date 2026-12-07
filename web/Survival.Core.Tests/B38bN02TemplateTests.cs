@@ -69,7 +69,7 @@ public class B38bN02TemplateTests : TestBase
 
         s.Player.Stats.Satiety = 15;
         Assert.That(E.StartCityService(s, "church_relief_ration", GameState.PlayerId).Reason, Is.EqualTo("先选一项。"));
-        Assert.That(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_water").Reason, Is.EqualTo("你当前不符合「净水5份（水分低于40）」的领取条件。"));   // B56 改期望（M1079 配置 church_relief_ration relief_water：净水×5 保持原 500 毫升；b53a-q928-q929-water-100ml.json Q929 数量换算×5）
+        Assert.That(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_water").Reason, Is.EqualTo("你当前不符合「净水500毫升（水分低于40）」的领取条件。"));   // B61a1 改期望（Q1106 B 暂用「净水{毫升}毫升」）：原「净水5份（水分低于40）」   // B56 改期望（M1079 配置 church_relief_ration relief_water：净水×5 保持原 500 毫升；b53a-q928-q929-water-100ml.json Q929 数量换算×5）
         Ok(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_food"));
         Assert.That(E.CityServicePreview(s, "church_relief_ration")!.Lines, Is.EqualTo(new[] { "本日全队已领1/1份（含在办预留）。" }));
         var logs = s.Log.Count;
@@ -84,12 +84,13 @@ public class B38bN02TemplateTests : TestBase
         // 完成时重验不合格：材料和额度都不扣
         s.GameMinute = At(3, 9, 0);
         s.Player.Stats.Hydration = 15;
-        Ok(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_water"));
+        var bottle = E.CreateItems(s, "water_bottle", 1, ItemInstance.Carried).Single();   // B61a1（Q1106 B）：救助净水先选自带容器
+        Ok(E.StartCityService(s, "church_relief_ration", GameState.PlayerId, "relief_water", null, bottle.InstanceId));
         s.Player.Stats.Hydration = 90;
         logs = s.Log.Count;
         Run(s);
         Assert.That(s.Log.Skip(logs).Single(l => l.Kind == nameof(GameEventKind.ActionCompleted)).Text,
-            Is.EqualTo($"{Title("church_relief_ration")}未完成。你已不符合「净水5份（水分低于40）」的领取条件。材料和额度均未扣除。"));   // B56 改期望（M1079 配置 church_relief_ration relief_water：净水×5 保持原 500 毫升；b53a-q928-q929-water-100ml.json Q929 数量换算×5）
+            Is.EqualTo($"{Title("church_relief_ration")}未完成。你已不符合「净水500毫升（水分低于40）」的领取条件。材料和额度均未扣除。"));   // B61a1 改期望（Q1106 B 暂用「净水{毫升}毫升」）：原「净水5份（水分低于40）」   // B56 改期望（M1079 配置 church_relief_ration relief_water：净水×5 保持原 500 毫升；b53a-q928-q929-water-100ml.json Q929 数量换算×5）
         Assert.That(E.CityQuotaUsed(s, "church_relief_ration", 3), Is.Zero);
     }
 

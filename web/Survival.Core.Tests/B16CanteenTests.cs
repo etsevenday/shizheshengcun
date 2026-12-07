@@ -112,6 +112,7 @@ public class B16CanteenTests : TestBase
 
         // 27 → 28：没有水壶内容与锅食谱锁定的旧档原样保留，进程字段为空，日志一条
         var old = New();
+        E.DebugGive(old, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶（S15 D6）；27 版旧档的营地地面是 10 份净水卡，补回作旧档内容
         old.SchemaVersion = "27";
         var procs = old.Locations.Values.Sum(l => l.Facility.Processes.Count);
         var items = old.Items.Where(i => i.ItemId is not ("clean_water" or "dirty_water")).Sum(i => i.Count);

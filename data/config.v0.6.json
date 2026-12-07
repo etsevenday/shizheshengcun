@@ -1984,6 +1984,39 @@
       }
     },
     {
+      "id": "water_bottle",
+      "name": "水瓶",
+      "weightGrams": 30,
+      "stackMax": 1,
+      "shelfLifeMinutes": null,
+      "kind": "material",
+      "toolTag": null,
+      "durabilityMaxRange": null,
+      "edible": false,
+      "requiresCooking": false,
+      "use": null,
+      "desc": "取水要用容器。脏水倒进锅烧成净水后，可以装回空水瓶。",
+      "canteen": {
+        "capacityMl": 500,
+        "sipMl": 100,
+        "transferMl": 100,
+        "accepts": [
+          "dirty_water",
+          "clean_water"
+        ],
+        "sipHydration": 6,
+        "gramsPerMl": 1
+      },
+      "bottle": {
+        "emptyName": "空水瓶",
+        "names": {
+          "dirty_water": "瓶装脏水",
+          "clean_water": "瓶装净水"
+        },
+        "emptyHint": "好想用来装点什么。"
+      }
+    },
+    {
       "id": "hardtack",
       "name": "远行硬饼",
       "weightGrams": 200,
@@ -12549,6 +12582,7 @@
     },
     {
       "nodeId": "water",
+      "bulkWater": true,
       "name": "脏水源",
       "locationId": "stream",
       "revealAt": null,
@@ -14291,6 +14325,7 @@
     },
     {
       "nodeId": "w12_canal_water",
+      "bulkWater": true,
       "name": "灌溉渠岸取水口",
       "locationId": "w12_canal",
       "revealAt": null,
@@ -14311,6 +14346,7 @@
     },
     {
       "nodeId": "w25_wetland_water",
+      "bulkWater": true,
       "name": "黑水湿地取水口",
       "locationId": "w25_wetland",
       "revealAt": null,
@@ -14331,6 +14367,7 @@
     },
     {
       "nodeId": "w29_riverbend_water",
+      "bulkWater": true,
       "name": "河道弯口取水口",
       "locationId": "w29_riverbend",
       "revealAt": null,
@@ -14351,6 +14388,7 @@
     },
     {
       "nodeId": "w33_waterworks_water",
+      "bulkWater": true,
       "name": "荒废水厂取水口",
       "locationId": "w33_waterworks",
       "revealAt": null,
@@ -14371,6 +14409,7 @@
     },
     {
       "nodeId": "w08_reservoir_water",
+      "bulkWater": true,
       "name": "旧水库取水口",
       "locationId": "w08_reservoir",
       "revealAt": null,
@@ -14391,6 +14430,7 @@
     },
     {
       "nodeId": "w16_service_cistern",
+      "bulkWater": true,
       "name": "山间服务站蓄水池",
       "locationId": "w16_service",
       "revealAt": 25,
@@ -14411,6 +14451,7 @@
     },
     {
       "nodeId": "w19_survey_cistern",
+      "bulkWater": true,
       "name": "测绘营址蓄水池",
       "locationId": "w19_survey",
       "revealAt": 25,
@@ -14431,6 +14472,7 @@
     },
     {
       "nodeId": "w23_hunting_cistern",
+      "bulkWater": true,
       "name": "猎人旧营蓄水池",
       "locationId": "w23_hunting",
       "revealAt": 25,
@@ -14451,6 +14493,7 @@
     },
     {
       "nodeId": "w27_relay_cistern",
+      "bulkWater": true,
       "name": "废中继营蓄水池",
       "locationId": "w27_relay",
       "revealAt": 25,
@@ -14471,6 +14514,7 @@
     },
     {
       "nodeId": "w30_truckstop_cistern",
+      "bulkWater": true,
       "name": "货车休息区蓄水池",
       "locationId": "w30_truckstop",
       "revealAt": 25,
@@ -15693,6 +15737,7 @@
     },
     {
       "nodeId": "h02_square_water",
+      "bulkWater": true,
       "name": "营区净水配给处",
       "locationId": "h02_square",
       "revealAt": null,
@@ -16782,6 +16827,7 @@
     },
     {
       "nodeId": "h01_gate_raw_water",
+      "bulkWater": true,
       "name": "营门蓄水渠",
       "locationId": "h01_gate",
       "revealAt": null,

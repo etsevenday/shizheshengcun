@@ -313,7 +313,7 @@ public class B35a2aStationFuelTests : TestBase
         var obj = JObject.Parse(SaveSerializer.Serialize(s));
         obj["SchemaVersion"] = "60";
         var m = SaveSerializer.Deserialize(obj.ToString(), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("62"));   // B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"
+        Assert.That(m.SchemaVersion, Is.EqualTo("63"));   // B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）
         Assert.That((E.StationFuelTotal(m, "camp", Forge, "charcoal"), E.StationFuelReserved(m, "camp", Forge, "charcoal")), Is.EqualTo((1, 1)));
         Assert.That(m.Items.Where(i => i.ItemId == "charcoal" && i.ReservedBy == m.Main!.ActionId).Sum(i => i.Count), Is.EqualTo(1), "原料炭1仍按本行动预留");
         var again = SaveSerializer.Deserialize(SaveSerializer.Serialize(m), Cfg);

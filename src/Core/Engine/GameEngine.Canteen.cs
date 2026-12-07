@@ -63,7 +63,8 @@ namespace Survival.Core.Engine
         public int MaxFillCanteen(GameState s, ItemInstance water, ItemInstance canteen, out string? reason)
         {
             var cfg = CanteenOf(canteen);
-            reason = cfg == null ? "这不是水壶" : CanteenHereBlocked(s, canteen);
+            // B61a1（S10 B61a、Q1053）：新水瓶不接水卡的装倒路径
+            reason = cfg == null || IsBottle(canteen) ? "这不是水壶" : CanteenHereBlocked(s, canteen);
             if (reason != null) return 0;
             if (!IsLiquid(water) || !cfg!.Accepts.Contains(water.ItemId)) { reason = $"{ItemName(water.ItemId)}不能装进水壶（只装脏水或净水）"; return 0; }
             if (water.InContainer || water.InFacility) { reason = "锅里的水请先倒出成水卡再装进水壶"; return 0; }
@@ -113,7 +114,7 @@ namespace Survival.Core.Engine
         public int MaxPourCanteen(GameState s, ItemInstance canteen, string zone, out string? reason)
         {
             var cfg = CanteenOf(canteen);
-            reason = cfg == null ? "这不是水壶" : CanteenHereBlocked(s, canteen);
+            reason = cfg == null || IsBottle(canteen) ? "这不是水壶" : CanteenHereBlocked(s, canteen);   // B61a1（Q1053）：水瓶不倒成水卡
             if (reason != null) return 0;
             if (zone != ItemInstance.Carried && zone != s.Ground) { reason = "只能倒到随身或当前地面"; return 0; }
             if (canteen.LiquidId == null || canteen.LiquidMl <= 0) { reason = "水壶是空的"; return 0; }

@@ -47,7 +47,7 @@ namespace Survival.Core.Engine
         /// 开始以物换物：先完整校验地点/空闲/样本/报价/当日额度，再一次建立事务——锁 serviceTxnId、startDay、quoteDay、quoteVersion、offerId、
         /// exactOutput、样本实例与份额、原 owner 与开始日额度预留；主行动 5 分钟 wait。未确认前（关窗、换样本、改报价）0 耗时 0 扣费。
         /// </summary>
-        public ActionResult StartAppraisalTrade(GameState s, int instanceId, string offerId, string? requestId = null)
+        public ActionResult StartAppraisalTrade(GameState s, int instanceId, string offerId, string? requestId = null, int? waterContainerId = null)
         {
             if (SeenRequest(s, requestId)) return ActionResult.Repeated();
             var svc = CityService(Ap.ServiceId);
@@ -65,13 +65,25 @@ namespace Survival.Core.Engine
             var (used, reserved) = TradeQuota(s, day);
             if (used + reserved >= Ap.TradeDailyPartyQuota)
                 return ActionResult.Fail($"今天（第{day}日）的换物额度已用完（全队每日{Ap.TradeDailyPartyQuota}包，三档合计）");
+            // B61a1（S10 B61a1 Q1106 B）：兑换净水先选自带的合法容器，按所选容器的实际可装量发放、最多原报价（1 份＝100 毫升）
+            ItemInstance? box = null;
+            var waterMl = 0;
+            if (IsWaterItem(offer.ItemId))
+            {
+                var limit = exact * WaterUnitMl(offer.ItemId);
+                if (waterContainerId is not int wcid) return ActionResult.Fail(WaterTargetsBlocked(s, offer.ItemId, limit) ?? DrawWaterCopy.PickTitle);
+                box = FindItem(s, wcid);
+                if (box == null || !WaterContainerUsable(s, box)) return ActionResult.Fail(DrawWaterCopy.Changed);
+                waterMl = WaterIntakeMl(s, box, offer.ItemId, limit, out var bwhy);
+                if (bwhy != null) return ActionResult.Fail(bwhy);
+            }
             var req = ActionRequest.Wait(Ap.TradeMinutes);
             req.TargetId = CityServicePrefix + svc.Id;
             req.RequestId = requestId;
             var res = Start(s, req);
             if (!res.Ok) return res;
             var act = s.Main!;
-            act.Label = $"换物（{Clock.Duration(Ap.TradeMinutes)}）：交出1份→{ItemName(offer.ItemId)}×{exact}";
+            act.Label = $"换物（{Clock.Duration(Ap.TradeMinutes)}）：交出1份→" + (box != null ? DrawWaterCopy.OfferText(ItemName(offer.ItemId), waterMl) : $"{ItemName(offer.ItemId)}×{exact}");
             var sample = ReserveSample(s, i, act.ActionId);
             act.ReservedItemIds.Add(sample.InstanceId);
             var txn = NewAppraisalTxn(s, act, TradeMode, sample);
@@ -82,6 +94,11 @@ namespace Survival.Core.Engine
             txn.OutputItemId = offer.ItemId;
             txn.ExactOutput = exact;
             txn.QuotaReserved = true;
+            if (box != null)
+            {
+                txn.WaterContainerId = box.InstanceId;
+                act.LockedItemIds.Add(box.InstanceId);
+            }
             s.City.Pending = txn;
             return res;
         }
@@ -100,6 +117,22 @@ namespace Survival.Core.Engine
             var used = s.City.QuotaUsed.TryGetValue(key, out var u) ? u : 0;
             if (used >= Ap.TradeDailyPartyQuota) return $"第{p.StartDay}日的换物额度已用完";
             var label = SubstanceLabel(sample);
+            if (IsWaterItem(p.OutputItemId!) && p.WaterContainerId != null)   // 旧档在办（无容器记录）沿下面原兼容落水卡
+            {
+                // B61a1（Q1106 B）：完成时重验所选容器，按此刻实际可装量装入（最多原报价），新增重量按实际装入的水计；装不下 100 毫升则安全取消
+                var box = p.WaterContainerId is int bid ? FindItem(s, bid) : null;
+                if (box == null || !IsWaterContainer(box) || !(box.Owner == ItemInstance.Carried || box.Owner == s.Ground)) return NoStop(DrawWaterCopy.Changed);
+                var ml = WaterIntakeMl(s, box, p.OutputItemId!, p.ExactOutput * WaterUnitMl(p.OutputItemId!), out var bwhy);
+                if (bwhy != null) return NoStop(bwhy);
+                var boxName = InstanceName(box);
+                ConsumeOne(s, sample);
+                PourIntoContainer(s, box, p.OutputItemId!, ml);
+                s.City.QuotaUsed[key] = used + 1;
+                var wg = ml / WaterUnitMl(p.OutputItemId!) * Config.Items.First(x => x.Id == p.OutputItemId).WeightGrams;
+                made = $"交出{label}1份，{DrawWaterCopy.OfferText(ItemName(p.OutputItemId!), ml)}（普通，{Fmt.N(wg / 1000.0)}公斤）{DrawWaterCopy.IntoLineText(boxName, ml).Split('：')[0]}；"
+                       + $"按第{p.QuoteDay}日报价，计入第{p.StartDay}日额度（已用{used + 1}/{Ap.TradeDailyPartyQuota}包）";
+                return null;
+            }
             ConsumeOne(s, sample);
             CreateItems(s, p.OutputItemId!, p.ExactOutput, s.Ground);
             s.City.QuotaUsed[key] = used + 1;

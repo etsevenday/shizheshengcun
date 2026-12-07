@@ -91,6 +91,7 @@ public class ContainerTests : TestBase
     public void D07_CleanWaterIntoHalfDirtyPot_MixForbidden()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         E.DebugGive(s, "dirty_water", 5, "camp");   // B56：每份100毫升，×5 保持原 500 毫升
         var pot = Pot(s);
         Ok(s, InstantRequest.FillPot(First(s, "dirty_water", "camp").InstanceId, pot.InstanceId, 5));
@@ -119,6 +120,7 @@ public class ContainerTests : TestBase
     public void D08b_GroundWaterIntoCarriedPot_AddsWeight_DecantBack()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         var before = E.CarriedGrams(s);
         var pot = Pot(s);
         Ok(s, InstantRequest.FillPot(First(s, "clean_water", "camp").InstanceId, pot.InstanceId, 5));   // B56：装 5 份＝500 毫升（原 1 份）
@@ -221,6 +223,7 @@ public class ContainerTests : TestBase
     public void PotWater_DrinkableAndCountsForGuide()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         var pot = Pot(s);
         foreach (var w in s.Items.Where(i => i.ItemId == "clean_water").ToList())
             Ok(s, InstantRequest.FillPot(w.InstanceId, pot.InstanceId, w.Count));

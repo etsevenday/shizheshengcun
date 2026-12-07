@@ -416,7 +416,8 @@ public sealed class Comp20Driver
             for (var k = 0; k < 20; k++)
             {
                 if (S.Resources.TryGetValue(node, out var rs) && rs.Available is int left && left <= 0) break;
-                if (!Do(ActionRequest.Gather(node))) break;
+                if (!Do(node == "h02_square_water" ? DrawRationWater(node) : ActionRequest.Gather(node))) break;
+                DecantPotWater();
                 PickupGround();
             }
         PickupGround();
@@ -424,6 +425,25 @@ public sealed class Comp20Driver
         var got = (Stock("clean_water") - w0, Stock("canned_food") + Stock("canned_beans") - f0);
         Note($"{Clock.DayTime(S.GameMinute)} 营区配给处采集：净水+{got.Item1} 食物+{got.Item2}；现有（全队随身+广场地面）净水{Stock("clean_water")} 罐头{Stock("canned_food")} 豆罐头{Stock("canned_beans")}");
         return got;
+    }
+
+    /// <summary>
+    /// B61a1（S05 D6：净水配给处算散水，「领取」须装进所选容器）：驱动领到随身或地面的锅里（锅里的水仍是 100 毫升一份的净水，
+    /// 可倒到地面成净水卡，后续装包/分水/喂水沿原口径）；没有可装的锅就用第一个合格容器，都没有则开工被拒、本节点停。
+    /// </summary>
+    private ActionRequest DrawRationWater(string node)
+    {
+        var rows = E.WaterTargets(S, "clean_water", null);
+        var pick = rows.FirstOrDefault(r => E.FindItem(S, r.InstanceId) is ItemInstance c && E.IsPot(c)) ?? rows.FirstOrDefault();
+        return ActionRequest.DrawWater(node, pick?.InstanceId ?? 0);
+    }
+
+    /// <summary>B61a1：把随身/地面锅里的净水倒到当前地面（每份 100 毫升的净水卡），腾出锅再领。</summary>
+    private void DecantPotWater()
+    {
+        foreach (var pot in S.Items.Where(i => E.IsPot(i) && (i.IsCarried || i.Owner == S.Ground)).ToList())
+            foreach (var w in E.PotLiquids(S, pot.InstanceId).Where(i => i.ItemId == "clean_water").ToList())
+                E.DoInstant(S, InstantRequest.Decant(w.InstanceId, S.Ground, w.Count));
     }
 
     /// <summary>全队随身加当前地面上的份数（营区囤货时地面也算）。</summary>

@@ -94,10 +94,13 @@ namespace Survival.Core.Engine
             {
                 if (!snap.Offers.TryGetValue(o.Id, out var n)) continue;
                 var grams = n * (Config.Items.FirstOrDefault(i => i.Id == o.ItemId)?.WeightGrams ?? 0);
+                // B61a1（Q1106 B，暂用「净水{毫升}毫升」）：发水的一档按原报价毫升写，重量随所选容器的实际可装量另算（见面板装入行）
+                var water = IsWaterItem(o.ItemId);
                 v.Offers.Add(new AppraisalOfferView
                 {
                     OfferId = o.Id, ItemId = o.ItemId, ItemName = ItemName(o.ItemId), Quantity = n, Grams = grams,
-                    Text = $"{ItemName(o.ItemId)}×{n}（普通，{Fmt.N(grams / 1000.0)}公斤）",
+                    WaterLimitMl = water ? n * WaterUnitMl(o.ItemId) : (int?)null,
+                    Text = water ? DrawWaterCopy.OfferText(ItemName(o.ItemId), n * WaterUnitMl(o.ItemId)) : $"{ItemName(o.ItemId)}×{n}（普通，{Fmt.N(grams / 1000.0)}公斤）",
                     // B56：有档距的档（净水 5 或 10 份）列出可能份数，暂用句见开发记录「暂用文案」
                     RangeText = o.Step > 1
                         ? $"本档数量{string.Join("或", Enumerable.Range(0, (o.Max - o.Min) / o.Step + 1).Select(k => o.Min + k * o.Step))}份、每个数量等概率；第{snap.Day}日已锁定为{n}份"

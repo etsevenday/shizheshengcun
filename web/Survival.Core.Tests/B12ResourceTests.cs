@@ -148,8 +148,12 @@ public class B12ResourceTests : TestBase
         E.DebugMapTeleport(s, "w12_canal");
         Assert.That(s.Resources["w12_canal_water"].Discovered, Is.True, "reveal 0 到访即见");
         var before = Count(s, "dirty_water", "w12_canal");
-        Gather(s, "w12_canal_water");
-        Assert.That(Count(s, "dirty_water", "w12_canal"), Is.EqualTo(before + 20));   // B56 改期望：w12_canal_water 产出脏水 4→20 份（M1079，保持原 2000 毫升）
+        // B61a1 改期望（S05 D6／D6a、S14 D6-04：散水取水必须装进所选容器，不限量水源按容器余量一次装满，地面不产水卡）：原地面脏水 +20 份
+        var jug = E.CreateItems(s, "ration_canteen", 1, ItemInstance.Carried).Single();
+        Start(s, ActionRequest.DrawWater("w12_canal_water", jug.InstanceId));
+        Run(s);
+        Assert.That(Count(s, "dirty_water", "w12_canal"), Is.EqualTo(before));
+        Assert.That((jug.LiquidId, jug.LiquidMl), Is.EqualTo(("dirty_water", 2000)));
         Assert.That(s.Resources["w12_canal_water"].Available, Is.Null, "不限量");
     }
 

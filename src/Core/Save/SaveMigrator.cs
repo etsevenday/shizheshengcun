@@ -98,6 +98,7 @@ namespace Survival.Core.Save
         public const string Schema59 = "59";
         public const string Schema60 = "60";
         public const string Schema61 = "61";
+        public const string Schema62 = "62";
         /// <summary>schema 11 以前（B6 之前）的单场敌人上限 3：迁移进行中的旧战斗时作为它锁存的容量 C（Q62：旧战斗保持到结束）。</summary>
         public const int LegacyBattleCapacity = 3;
 
@@ -174,6 +175,7 @@ namespace Survival.Core.Save
             if (s.SchemaVersion == Schema59) From59To60(s, config);
             if (s.SchemaVersion == Schema60) From60To61(s, config);
             if (s.SchemaVersion == Schema61) From61To62(s, config);
+            if (s.SchemaVersion == Schema62) From62To63(s);
             RejudgeGates(s, config);
             AdoptEnemyCards(s, config);
             PurgeSafePlaceEnemies(s, config);   // B48（R05 Q636）：迁移完成后、呈现敌踪与接敌检查前清岗位安全地点残留敌人
@@ -1816,7 +1818,7 @@ namespace Survival.Core.Save
         /// </summary>
         private static void From61To62(GameState s, GameConfig config)
         {
-            s.SchemaVersion = GameState.CurrentSchema;
+            s.SchemaVersion = Schema62;
             var shelf = config.Items.Where(i => i.ShelfLifeMinutes is int m && m > 0).ToDictionary(i => i.Id, i => i.ShelfLifeMinutes!.Value);
             foreach (var it in s.Items)
             {
@@ -1824,6 +1826,15 @@ namespace Survival.Core.Save
                 if (it.ExpiresAt == null && it.ShelfPausedMinutes == null) continue;
                 if (shelf.TryGetValue(it.ItemId, out var full)) it.ShelfFullMinutes = full;
             }
+        }
+
+        /// <summary>
+        /// 62→63（B61a1，S10 D6「已存档的旧净／脏水物资维持原数量和合法交互，迁移不凭空增加瓶。旧版在办、没有容器记录的取水…沿原兼容处理」）：
+        /// 只升版本。旧水卡、锅水与水壶水量原样；在办取水、兑换、救助没有容器记录（DrawContainerId／WaterContainerId 为空），完成时沿原规则落水卡。
+        /// </summary>
+        private static void From62To63(GameState s)
+        {
+            s.SchemaVersion = GameState.CurrentSchema;
         }
 
         /// <summary>

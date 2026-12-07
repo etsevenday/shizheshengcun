@@ -81,7 +81,7 @@ public class B13dCompletionTests : TestBase
         E.DebugMapTeleport(s, "w12_canal");
         ReadDialogues(s);
         SetStats(s, 20, 90, 90, 18, 90, 80);
-        Start(s, ActionRequest.Gather("w12_canal_water"));
+        Start(s, ActionRequest.DrawWater("w12_canal_water", First(s, "pot", ItemInstance.Carried).InstanceId));   // B61a1（S05 D6）：取水装进随身的锅
         Run(s);
         ReadDialogues(s);
         Assert.That(s.Prologue.DrewWater, Is.True);
@@ -103,7 +103,7 @@ public class B13dCompletionTests : TestBase
         Assert.That(t.Prologue.DrewWater, Is.False);
         Assert.That(GameEngine.TaskDone(t, "PRO06"), Is.False, "拾取地上的水不算取水");
         SetStats(t, 20, 90, 90, 18, 90, 80);
-        Start(t, ActionRequest.Gather("water"));
+        Start(t, ActionRequest.DrawWater("water", First(t, "pot", ItemInstance.Carried).InstanceId));   // B61a1（S05 D6）：取水装进随身的锅
         Run(t);
         ReadDialogues(t);
         Assert.That(GameEngine.TaskDone(t, "PRO06"), Is.True);

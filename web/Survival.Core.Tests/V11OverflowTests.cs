@@ -15,6 +15,7 @@ public class V11OverflowTests : TestBase
     private GameState LegacyOverflow()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶（S15 D6）；7 版旧档的营地地面是 10 份净水卡，补回作旧档内容
         foreach (var id in new[] { "canned_food", "wood", "fiber", "cloth", "stone" })
             E.DebugGive(s, id, 1);
         Assert.That(E.RootCardCount(s), Is.EqualTo(7));

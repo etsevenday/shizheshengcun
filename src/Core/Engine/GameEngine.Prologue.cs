@@ -396,6 +396,9 @@ namespace Survival.Core.Engine
                     var u = ic.Use;
                     // PRO02：可直接食用/饮用（脏水等会致病的不算，交给 PRO08“先处理”）
                     if (u != null && !u.IsMedicine && !u.IsCare && !u.CausesDiarrhea && !ic.RequiresCooking && (u.Satiety > 0 || u.Hydration > 0)) yield return "PRO02";
+                    // B61a1（S15 D6「开局引导引用瓶中可见净水」）：这一处有装着可直接饮用的水的水瓶时同样指向饮用
+                    if (ic.Bottle != null && s.Items.Any(x => x.ItemId == id && x.Owner == owner && x.LiquidMl >= WaterUnitMl(x.LiquidId ?? "") && x.LiquidId != null
+                                                                && _items.TryGetValue(x.LiquidId, out var lw) && lw.Use != null && !lw.Use.CausesDiarrhea)) yield return "PRO02";
                     var groundOrCarried = owner == ItemInstance.Carried || owner == here;
                     // PRO03：随身/地面上的伤害型武器卡（卡下有装备入口）
                     if (groundOrCarried && _weapons.TryGetValue(id, out var w) && (w.WeaponKind == null || !NonDamageKinds.Contains(w.WeaponKind))) yield return "PRO03";
@@ -763,7 +766,8 @@ namespace Survival.Core.Engine
             foreach (var l in j.Legs)
                 pv.Legs.Add((l.From, l.To, l.BaseMinutes, _edges.TryGetValue(l.EdgeId, out var e) && EdgeOpen(s, e)));
             var carried = s.Items.Where(i => PlaceOf(s, i) == ItemInstance.Carried && !IsSpoiled(s, i)).ToList();
-            pv.CleanWater = carried.Where(i => i.ItemId == "clean_water").Sum(i => i.Count);
+            // B61a1（Q1055 A）：随身水瓶、分量水壶里的净水每满 100 毫升计 1 份
+            pv.CleanWater = carried.Where(i => i.ItemId == "clean_water").Sum(i => i.Count) + CleanWaterPortionsIn(s, p => p == ItemInstance.Carried);
             pv.Food = carried.Where(i => _items.TryGetValue(i.ItemId, out var c) && c.Use != null && !c.Use.IsMedicine && !c.Use.IsCare && c.Use.Satiety > 0 && !c.RequiresCooking).Sum(i => i.Count);
             pv.HasWeapon = HasDamageWeaponEquipped(s);
             if (pv.CleanWater < j.SuggestedCleanWater) pv.Missing.Add($"净水{j.SuggestedCleanWater}份（现有{pv.CleanWater}）");

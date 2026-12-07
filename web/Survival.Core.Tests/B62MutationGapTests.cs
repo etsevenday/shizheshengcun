@@ -289,6 +289,7 @@ public class B62MutationGapTests : TestBase
     public void SlotDrop_MissingSite_And_PotChild_Silent()
     {
         var s = New();
+        E.DebugGive(s, "clean_water", 10, "camp");   // B61a1 起点：新局开局净水改为两瓶瓶装净水（S15 D6），本用例测水卡路径，补回原开局 10 份净水卡（水卡本批暂留，交互不变）
         s.Items.RemoveAll(i => i.ItemId is "wood" or "fiber" or "stone");
         E.CreateItems(s, "wood", 2, s.Ground);
         var site = Place(s, "shelter");

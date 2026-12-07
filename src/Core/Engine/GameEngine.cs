@@ -247,8 +247,9 @@ namespace Survival.Core.Engine
             InitWorldEnemies(s);
             InitStory(s);
 
-            foreach (var kv in c.StartingCarried) CreateItems(s, kv.Key, kv.Value, ItemInstance.Carried);
-            foreach (var kv in c.StartingCampGround) CreateItems(s, kv.Key, kv.Value, s.Ground);
+            // B61a1（S15 D6）：开局原净水份数换成同总量的瓶装净水（营地地面原 10 份＝1000 毫升 → 两瓶各 500 毫升）
+            foreach (var kv in c.StartingCarried) if (GrantPackaged(s, kv.Key, kv.Value, ItemInstance.Carried, null) == null) CreateItems(s, kv.Key, kv.Value, ItemInstance.Carried);
+            foreach (var kv in c.StartingCampGround) if (GrantPackaged(s, kv.Key, kv.Value, s.Ground, null) == null) CreateItems(s, kv.Key, kv.Value, s.Ground);
             // 有火堆的地点初始化设施 ID 与空加工位（营地 camp:fire）
             SyncFacilities(s);
 
@@ -300,6 +301,10 @@ namespace Survival.Core.Engine
             public ItemInstance? Patch;
             public bool ExplicitTool;
             public int Units;
+            /// <summary>B61a1（S05 D6）：散水取水的目的容器（校验通过后）。</summary>
+            public ItemInstance? DrawContainer;
+            /// <summary>B61a1（Q1057 A 暂用）：散水取水预估行「装入{容器名}：预计{毫升}毫升」。</summary>
+            public string? FillLine;
             public ResourceConfig? Res;
             public RecipeConfig? Recipe;
             public List<ItemInstance> Catalysts = new List<ItemInstance>();
@@ -624,7 +629,7 @@ namespace Survival.Core.Engine
                     // B16 分量水壶；B56（S10／S12 文首 B53a Q929）：壶内按所选 N×100 毫升饮用（一次 5 分钟、补水 6N；脏水同样腹泻），不再固定一口 250
                     if (cfg.Canteen != null)
                     {
-                        if (inst.LiquidId == null || inst.LiquidMl <= 0) return "水壶是空的";
+                        if (inst.LiquidId == null || inst.LiquidMl <= 0) return cfg.Bottle != null ? DrinkCopy.Short : "水壶是空的";   // B61a1：空水瓶沿饮水「水分不足。」
                         if (DrinkUnitsBlocked(s, inst, r.WaterUnits) is string cWhy) return cWhy;
                         plan.UseItem = inst;
                         plan.WaterUnits = r.WaterUnits;
@@ -742,6 +747,8 @@ namespace Survival.Core.Engine
             plan.Tool = tool;
 
             var stock = (rs.Available ?? 0) + heldUnits;   // heldUnits 只有卡面读法传，开工校验恒为 0
+            // B61a1（S05 D6／D6a、Q1054 A）：散水源取水／领取必须装进所选容器，按容器余量、有限库存与 30 公斤裁量，替代原单次固定产量与加量
+            if (res.BulkWater) return ValidateBulkWater(s, r, plan, res, stock);
             if (res.IsInstance && stock <= 0) return "本代已搜空（地牢换代后恢复）";
             if (res.IsCache)
             {
@@ -861,9 +868,11 @@ namespace Survival.Core.Engine
             if (!busy)
             {
                 var why = CanStart(s, r);
+                if (why == WaterPickPending) return null;   // B61a1：散水源有合格容器时卡面不写原因（按钮打开选容器层）
                 if (why != DialogueLockedReason) return why;
             }
-            return ValidateGather(s, r, new Plan { Type = r.Type, TargetId = r.TargetId }, OwnGatherHeld(s, r.TargetId));
+            var own = ValidateGather(s, r, new Plan { Type = r.Type, TargetId = r.TargetId }, OwnGatherHeld(s, r.TargetId));
+            return IsDrawContainerReason(own) ? null : own;   // B61a1：在办时卡面只写资源自身状态，容器是否合格不算
         }
 
         /// <summary>本次 Main 在这个资源点搜集时占着的预留（Q252、Q260）；别的行动和旧档残留的 Reserved 不算。只给卡面读法，不改账。</summary>
@@ -932,6 +941,13 @@ namespace Survival.Core.Engine
                         rs.Reserved += p.Units;
                         a.ReservedResourceUnits = p.Units;
                     }
+                    if (p.DrawContainer != null)
+                    {
+                        // B61a1（S05 D6、S01 D6）：绑定并锁定目的容器，记开工计划份数（完成时只会更少）
+                        a.DrawContainerId = p.DrawContainer.InstanceId;
+                        a.DrawUnits = p.Units;
+                        a.LockedItemIds.Add(p.DrawContainer.InstanceId);
+                    }
                     if (p.Tool != null)
                     {
                         a.ToolInstanceId = p.Tool.InstanceId;
@@ -995,7 +1011,7 @@ namespace Survival.Core.Engine
                         var sb = s.Stats.Satiety;
                         var hb = s.Stats.Hydration;
                         ApplyDrink(s, inst, s.Player, p.WaterUnits, sip, true);
-                        if (cfg.Canteen != null) sip.Add($"壶里剩{CanteenLabel(inst)}");
+                        if (cfg.Canteen != null && cfg.Bottle == null) sip.Add($"壶里剩{CanteenLabel(inst)}");   // B61a1：水瓶饮后余量见卡面毫升，不另写壶句
                         Emit(s, GameEventKind.ActionCompleted, $"{p.Label}：{string.Join("，", sip)}。");
                         NoteUse(s, a, sb, hb);
                         break;

@@ -88,8 +88,11 @@ namespace Survival.Core.State
         /// "61" 起锻炉、陶窑与营区公共锻炉各自持有本座燃料库存（B35a2a，S14 Q799／Q906／Q992，FacilityState.FuelStocks）：配方燃料从本座库存预留、完成核销、取出／退出只解锁；
         /// 60→61 把陶窑在办批仍在地面按批预留的燃料、进行中锻炉制作预留里的燃料份额移进对应设施库存并按原批／原行动预留（静默）。
         /// "62" 起有保质的实例记本批完整保鲜时长（ItemInstance.ShelfFullMinutes，B58，S06 Q1000 新鲜度百分比的分母）：61→62 按该物品配置保质时长补写（静默）。
+        /// "63" 起水装在容器里（B61a1，S10 B61a／D6）：散水取水绑定目的容器 ActionState.DrawContainerId／DrawUnits，鉴定所兑换与施济处救助净水绑定所选容器
+        /// CityServiceTxn.WaterContainerId，水瓶水量记在实例 LiquidId／LiquidMl。62→63 只升版本：旧水卡原数量保留、不凭空加瓶；
+        /// 旧版在办、没有容器记录的取水／兑换／救助沿原兼容（完成时仍把水卡落在当地地面）。
         /// </summary>
-        public const string CurrentSchema = "62";
+        public const string CurrentSchema = "63";
 
         /// <summary>主角的 actorId（R08 §5：旧档主角创建 actorId 一次）。</summary>
         public const string PlayerId = "p0";
@@ -1512,6 +1515,13 @@ namespace Survival.Core.State
         public int PlannedMinutes { get; set; }
 
         public int ReservedResourceUnits { get; set; }
+        /// <summary>
+        /// B61a1（S05 D6、S01 D6）：散水取水／领取绑定的目的容器实例（水瓶、分量水壶或金属锅）；开工锁定，完成时按实际可装量装入。
+        /// 不是散水取水为 null。
+        /// </summary>
+        public int? DrawContainerId { get; set; }
+        /// <summary>B61a1（D6a、Q1056 A）：开工时按容器余量、可用库存与 30 公斤裁出的本次计划装水份数（每份 100 毫升）；完成时只会更少不会更多。</summary>
+        public int DrawUnits { get; set; }
         public List<int> ReservedItemIds { get; set; } = new List<int>();
         public List<int> LockedItemIds { get; set; } = new List<int>();
         public int? ToolInstanceId { get; set; }

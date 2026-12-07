@@ -104,6 +104,8 @@ namespace Survival.Core.Engine
         public string Text { get; set; } = "";
         /// <summary>闭区间说明（“1—3份等概率”），只作说明，交换按 Quantity。</summary>
         public string RangeText { get; set; } = "";
+        /// <summary>B61a1（Q1106 B）：发水的一档——先选自带容器，按实际可装量发放、最多 WaterLimitMl。不发水为 null。</summary>
+        public int? WaterLimitMl { get; set; }
     }
 
     /// <summary>
@@ -146,6 +148,7 @@ namespace Survival.Core.Engine
         /// </summary>
         public string InstanceName(ItemInstance i)
         {
+            if (BottleName(i) is string bottle) return bottle;   // B61a1（S10 D6）：水瓶按真实状态三态名
             if (IsTutorialCardSample(i))   // B22f Q179：首战教学样本单独成卡、名带“首战教学”
             {
                 var tn = IsIdentifiedTutorial(i) ? Ap.TutorialIdentifiedName : Ap.TutorialName;
