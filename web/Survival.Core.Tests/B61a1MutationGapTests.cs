@@ -414,6 +414,41 @@ public class B61a1MutationGapTests : TestBase
         Assert.That(lines, Is.EqualTo(new[] { "瓶装净水×1", "打火器×1（耐久40.00/60.00）" }));   // 耐久沿原 DurabilityText 两位小数写法
     }
 
+    /// <summary>第二轮：远行准备净水＝随身净水卡份数＋随身瓶、壶每满 100 毫升 1 份（Q1055 A、B61a-04）：3 份卡＋一瓶 500 毫升＝8 份。</summary>
+    [Test]
+    public void JourneyCleanWater_CardsPlusBottle()
+    {
+        var s = New();
+        foreach (var i in s.Items.Where(i => i.IsCarried).ToList()) i.Owner = "camp";   // 起点：清空随身
+        E.CreateItems(s, "clean_water", 3, ItemInstance.Carried);
+        Assert.That(E.JourneyPreviewOf(s).CleanWater, Is.EqualTo(3), "只有卡");
+        Make(s, Bottle, ItemInstance.Carried, "clean_water", 500);
+        Assert.That(E.JourneyPreviewOf(s).CleanWater, Is.EqualTo(8));
+    }
+
+    /// <summary>
+    /// 第二轮：旧档在办的有限散水采集（没有容器记录）沿原兼容落水卡、不改发水瓶（开发假设 B61a1.3；S10 B61a 改发水瓶只针对原包装水）：
+    /// 蓄水池预留 3 份 → 地面 3 份脏水卡，水瓶数不变。
+    /// </summary>
+    [Test]
+    public void LegacyBulkUnitsGather_DropsCards_NoBottles()
+    {
+        var s = AtNode("w16_service");
+        NoCarriedContainers(s);
+        s.Resources["w16_service_cistern"].Available = 3;
+        var b = Make(s, Bottle, ItemInstance.Carried);
+        Start(s, ActionRequest.DrawWater("w16_service_cistern", b.InstanceId));
+        Assert.That(s.Main!.ReservedResourceUnits, Is.EqualTo(3));
+        s.Main.DrawContainerId = null;   // 起点：旧档在办（无容器记录、未锁容器）
+        s.Main.DrawUnits = 0;
+        s.Main.LockedItemIds.Clear();
+        var bottles = s.Items.Count(i => i.ItemId == Bottle);
+        Run(s);
+        Assert.That(Count(s, "dirty_water", "w16_service"), Is.EqualTo(3));
+        Assert.That(s.Items.Count(i => i.ItemId == Bottle), Is.EqualTo(bottles), "不改发水瓶");
+        Assert.That(b.LiquidMl, Is.EqualTo(0));
+    }
+
     // ───────────── 包装水改发水瓶（B61a-03）结果句 ─────────────
 
     /// <summary>B61a-03：村里补给箱原净水 5 份（500 毫升）→ 一瓶 500 毫升；结果句「罐头+2，瓶装净水×1，已放在…地面」；地面没有净水卡。</summary>
