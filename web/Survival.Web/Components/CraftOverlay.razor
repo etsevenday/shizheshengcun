@@ -192,6 +192,25 @@
                     @* B35a2b 试玩修复：现场修补整张配方卡一起纵滚（patch-mats），选包区不再单独挤成一小块滚动区 *@
                     var matsCss = "panel craft-mats" + (stationRecipe ? " station-mats" : "") + PatchMatsCss(rc);
                     <div class="@matsCss" data-wheel="@PatchMatsWheel(rc)">
+                        @if (stationRecipe && (busy ? "行动进行中" : e.StationBatchBlocked(s, rc, batch, coQuote is { Active: true })) == null)
+                        {
+                            @* B61a2a 试玩修复 4：投料来源（余料补足句 B51c2b Q924 B；原格余水与逐件取水 S10 B61a2 Q1110、Q1141，均暂用）原在内右列「本次制作」的说明小滚动区里，
+                               1280×720 只露约 30px、多半被投料批数与投料键压住。改放到配方卡最上面单独一块：标题沿用「本次制作」，
+                               被动面板（①②）里粘在卡顶、卡内怎么滚都在；行多时本块限高自滚。不能投料（有原因）时不列，与原来一致 *@
+                            var stRefill = e.StationRefillText(s, rc, batch);
+                            var stLines = e.StationWaterLines(s, rc, batch);
+                            @if (stRefill != null || stLines.Count > 0)
+                            {
+                                <div class="st-src" data-pt="station-src" role="group" aria-label="@GameEngine.CraftRunTitle">
+                                    <b class="tiny" data-pt="station-src-title">@GameEngine.CraftRunTitle</b>
+                                    @if (stRefill != null) { <small data-station-refill title="@stRefill">@stRefill</small> }
+                                    @foreach (var swl in stLines)
+                                    {
+                                        <small data-pt="station-water-line" title="@swl">@swl</small>
+                                    }
+                                </div>
+                            }
+                        }
                         @* B51b 试玩修复 M972：配方说明到产物包一层 .cm-body——一般配方 display:contents 照旧；
                            陶窑／净水台这一层自成滚动区，逐批列表移到它下面单独滚动，投料批数移进卡底投料栏 *@
                         <div class="cm-body" data-wheel="y">
@@ -414,7 +433,7 @@
                                             var bBox = WaterContainerPick.Resolve(bRows, _waterBox);
                                             <div class="sq-pick" data-pt="station-take-pick" data-water="@bw">
                                                 <WaterContainerPick WaterId="@bw" Rows="bRows" ShowTitle="true" Group="@($"st-{bid}")" Selected="_waterBox" SelectedChanged="v => _waterBox = v" />
-                                                <button type="button" class="secondary" data-pt="station-take-confirm" disabled="@StationHeld"
+                                                <button type="button" class="secondary" data-pt="station-take-confirm" data-reveal-last disabled="@StationHeld"
                                                         @onclick="(MouseEventArgs ev) => TakeStationInto(zonePlace, stationId, bid, takeStamp, bBox, ev)">@StationWaterConfirm</button>
                                             </div>
                                         }
@@ -438,7 +457,7 @@
                                                     <WaterContainerPick WaterId="@wid" Rows="wRows" ShowTitle="true" Group="@($"sw-{bid}-{wid}")" Selected="_waterBox" SelectedChanged="v => _waterBox = v" />
                                                     @if (wBox is int wcid)
                                                     {
-                                                        <button type="button" class="secondary" data-pt="station-water-confirm" disabled="@(wWhy != null || StationHeld)" title="@wWhy"
+                                                        <button type="button" class="secondary" data-pt="station-water-confirm" data-reveal-last disabled="@(wWhy != null || StationHeld)" title="@wWhy"
                                                                 @onclick="(MouseEventArgs ev) => TakeWater(zonePlace, stationId, bid, wid, wcid, wStamp, ev)">@StationWaterConfirm</button>
                                                     }
                                                 </div>
@@ -498,21 +517,44 @@
                         var allWhy = e.TakeAllBlocked(s, allPlace, allStation);
                         var allStamp = e.StationTakeStamp(s, allPlace, allStation);
                         var allKey = $"station-takeall:{allPlace}:{allStation}:{string.Join(",", sbList.Select(b => b.BatchId))}";
-                        <div class="craft-go" data-station-go>
+                        var takeAllKinds = _takeAllOpen && allWhy == null ? e.StationWaterKinds(s, allPlace, allStation) : new List<string>();
+                        <div class="craft-go @(takeAllKinds.Count > 0 ? "takeall-open" : "")" data-station-go>
+                            @if (takeAllKinds.Count > 0)
+                            {
+                                @* B61a2a（S10 B61a2 Q1178、Q1057 A）：「全部取出」时每种水各选一只容器（同种水按批格从上到下接到装不下为止）；
+                                   没有合格容器的那种只写原因，别的原料照取、水留原格。同一容器不能同时接两种水，由内核整次拒绝。
+                                   B61a2a 试玩修复 1：选容器层原接在投料栏下面，内右列 overflow:hidden、投料栏被压到 0 高——层盖住批数、投料与全部取出键，单选行与按钮字叠在一起，
+                                   1280／1600 下「确认」被挤出列外。改成选容器时这一列换成「选容器层（列内自滚）＋底部固定的『确认』与『全部取出』（再点收起）」，不叠层 *@
+                                var picks = new Dictionary<string, int?>();
+                                <div class="sq-pick takeall-pick" data-pt="station-takeall-picks" data-wheel="y">
+                                    @foreach (var aw in takeAllKinds)
+                                    {
+                                        var aRows = e.StationWaterTargets(s, allPlace, allStation, aw);
+                                        picks[aw] = WaterContainerPick.Resolve(aRows, _allPicks.TryGetValue(aw, out var ap) ? ap : null);
+                                        var awId = aw;
+                                        <div data-pt="station-takeall-pick" data-water="@aw">
+                                            <small class="tiny muted" data-pt="station-takeall-water">@StationWaterCopy.InGridText(e.ItemName(aw), e.StationWaterMl(s, allPlace, allStation, aw))</small>
+                                            <WaterContainerPick WaterId="@aw" Rows="aRows" ShowTitle="true" Group="@($"sa-{aw}")" Selected="@(_allPicks.TryGetValue(aw, out var sel0) ? sel0 : null)" SelectedChanged="v => _allPicks[awId] = v" />
+                                        </div>
+                                    }
+                                </div>
+                                <div class="cg-act takeall-act" data-pt="station-takeall-act">
+                                    <button type="button" class="primary cg-start" data-pt="station-takeall-confirm" disabled="@StationHeld"
+                                            @onclick="(MouseEventArgs ev) => TakeAllInto(allPlace, allStation, allStamp, allKey, picks, ev)">@StationWaterConfirm</button>
+                                    <button type="button" class="secondary cg-start" data-station-take-all title="@allWhy" disabled="@(allWhy != null || StationHeld)" aria-expanded="true"
+                                            @onclick="(MouseEventArgs ev) => TakeAllStation(allPlace, allStation, allStamp, allKey, ev)">@GameEngine.TakeAllLabel</button>
+                                </div>
+                            }
+                            else
+                            {
                             <span class="cg-facts">
                                 @if (sbWhy == null)
                                 {
                                     @* B22d 试玩修复 M418：经验句放在说明前面单独一行，说明压成一行省略、悬停看全文。
-                                       B51b（Q701.2／Q727）：新批都从现在开始，预计完成时刻同刻合成「预计{日期时刻}完成」；经验按预计完成日与先完成的在途批次估算 *@
+                                       B51b（Q701.2／Q727）：新批都从现在开始，预计完成时刻同刻合成「预计{日期时刻}完成」；经验按预计完成日与先完成的在途批次估算。
+                                       B51c2b（Q924 B）余料补足句与 B61a2a（Q1110、Q1141）原格余水／逐件取水行：试玩修复 4 起移到配方卡最上面的「本次制作」块（见 .st-src） *@
                                     var etas = e.StationEtaText(s, rc, batch);   // Q399
-                                    var refill = e.StationRefillText(s, rc, batch);   // B51c2b（Q924 B）：会复用余料条目时列出余料与补足来源（暂用句）
                                     <b>被动@(rc.BaseMinutes)分钟</b><small class="cg-xp" title="@e.StationBatchXpPreview(s, rc, batch)">@e.StationBatchXpPreview(s, rc, batch)</small><small class="cg-sum cg-eta" title="@etas" data-station-eta>@etas</small><small class="cg-sum" title="@e.StationBatchSummary(rc)">@e.StationBatchSummary(rc)</small>
-                                    @if (refill != null) { <small class="cg-sum" data-station-refill title="@refill">@refill</small> }
-                                    @* B61a2a（S10 B61a2 Q1110、Q1141，暂用）：投料用水先列原格余水「原格余水{毫升}毫升」，再列从瓶壶锅补的逐件来源「{容器名}（{归属}）取{毫升}毫升」 *@
-                                    @foreach (var swl in e.StationWaterLines(s, rc, batch))
-                                    {
-                                        <small class="cg-sum" data-pt="station-water-line" title="@swl">@swl</small>
-                                    }
                                 }
                                 else { <small class="warn-text" data-pt="craft-why">@sbWhy</small> }
                             </span>
@@ -530,27 +572,8 @@
                                 <button type="button" class="secondary cg-start" data-station-take-all title="@allWhy" disabled="@(allWhy != null || StationHeld)" aria-expanded="@(_takeAllOpen ? "true" : null)"
                                         @onclick="(MouseEventArgs ev) => TakeAllStation(allPlace, allStation, allStamp, allKey, ev)">@GameEngine.TakeAllLabel</button>
                             </div>
+                            }
                         </div>
-                        @if (_takeAllOpen && allWhy == null && e.StationWaterKinds(s, allPlace, allStation) is { Count: > 0 } allKinds)
-                        {
-                            @* B61a2a（S10 B61a2 Q1178、Q1057 A）：「全部取出」时每种水各选一只容器（同种水按批格从上到下接到装不下为止）；
-                               没有合格容器的那种只写原因，别的原料照取、水留原格。同一容器不能同时接两种水，由内核整次拒绝 *@
-                            var picks = new Dictionary<string, int?>();
-                            <div class="sq-pick takeall-pick" data-pt="station-takeall-picks">
-                                @foreach (var aw in allKinds)
-                                {
-                                    var aRows = e.StationWaterTargets(s, allPlace, allStation, aw);
-                                    picks[aw] = WaterContainerPick.Resolve(aRows, _allPicks.TryGetValue(aw, out var ap) ? ap : null);
-                                    var awId = aw;
-                                    <div data-pt="station-takeall-pick" data-water="@aw">
-                                        <small class="tiny muted" data-pt="station-takeall-water">@StationWaterCopy.InGridText(e.ItemName(aw), e.StationWaterMl(s, allPlace, allStation, aw))</small>
-                                        <WaterContainerPick WaterId="@aw" Rows="aRows" ShowTitle="true" Group="@($"sa-{aw}")" Selected="@(_allPicks.TryGetValue(aw, out var sel0) ? sel0 : null)" SelectedChanged="v => _allPicks[awId] = v" />
-                                    </div>
-                                }
-                                <button type="button" class="secondary" data-pt="station-takeall-confirm" disabled="@StationHeld"
-                                        @onclick="(MouseEventArgs ev) => TakeAllInto(allPlace, allStation, allStamp, allKey, picks, ev)">@StationWaterConfirm</button>
-                            </div>
-                        }
                     }
                     else if (siteRecipe)
                     {
@@ -751,6 +774,7 @@ else
             _batchTake = _batchTake == batchId ? null : batchId;
             _waterTake = null;
             _waterBox = null;
+            if (_batchTake != null) _revealPick = "[data-pt=station-take-pick]";
             return;
         }
         HoldStation(G.EngineDo(() => G.E.TakeStationBatch(G.S, place, stationId, batchId, stamp, $"station-take:{batchId}")));
@@ -794,6 +818,7 @@ else
         _waterTake = _waterTake == (batchId, waterId) ? null : (batchId, waterId);
         _batchTake = null;
         _waterBox = null;
+        if (_waterTake != null) _revealPick = "[data-pt=station-water-pick]";
     }
 
     /// <summary>B61a2a（S10 Q1111／Q1112）：把这一批的这种水接进所选容器（0 分钟）；请求号带快照戳，同一格可多次接取。</summary>
@@ -845,6 +870,9 @@ else
     /// <summary>BM14（02 Q1099 A）：待滚到可见的新批次行（批号）；渲染后交 survival.revealQuery（最近边对齐，已完整可见就不动），只滚一次。</summary>
     private int? _revealBatch;
 
+    /// <summary>B61a2a 试玩修复 1：待滚到可见的选容器层（选择器）；渲染后交 survival.revealQuery，只滚一次。</summary>
+    private string? _revealPick;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // B57b 试玩修复 1（Q983）：多处工地选择列表插在配方列表顶部，小分辨率下可能在滚动视野外——出现时滚进视野
@@ -852,6 +880,13 @@ else
         {
             G.SitePickReveal = false;
             try { await JS.InvokeVoidAsync("survival.revealQuery", "[data-pt=site-pick]"); } catch (Exception) { /* 只影响定位 */ }
+        }
+        // B61a2a 试玩修复 1：单格「取出」／格内水「取出」展开的选容器层在批次滚动区里，1280 下「确认」落在滚动区底边以下被切——展开后把层滚到可见，
+        // 再保证标了 data-reveal-last 的「确认」可见（survival.revealNearest，最近边对齐，已完整可见就不动）
+        if (_revealPick is string pickSel)
+        {
+            _revealPick = null;
+            try { await JS.InvokeVoidAsync("survival.revealQuery", pickSel); } catch (Exception) { /* 只影响定位 */ }
         }
         if (_revealBatch is not int id) return;
         _revealBatch = null;

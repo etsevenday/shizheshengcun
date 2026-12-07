@@ -20,6 +20,8 @@ namespace Survival.Core.Engine
         public const string ResultWater = "{目标}饮用了{水种}{所选毫升}毫升（取自{出物人}的随身物品）：{变化}。";
         public const string ResultPotWater = "{目标}饮用了{水种}{所选毫升}毫升（取自{出物人}的随身锅#{锅号}）：{变化}。";
         public const string ResultCanteen = "{目标}饮用了{水壶}内的{水种}{所选毫升}毫升（取自{出物人}的随身物品）：{变化}；壶内剩余{壶内水量}。";
+        /// <summary>B61a2a 试玩修复 5（暂用，Q1133）：来源是水瓶时结尾按瓶说「瓶内剩余…」，其余同 resultCanteen。</summary>
+        public const string ResultBottle = "{目标}饮用了{水壶}内的{水种}{所选毫升}毫升（取自{出物人}的随身物品）：{变化}；瓶内剩余{壶内水量}。";
         public const string NoTarget = "请先选择一名同行者。";
         public const string InvalidTarget = "当前无法给{目标}吃喝：目标不在同地点、同区域的同行队伍中。";
         public const string DeadTarget = "无法给{目标}吃喝：目标已死亡。";
@@ -156,7 +158,7 @@ namespace Survival.Core.Engine
             var pot = ("锅号", f.Pot?.InstanceId.ToString() ?? "");
             return f.Kind switch
             {
-                FeedSourceKind.Canteen => FeedCopy.Fill(FeedCopy.ResultCanteen, target, ("水壶", itemName), ("水种", ItemName(canteenLiquid!)), chosen, source, delta, ("壶内水量", CanteenLabel(f.Item))),
+                FeedSourceKind.Canteen => FeedCopy.Fill(IsBottle(f.Item) ? FeedCopy.ResultBottle : FeedCopy.ResultCanteen, target, ("水壶", itemName), ("水种", ItemName(canteenLiquid!)), chosen, source, delta, ("壶内水量", CanteenLabel(f.Item))),
                 FeedSourceKind.Water => FeedCopy.Fill(FeedCopy.ResultWater, target, ("水种", itemName), chosen, source, delta),
                 FeedSourceKind.PotWater => FeedCopy.Fill(FeedCopy.ResultPotWater, target, ("水种", itemName), chosen, source, pot, delta),
                 FeedSourceKind.PotFood => FeedCopy.Fill(FeedCopy.ResultPotFood, target, ("物品", itemName), source, pot, delta),

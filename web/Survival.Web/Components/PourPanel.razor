@@ -41,11 +41,15 @@
             </div>
             <div class="ca-drink" role="group" aria-label="@PourCopy.QtyTitle" data-pt="pour-qty">
                 <div class="ca-drink-head"><b>@PourCopy.QtyTitle</b></div>
-                <div class="tbar-row">
+                @* B61a2a 试玩修复 2：右栏只有约 190—280px 宽，原步进、毫升与「确认n」挤一行——1280 下确认被挤出右栏、毫升截断，1600／1920 下确认被压成竖条、输入框被拉高。
+                   改成与饮水窗（DrinkBox）同式：步进与毫升一行（放不下时毫升折到下一行），「确认n」单独一行占满宽 *@
+                <div class="tbar-row pour-step-row" data-pt="pour-step-row">
                     <button type="button" class="tbar-step" aria-label="减少" @onclick="() => Step(-1, max)">−</button>
                     <input type="text" inputmode="numeric" value="@_text" @oninput="OnInput" aria-label="@PourCopy.QtyTitle" data-pt="pour-input" />
                     <button type="button" class="tbar-step" aria-label="增加" @onclick="() => Step(1, max)">+</button>
                     <span class="tbar-qlabel" data-pt="pour-ml">@DrinkCopy.AmountText(Math.Max(0, n) * unit)</span>
+                </div>
+                <div class="tbar-row pour-go-row" data-pt="pour-go-row">
                     @* 开发假设：不贴 data-enter（所在详情已有别的主确认），与水壶装倒数量窗一样只点按 *@
                     <button type="button" class="tbar-go" data-pt="pour-confirm" disabled="@invalid" @onclick="() => Go(pick.InstanceId, n * unit)">确认@(n)</button>
                 </div>

@@ -598,6 +598,13 @@
 .center-scroll.four.passive-panel .craft-run > .craft-go[data-station-go] .cg-act { flex: none; flex-direction: column; align-items: stretch; gap: 4px; }
 .center-scroll.four.passive-panel .craft-run > .craft-go[data-station-go] .cg-act > .batch-row .tbar-step { min-height: 28px; }
 .center-scroll.four.passive-panel .craft-run > .craft-go[data-station-go] .cg-act > .cg-start { min-height: 32px; padding: 3px 8px; }
+/* B61a2a 试玩修复 1：「全部取出」选容器时（投料栏换成选容器层＋「确认」「全部取出」一行）——两键并排固定在列底，层在列内自滚 */
+.center-scroll.four.passive-panel .craft-run > .craft-go[data-station-go].takeall-open > .cg-act.takeall-act { display: grid; grid-template-columns: 1fr 1fr; flex-direction: row; }
+.center-scroll.four.passive-panel .craft-run > .craft-go[data-station-go].takeall-open > .takeall-pick { padding-bottom: 4px; }
+/* B61a2a 试玩修复 4：投料来源块在被动面板（整张配方卡一个滚动区）里粘在卡顶，卡内怎么滚都在；卡顶内边距让给本块，块本身限高约四行、多的块内自滚 */
+.center-scroll.four.passive-panel .craft-side > .craft-mats.station-mats:has(> .st-src) { padding-top: 0; }
+.center-scroll.four.passive-panel .craft-side > .craft-mats.station-mats > .st-src { position: sticky; top: 0; z-index: 3; margin: 0 -10px 6px; padding: 6px 10px 4px;
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #252e27; max-height: 6.2em; }
 
 /* ③ 设施物品卡数量窗（晾制架、陶窑／净水台共用） */
 .center-scroll.four.passive-panel .fi-take { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; }

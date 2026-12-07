@@ -432,8 +432,9 @@ namespace Survival.Core.Engine
         {
             if (pot == null || !IsPot(pot)) return DropIntent.No(Unsupported);
             if (head.InstanceId == pot.InstanceId) return DropIntent.No(Unsupported, fallThrough: true);
-            // B61a2a（次要按 A）：水瓶、分量水壶拖到锅的食材区＝倒水（合法即倒，不合法静默）
-            if (src.Kind == DropSourceKind.Card && IsWaterContainer(head) && !IsPot(head)) return PourDrop(s, head, pot) ?? DropIntent.Quiet();
+            // B61a2a（次要按 A）：水瓶、分量水壶拖到锅的食材区＝倒水（合法即倒，不合法静默）；
+            // B61a2a 试玩修复 3（S10 Q1109／Q1142「普通合法松手即倒」）：整口锅拖到另一口锅的食材区同样倒水（原只认瓶壶，锅落这里无反应）
+            if (src.Kind == DropSourceKind.Card && IsWaterContainer(head)) return PourDrop(s, head, pot) ?? DropIntent.Quiet();
             // B59a（§Q1028「不接受该物的槽」）：液体拖到食材区静默
             if (IsLiquid(head)) return DropIntent.Quiet();
             if (head.Owner == ItemInstance.ContainerOwner(pot.InstanceId)) return DropIntent.No(Unsupported, fallThrough: true);

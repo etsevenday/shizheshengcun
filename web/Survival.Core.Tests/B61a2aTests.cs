@@ -743,4 +743,48 @@ public class B61a2aTests : TestBase
         Assert.That(res.Ok, Is.True, res.Reason);
         Assert.That((bottle.LiquidId, bottle.LiquidMl), Is.EqualTo((Clean, 300)));
     }
+
+    // ───────────── 试玩修复（M1290） ─────────────
+
+    /// <summary>
+    /// 试玩修复 3（S10 Q1109、Q1142「普通合法松手即倒」；02 次要按 A 锅食材区＝倒水）：整口锅（净水 500 毫升）拖到另一口空锅的食材区（potfood）＝倒水，
+    /// 合法即倒全部 500 毫升；对照：装脏水的锅拖到这口已有净水的锅的食材区＝混装，静默、两边不变。
+    /// 原只认水瓶、分量水壶，锅落食材区无反应。
+    /// </summary>
+    [Test]
+    public void Fix3_PotOntoPotFood_Pours_MixedQuiet()
+    {
+        var s = New();
+        NoContainers(s);
+        var a = PotWith(s, ItemInstance.Carried, Clean, 5);
+        var b = PotWith(s, s.Ground);
+        var intent = Drop(s, Card(a), $"potfood:{b.InstanceId}");
+        Assert.That((intent.Ok, intent.Verb), Is.EqualTo((true, DropVerb.Pour)));
+        Ok(E.DoInstant(s, intent.Instant!));
+        Assert.That((PotMl(s, a, Clean), PotMl(s, b, Clean)), Is.EqualTo((0, 500)));
+
+        var dirtyPot = PotWith(s, s.Ground, Dirty, 3);
+        var mixed = Drop(s, Card(dirtyPot), $"potfood:{b.InstanceId}");
+        Assert.That((mixed.Ok, mixed.Silent), Is.EqualTo((false, true)), "混装静默");
+        Assert.That((PotMl(s, dirtyPot, Dirty), PotMl(s, b, Clean)), Is.EqualTo((300, 500)));
+    }
+
+    /// <summary>
+    /// 试玩修复 5（Q1133 水瓶可给同行者喝；结尾句暂用按瓶说「瓶内剩余{水量}」，开发记录 B61a2a 暂用文案）：林昭喝随身水瓶净水 2 份（200 毫升，水分 +12，同 B28 PLAN02），
+    /// 日志「…；瓶内剩余净水 300/500毫升。」；对照：分量水壶照旧「壶内剩余」（B28 resultCanteen 原句）。
+    /// </summary>
+    [Test]
+    public void Fix5_FeedFromBottle_SaysBottleRemain_CanteenUnchanged()
+    {
+        var s = Thirsty();
+        var bottle = Make(s, Bottle, ItemInstance.Carried, Clean, 500);
+        Ok(E.Feed(s, new FeedRequest { TargetActorId = Lin, SourceActorId = GameState.PlayerId, InstanceId = bottle.InstanceId, WaterUnits = 2 }));
+        Run(s);
+        Assert.That(s.Log.Last().Text, Is.EqualTo("林昭饮用了瓶装净水内的净水200毫升（取自你的随身物品）：水分+12；瓶内剩余净水 300/500毫升。"));
+
+        var jug = Make(s, Canteen, ItemInstance.Carried, Clean, 1000);
+        Ok(E.Feed(s, new FeedRequest { TargetActorId = Lin, SourceActorId = GameState.PlayerId, InstanceId = jug.InstanceId, WaterUnits = 2 }));
+        Run(s);
+        Assert.That(s.Log.Last().Text, Is.EqualTo("林昭饮用了分量水壶内的净水200毫升（取自你的随身物品）：水分+12；壶内剩余净水 800/2000毫升。"));
+    }
 }

@@ -1,4 +1,5 @@
 using Bunit;
+using Newtonsoft.Json.Linq;
 using Survival.Core.Engine;
 using Survival.Core.State;
 using Survival.Web.Components;
@@ -351,6 +352,141 @@ public class B61a2aWaterUiTests : WebTestBase
         var cut = OpenStation();
         var lines = cut.FindAll("[data-pt=station-water-line]").Select(l => l.TextContent).ToList();
         Assert.That(lines, Is.EqualTo(new[] { "原格余水1500毫升", "分量水壶（地面）取500毫升" }));
+    }
+
+    // ───────────── 试玩修复（M1290） ─────────────
+
+    /// <summary>
+    /// 试玩修复 2（数量窗结构）：「倒入…」数量窗的「确认n」单独一行（pour-go-row），步进行（pour-step-row）只有 −、输入框、+ 与「{毫升}毫升」——
+    /// 右栏窄时确认不再被挤出栏外或压成竖条。文字沿 Q978 A 定稿「倒出」「确认{数量}」。
+    /// </summary>
+    [Test]
+    public void Fix2_PourQty_ConfirmOnOwnRow()
+    {
+        NoContainers();
+        var bottle = Make("water_bottle", ItemInstance.Carried, Clean, 500);
+        Make("ration_canteen", S.Ground);
+        G.Select(Tool(bottle));
+        var cut = Ctx.RenderComponent<ItemDetail>();
+        cut.Find("[data-pt=pour-open]").Click();
+        var step = cut.Find("[data-pt=pour-qty] [data-pt=pour-step-row]");
+        Assert.That(step.Children.Select(c => c.GetAttribute("data-pt") ?? c.GetAttribute("aria-label")),
+            Is.EqualTo(new[] { "减少", "pour-input", "增加", "pour-ml" }), "步进行不含确认");
+        var go = cut.Find("[data-pt=pour-qty] [data-pt=pour-go-row]");
+        Assert.That(go.Children.Select(c => c.GetAttribute("data-pt")), Is.EqualTo(new[] { "pour-confirm" }), "确认单独一行");
+        Assert.That(go.Children[0].TextContent, Is.EqualTo("确认1"));
+    }
+
+    /// <summary>
+    /// 试玩修复 3（S10 Q1109／Q1142「普通合法松手即倒」）：网页壳拖整口锅（净水 500 毫升）到另一口空锅的食材区 potfood:{id}——
+    /// 起拖时该落点是 instant（高亮可放），松手即倒全部 500 毫升（DragController → GameSession.ExecuteDrop，不读拖动数量）。
+    /// 对照：装脏水的锅拖到这口已有净水的锅的食材区＝混装，起拖 quiet、松手无原因、两边不变。
+    /// </summary>
+    [Test]
+    public void Fix3_DragPotOntoPotFood_Pours_MixedQuiet()
+    {
+        NoContainers();
+        var a = E.CreateItems(S, "pot", 1, ItemInstance.Carried).Single();
+        E.CreateItems(S, Clean, 5, ItemInstance.ContainerOwner(a.InstanceId));
+        var b = E.CreateItems(S, "pot", 1, S.Ground).Single();
+        G.Notify();
+        int PotMl(ItemInstance pot, string water) => S.Items.Where(i => i.Owner == ItemInstance.ContainerOwner(pot.InstanceId) && i.ItemId == water).Sum(i => i.Count) * 100;
+        var dc = new DragController(G);
+        var food = $"potfood:{b.InstanceId}";
+        var srcA = $"card:{a.Owner}|pot|{a.InstanceId}";
+        Assert.That((string?)JObject.Parse(dc.DragBegin(srcA, new[] { food }))[food]!["kind"], Is.EqualTo("instant"));
+        var res = JObject.Parse(dc.DragDrop(srcA, food, 0, false));
+        Assert.That((bool)res["ok"]!, Is.True, (string?)res["reason"]);
+        Assert.That((PotMl(a, Clean), PotMl(b, Clean)), Is.EqualTo((0, 500)));
+
+        var c = E.CreateItems(S, "pot", 1, S.Ground).Single();
+        E.CreateItems(S, Dirty, 3, ItemInstance.ContainerOwner(c.InstanceId));
+        G.Notify();
+        var srcC = $"card:{c.Owner}|pot|{c.InstanceId}";
+        Assert.That((string?)JObject.Parse(dc.DragBegin(srcC, new[] { food }))[food]!["kind"], Is.EqualTo("quiet"));
+        var mixed = JObject.Parse(dc.DragDrop(srcC, food, 0, false));
+        Assert.That(((bool)mixed["ok"]!, (string?)mixed["reason"]), Is.EqualTo((false, "")));
+        Assert.That((PotMl(c, Dirty), PotMl(b, Clean)), Is.EqualTo((300, 500)));
+    }
+
+    /// <summary>
+    /// 试玩修复 1（Q1178「全部取出」选容器层）：点「全部取出」后选容器层在投料栏（data-station-go）里、替换说明与投料批数／投料键，
+    /// 底部一行「确认」「全部取出」（aria-expanded=true）；不再作为投料栏后面的兄弟块叠上去。再点「全部取出」收起、投料键回来，整个过程不提交（批与格内水不变）。
+    /// </summary>
+    [Test]
+    public void Fix1_TakeAll_PickerReplacesLoadBar_ToggleBack()
+    {
+        Workshops();
+        var b = OneBatch("w");
+        AdvanceStation(30);
+        Make("water_bottle", ItemInstance.Carried);
+        var cut = OpenStation();
+        Assert.That(cut.FindAll("[data-station-go] [data-pt=station-load]").Count, Is.EqualTo(1), "起点：投料键在");
+        Assert.That(cut.FindAll("[data-pt=station-takeall-picks]"), Is.Empty);
+        cut.Find("[data-station-take-all]").Click();
+        var picks = cut.Find("[data-pt=station-takeall-picks]");
+        Assert.That(picks.ParentElement!.HasAttribute("data-station-go"), Is.True, "选容器层在投料栏里");
+        Assert.That(cut.FindAll("[data-pt=station-load]"), Is.Empty, "选容器时不出投料键");
+        Assert.That(cut.FindAll("[data-station-batches]"), Is.Empty, "选容器时不出投料批数");
+        var act = cut.Find("[data-pt=station-takeall-act]");
+        Assert.That(act.Children.Select(c => c.TextContent), Is.EqualTo(new[] { "确认", "全部取出" }));
+        Assert.That(act.Children[1].GetAttribute("aria-expanded"), Is.EqualTo("true"));
+        act.Children[1].Click();
+        Assert.That(cut.FindAll("[data-pt=station-takeall-picks]"), Is.Empty, "再点收起");
+        Assert.That(cut.FindAll("[data-station-go] [data-pt=station-load]").Count, Is.EqualTo(1), "投料键回来");
+        Assert.That((Batches().Count, GridMl(b, Clean)), Is.EqualTo((1, 2000)), "只展开收起，不提交");
+    }
+
+    /// <summary>
+    /// 试玩修复 1（单格选容器层）：点批次「取出」、格内水「取出」展开选容器层后交 survival.revealQuery 把层滚到可见，层里「确认」标 data-reveal-last（窗比滚动区高时保证确认可见）；
+    /// 对照：点开前没有这次滚动请求，再点收起不再请求。
+    /// </summary>
+    [Test]
+    public void Fix1_SingleTake_RevealsPickAndConfirm()
+    {
+        Workshops();
+        OneBatch("w");
+        Make("water_bottle", S.Ground);
+        var cut = OpenStation();
+        int Reveals(string sel) => Ctx.JSInterop.Invocations.Count(i => i.Identifier == "survival.revealQuery" && (string?)i.Arguments[0] == sel);
+        Assert.That(Reveals("[data-pt=station-take-pick]"), Is.EqualTo(0));
+        cut.Find("[data-station-take]").Click();
+        Assert.That(cut.Find("[data-pt=station-take-confirm]").HasAttribute("data-reveal-last"), Is.True);
+        Assert.That(Reveals("[data-pt=station-take-pick]"), Is.EqualTo(1));
+        cut.Find("[data-station-take]").Click();
+        Assert.That(cut.FindAll("[data-pt=station-take-pick]"), Is.Empty, "再点收起");
+        Assert.That(Reveals("[data-pt=station-take-pick]"), Is.EqualTo(1), "收起不再滚");
+
+        cut.Find("[data-pt=station-water-take]").Click();
+        Assert.That(cut.Find("[data-pt=station-water-confirm]").HasAttribute("data-reveal-last"), Is.True);
+        Assert.That(Reveals("[data-pt=station-water-pick]"), Is.EqualTo(1));
+    }
+
+    /// <summary>
+    /// 试玩修复 4（Q1110、Q1141 投料来源行）：逐件来源行在配方卡（.craft-mats）最上面的「本次制作」块（station-src）里，不在内右列「本次制作」（craft-run）的说明小滚动区里；
+    /// 对照：缺滤材不能投料时不列来源块（与原来一样只写原因）。
+    /// </summary>
+    [Test]
+    public void Fix4_FeedLines_InTopBlockOfRecipeCard()
+    {
+        Workshops();
+        Make("water_bottle", ItemInstance.Carried, Dirty, 500);
+        Make("water_bottle", ItemInstance.Carried, Dirty, 500);
+        Make("ration_canteen", S.Ground, Dirty, 1400);
+        var noFilter = OpenStation();
+        Assert.That(noFilter.FindAll("[data-pt=station-src]"), Is.Empty, "缺滤材不能投料：不列来源块");
+        Assert.That(noFilter.FindAll("[data-pt=craft-run] [data-pt=craft-why]").Count, Is.EqualTo(1));
+
+        E.CreateItems(S, "filter_media", 1, S.Ground);
+        G.Notify();
+        var cut = OpenStation();
+        var src = cut.Find("[data-pt=station-src]");
+        Assert.That(src.ParentElement!.ClassList.Contains("craft-mats"), Is.True, "在配方卡里");
+        Assert.That(src.ParentElement!.FirstElementChild!.GetAttribute("data-pt"), Is.EqualTo("station-src"), "配方卡最上面");
+        Assert.That(src.QuerySelector("[data-pt=station-src-title]")!.TextContent, Is.EqualTo("本次制作"));
+        Assert.That(src.QuerySelectorAll("[data-pt=station-water-line]").Select(l => l.TextContent),
+            Is.EqualTo(new[] { "瓶装脏水（随身）取500毫升", "瓶装脏水（随身）取500毫升", "分量水壶（地面）取1000毫升" }));
+        Assert.That(cut.FindAll("[data-pt=craft-run] [data-pt=station-water-line]"), Is.Empty, "内右列不再列");
     }
 
     /// <summary>起点：推进世界 minutes 分钟（被动批次逐 5 分钟段结算）。</summary>
