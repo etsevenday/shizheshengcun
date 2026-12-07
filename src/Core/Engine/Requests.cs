@@ -401,6 +401,11 @@ namespace Survival.Core.Engine
         public List<OutputLine> Outputs { get; set; } = new List<OutputLine>();
         /// <summary>B61a1（S05 D6、Q1057 A 暂用）：散水取水的预估行「装入{容器名}：预计{毫升}毫升」；不是散水取水或不能开始为 null。</summary>
         public string? WaterFillLine { get; set; }
+        /// <summary>
+        /// B61a1 修复：散水取水装进随身容器时，装入预计整百毫升（Q1056 A）后的随身重量（克），右栏「负重」行沿原「{公斤}公斤」写法显示；
+        /// 地面容器、不是散水取水或不能开始为 null（地面容器沿原「采集后不自动增加」）。
+        /// </summary>
+        public int? CarriedGramsAfter { get; set; }
         public string OutputPlace { get; set; } = "";
         public string? ToolName { get; set; }
         /// <summary>B13a2（Q137）：本次实际使用的工具物品 ID（界面据此列出“改用其他合格工具”）。</summary>

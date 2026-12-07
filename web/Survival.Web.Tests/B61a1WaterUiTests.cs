@@ -213,6 +213,26 @@ public class B61a1WaterUiTests : WebTestBase
         Assert.That(cut2.FindAll("[data-pt=water-fill-line]"), Is.Empty, "对照：别的行动没有这行");
     }
 
+    /// <summary>
+    /// B61a1 修复（取水预测负重行）：装进随身空瓶时「负重」写装入预计 500 毫升后的随身重量，沿原「{公斤}公斤」写法——
+    /// 随身只有这只空瓶 30 克＋500 毫升 500 克＝0.53公斤（S06 D6b：空瓶 30 克、每 100 毫升 100 克）；同一瓶放在地面仍「采集后不自动增加」。
+    /// </summary>
+    [Test]
+    public void PreviewView_WeightLine_CarriedAfterFill_GroundUnchanged()
+    {
+        At("stream");
+        foreach (var i in S.Items.Where(i => i.IsCarried).ToList()) i.Owner = "camp";   // 起点：清空随身
+        var b = Make("water_bottle", ItemInstance.Carried);
+        Assert.That(E.CarriedGrams(S), Is.EqualTo(30), "起点：随身只有空瓶");
+        var cut = Ctx.RenderComponent<PreviewView>(p => p.Add(x => x.Request, ActionRequest.DrawWater("water", b.InstanceId)));
+        Assert.That(cut.Find("[data-pt=weight-line] b").TextContent, Is.EqualTo("0.53公斤"));
+        b.Owner = S.Ground;   // 起点：同一瓶放到地面
+        G.Notify();
+        var cut2 = Ctx.RenderComponent<PreviewView>(p => p.Add(x => x.Request, ActionRequest.DrawWater("water", b.InstanceId)));
+        Assert.That(cut2.Find("[data-pt=water-fill-line]").TextContent, Is.EqualTo("装入空水瓶：预计500毫升"), "地面瓶也能开始");
+        Assert.That(cut2.Find("[data-pt=weight-line] b").TextContent, Is.EqualTo("采集后不自动增加"));
+    }
+
     /// <summary>S07 D6（Q1114 A）：拖空瓶悬停在散水源上，右栏照原行动预测（标题「取水」、带这只瓶）；满瓶悬停静默、不出预测。</summary>
     [Test]
     public void DragHover_BottleOnSource_PreviewsDraw_FullIsQuiet()

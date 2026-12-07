@@ -305,6 +305,28 @@ public class B61a1Tests : TestBase
         Assert.That((q.ConfirmText, q.WaterFillLine), Is.EqualTo(("领取（10分钟）", "装入空水瓶：预计500毫升")));
     }
 
+    /// <summary>
+    /// B61a1 修复（取水预测负重行）：装进随身容器时预估给装入后的随身重量＝现重＋预计整百毫升×每 100 毫升 100 克（S06 D6b、Q1056 A）；
+    /// 随身只容许 200—299 克时按 200 毫升算；地面容器不增随身重量（null，界面沿原「采集后不自动增加」）。
+    /// </summary>
+    [Test]
+    public void Preview_CarriedGramsAfter_Whole100_GroundNull()
+    {
+        var s = AtNode("stream");
+        NoCarriedContainers(E, s);
+        var b = Make(s, Bottle, ItemInstance.Carried);
+        var g0 = E.CarriedGrams(s);
+        Assert.That(E.Preview(s, ActionRequest.DrawWater("water", b.InstanceId)).CarriedGramsAfter, Is.EqualTo(g0 + 500));
+        LeaveRoom(s, 299);
+        var g1 = E.CarriedGrams(s);
+        var p = E.Preview(s, ActionRequest.DrawWater("water", b.InstanceId));
+        Assert.That((p.WaterFillLine, p.CarriedGramsAfter), Is.EqualTo(("装入空水瓶：预计200毫升", (int?)(g1 + 200))));
+        b.Owner = s.Ground;
+        var q = E.Preview(s, ActionRequest.DrawWater("water", b.InstanceId));
+        Assert.That((q.WaterFillLine, q.CarriedGramsAfter), Is.EqualTo(("装入空水瓶：预计500毫升", (int?)null)));
+        Assert.That(E.Preview(s, ActionRequest.Explore()).CarriedGramsAfter, Is.Null, "对照：别的行动不给");
+    }
+
     /// <summary>所选容器在开工前失效（被放回营地）→「容器已变，请重选。」；占用中的容器不出现在候选里。</summary>
     [Test]
     public void Changed_And_LockedContainerNotOffered()

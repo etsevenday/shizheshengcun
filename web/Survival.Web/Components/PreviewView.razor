@@ -146,7 +146,8 @@
             @if (!p.BodyCut) { @BodyRows(p) }
             @if (Request.Type == ActionType.Travel || Request.Type == ActionType.Gather)
             {
-                <div><span>负重</span><b>@(Request.Type == ActionType.Gather ? "采集后不自动增加" : Ui.Kg(e.CarriedGrams(s)) + "公斤")</b></div>
+                @* B61a1 修复：散水装进随身容器时写装入预计整百毫升后的随身重量（沿出行的「{公斤}公斤」写法）；地面容器与其他采集仍「采集后不自动增加」 *@
+                <div data-pt="weight-line"><span>负重</span><b>@(p.CarriedGramsAfter is int after ? Ui.Kg(after) + "公斤" : Request.Type == ActionType.Gather ? "采集后不自动增加" : Ui.Kg(e.CarriedGrams(s)) + "公斤")</b></div>
             }
             @if (p.XpGains.Count > 0)
             {

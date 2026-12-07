@@ -306,6 +306,8 @@ namespace Survival.Core.Engine
                     {
                         // B61a1（S05 D6「水源说明及预估展示选定容器、按公式算出的预计可装水量和原耗时」；Q1057 A 暂用）：水直接装进所选容器，不落地面
                         p.WaterFillLine = plan?.FillLine;
+                        if (plan?.DrawContainer is ItemInstance dc && dc.Owner == ItemInstance.Carried)
+                            p.CarriedGramsAfter = CarriedGrams(s) + plan.Units * WaterGramsPerUnit(BulkWaterOf(res));
                         p.XpGains.Add(GatherXpPreview(s, res));
                         p.ConfirmText = DrawWaterCopy.PickConfirmText(BulkVerb(res), Clock.Duration(res.BaseMinutes));
                         break;
