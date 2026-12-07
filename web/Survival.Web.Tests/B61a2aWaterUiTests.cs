@@ -174,6 +174,35 @@ public class B61a2aWaterUiTests : WebTestBase
         Assert.That(cut.Find("[data-pt=craft-why]").TextContent, Is.EqualTo("净水不足（300/500毫升）。"));
     }
 
+    /// <summary>
+    /// Q1108／Q1177（M1287 修复）：勾选同伴供料后，配方份数上限计入同伴随身瓶、壶里的净水——本人没有净水、林昭随身瓶 500＋壶 1,000，
+    /// 盐 3 → 「执行1份 · 材料最多够3份」，「增加份数」可点。配对：不勾选时「材料不足，一份也不够」。
+    /// </summary>
+    [Test]
+    public void Craft_CompanionContainers_CountTowardBatchMax()
+    {
+        NoContainers();
+        S.Items.RemoveAll(i => i.ItemId is Clean or Dirty or "salt");
+        E.DebugBuildAllWorkshops(S);
+        S.Skills["medicine"].Level = 1;
+        S.Progress.Flags.Add("hub_registered");
+        S.Progress.Flags.Add("church_route_record");
+        S.Progress.Flags.Add("academy_safety_record");
+        E.DebugRecruit(S, "npc_lin_zhao");
+        var bag = ItemInstance.CarriedOwner("npc_lin_zhao");
+        Make("water_bottle", bag, Clean, 500);
+        Make("ration_canteen", bag, Clean, 1000);
+        E.CreateItems(S, "salt", 3, S.Ground);
+        G.Notify();
+        G.OpenWorkspace(E.WorkspaceForStationHere(S, "medical")!, "make_saline");
+        var cut = Ctx.RenderComponent<CraftOverlay>();
+        cut.Find("[data-pt=co-supply-check]").Change(false);
+        Assert.That(cut.Find("[data-pt=craft-batch] span.tiny:last-child").TextContent, Is.EqualTo("材料不足，一份也不够"));
+        cut.Find("[data-pt=co-supply-check]").Change(true);
+        Assert.That(cut.Find("[data-pt=craft-batch] span.tiny:last-child").TextContent, Is.EqualTo("执行1份 · 材料最多够3份"));
+        Assert.That(cut.Find("[data-pt=craft-batch] [aria-label=增加份数]").HasAttribute("disabled"), Is.False);
+    }
+
     // ───────────── 净水台（Q1110—Q1112、Q1141、Q1178） ─────────────
 
     private void Workshops()

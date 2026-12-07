@@ -180,7 +180,7 @@ namespace Survival.Core.Engine
                 if (need <= 0) continue;
                 var existing = q.Lines.FirstOrDefault(l => l.ItemId == item);
                 if (existing != null) { existing.Need += need; continue; }
-                q.Lines.Add(new SupplyLine { ItemId = item, Need = need, Own = own, Companion = CompanionCount(s, item) + (craftWater && IsCraftWater(item) ? CompanionContainerWaterUnits(s) : 0) });
+                q.Lines.Add(new SupplyLine { ItemId = item, Need = need, Own = own, Companion = craftWater ? CraftCompanionCount(s, item) : CompanionCount(s, item) });
             }
             var anyShort = q.Lines.Any(l => l.Short > 0);
             q.Show = anyShort && q.Lines.All(l => l.Short <= l.Companion);

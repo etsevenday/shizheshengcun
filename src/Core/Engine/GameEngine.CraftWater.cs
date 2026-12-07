@@ -126,6 +126,12 @@ namespace Survival.Core.Engine
                 ? CraftWaterPlan(s, per * Math.Max(1, batch), quote is { Active: true } ? quote.Takes : null).Select(t => t.Text).ToList()
                 : new List<string>();
 
+        /// <summary>
+        /// 手工配方这种原料同伴可补的份数（份数上限用）：同伴水卡等原同伴来源，配方净水另加合格同伴随身瓶、壶里的整份（Q1108、Q1177）。
+        /// </summary>
+        public int CraftCompanionCount(GameState s, string itemId) =>
+            CompanionCount(s, itemId) + (IsCraftWater(itemId) ? CompanionContainerWaterUnits(s) : 0);
+
         /// <summary>同伴可供的配方净水（整份）：同伴水卡沿原口径另计，这里只数同伴随身的瓶、壶。</summary>
         private int CompanionContainerWaterUnits(GameState s) => WaterUnitsIn(s, CompanionCraftWaterContainers(s));
 

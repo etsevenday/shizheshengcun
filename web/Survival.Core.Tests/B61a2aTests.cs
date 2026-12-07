@@ -413,6 +413,27 @@ public class B61a2aTests : TestBase
         Assert.That(Count(s, "saline"), Is.EqualTo(1));
     }
 
+    /// <summary>
+    /// Q1108／Q1177（M1287 修复：份数上限）：同伴可补的配方净水份数＝同伴水卡＋合格同伴随身瓶、壶里的整份；
+    /// 林昭水卡 2 份＋壶 1,000＋瓶 250（只算整份 2）、唐黎瓶 500 → 2＋10＋2＋5＝19。非净水原料不加容器（盐只算同伴的盐 1）。
+    /// </summary>
+    [Test]
+    public void Q1177_CraftCompanionCount_CardsPlusContainers()
+    {
+        var s = Party();
+        E.CreateItems(s, Clean, 2, Bag(Lin));
+        Make(s, Canteen, Bag(Lin), Clean, 1000);
+        Make(s, Bottle, Bag(Lin), Clean, 250);
+        Make(s, Bottle, Bag(Tang), Clean, 500);
+        Make(s, Bottle, Bag(Tang), Dirty, 500);   // 脏水不算
+        E.CreateItems(s, "salt", 1, Bag(Lin));
+        Assert.That(E.CompanionCount(s, Clean), Is.EqualTo(2), "原口径只数水卡");
+        Assert.That(E.CraftCompanionCount(s, Clean), Is.EqualTo(19));
+        Assert.That(E.CraftCompanionCount(s, "salt"), Is.EqualTo(1));
+        var q = E.CraftCompanionQuote(s, E.Recipe("make_saline"), 1, true);
+        Assert.That(q.Lines.Single(l => l.ItemId == Clean).Companion, Is.EqualTo(19), "报价同伴可用同口径");
+    }
+
     /// <summary>Q1177 配对：未勾选同伴供料只算本人与地面，被拒且同伴的水不动。</summary>
     [Test]
     public void Q1177_Unchecked_DoesNotTouchCompanionWater()

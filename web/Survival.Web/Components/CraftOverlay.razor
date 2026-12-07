@@ -581,7 +581,8 @@
                             @* B35a2a（Q799／Q905 B）：材料够几份只按原料；本座燃料不足由开工原因「燃料不足，先添加{燃料名}。」独立拦 *@
                             var enough = rc.Inputs.Count == 0 ? 1 : rc.Inputs.Min(kv => e.RecipeOwnCount(s, rc, kv.Key) / Math.Max(1, kv.Value));   // B61a2a（Q1108）：净水另计瓶壶
                             // B35a2b（Q596：按所选份数，同伴能补齐全部缺口才可开工）：已勾选时同伴能补齐的份数也可选
-                            if (coPref && rc.Inputs.Count > 0) enough = Math.Max(enough, rc.Inputs.Min(kv => (e.RecipeOwnCount(s, rc, kv.Key) + e.CompanionCount(s, kv.Key)) / Math.Max(1, kv.Value)));
+                            // B61a2a 修复（S10 Q1108、Q1177）：同伴可补的净水另计同伴随身瓶、壶里的水
+                            if (coPref && rc.Inputs.Count > 0) enough = Math.Max(enough, rc.Inputs.Min(kv => (e.RecipeOwnCount(s, rc, kv.Key) + e.CraftCompanionCount(s, kv.Key)) / Math.Max(1, kv.Value)));
                             var maxBatch = Math.Max(1, enough);
                             @* Q112（S08/S14 本轮章）：数量是“配方份数”（执行一次配方的输入→输出），不是成品件数；钢材一份产2件 *@
                             <div class="batch-row" data-pt="craft-batch">
