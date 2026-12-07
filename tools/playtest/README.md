@@ -145,6 +145,8 @@ node tools/playtest/run.mjs
 | `fire-lit` | `drying-rack`＋地面一批调试物资＋火堆投木材1已点燃（点火 5 分钟已走完），加工位空（`build/95-fire-lit.json`） |
 | `fire-pot-roots` | `drying-rack`＋地面一批调试物资＋火堆投木材1已点燃；净水 1000 的锅在火堆加工位、锅里两份生块根，加工位2一份生块根（`build/96-fire-pot-roots.json`） |
 | `pot-recipe-fire` | `drying-rack`＋烹饪 5 级＋学会全部做法＋地面锅食谱材料（谷物3、盐1、生肉1）；净水 1000 的锅在火堆加工位（未放食材），火堆投木材2已点燃（`build/97-pot-recipe-fire.json`） |
+| `water-kit` | **新局起造**（B61a1 起开局两瓶各500毫升、无水卡）＋林昭同行、学会全部做法、建全部工坊（含医疗台、陶窑、固定净水台）、B53a 丢弃试用组：随身空锅、打火器、分量水壶净水750、瓶装净水500×2；地面金属锅净水1000＋生肉（`build/98-water-kit.json`） |
+| `water-station` | `water-kit`＋随身瓶装脏水500×2，地面分量水壶脏水1400、滤材2，没有水卡（S10 B61a2-04 局面，`build/99-water-station.json`） |
 | `old59-build-paused` | **59 版旧档**（用 B57b 前的基线包 d00a6ab4 造，造法见 `fixtures/build-old59/`，不在 `build/` 顺序重造里）：临时营地遮蔽棚建造推进 5 分钟后因健康偏低暂停（59 版没有工地，材料由行动预留），主角健康 0.3 |
 
 重造（按文件名顺序串行跑，后面的以前面的为起点）：

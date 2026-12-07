@@ -45,10 +45,17 @@
     { "expect": "[data-station-take-all]", "disabled": false },
     { "shot": "water-2batch", "settle": 1000 },
     { "click": "[data-station-take-all]" },
-    { "expectText": "已取出至临时营地地面：" },
-    { "expect": "[data-station-batch]", "absent": true },
+    { "note": "B61a2a（S10 Q1111／Q1112／Q1178）：范围含水时先选接水容器；只接得下的进容器，其余脏水留原格等接（原「全部回地面、批次消失」被取代）" },
+    { "expect": "pt=station-takeall-water", "textIs": "脏水4000毫升", "label": "Q1178：按水种选容器" },
+    { "click": "pt=station-takeall-pick >> pt=water-pick-row >> text=金属锅", "label": "选随身空锅" },
+    { "click": "pt=station-takeall-confirm" },
+    { "expectText": "已取出至临时营地地面：滤材×2。脏水1000毫升装入金属锅。", "label": "Q1111：滤材回地面，脏水接进所选容器" },
+    { "expect": "[data-station-batch]", "count": 2, "label": "Q1111：没接走的脏水留原格占位（原「批次消失」）" },
+    { "expect": "pt=station-water-label", "nth": 0, "textIs": "脏水1000毫升（待接回）", "label": "Q1178：从上格先接" },
+    { "expect": "pt=station-water-label", "nth": 1, "textIs": "脏水2000毫升（待接回）" },
 
-    { "note": "存档往返：投料后保存回标题再读档，批与批内原料还在" },
+    { "note": "存档往返：再投 2 批（Q1141 先用两格余水，缺的1000从随身锅补），保存回标题再读档，批与批内原料还在" },
+    { "wait": 1200, "label": "等按钮防连点锁解开" },
     { "click": "[aria-label=增加批数]" },
     { "click": "pt=station-load", "label": "再投 2 批" },
     { "expect": "[data-station-batch]", "count": 2 },
@@ -57,7 +64,8 @@
     { "use": "continue" },
     { "click": "#fac-water_station" },
     { "expect": "[data-station-batch]", "count": 2 },
-    { "expect": "[data-station-inputs]", "text": "脏水" },
+    { "expect": "pt=station-water-label", "nth": 0, "textIs": "脏水2000毫升", "label": "B61a2a：批内的水改为格内水行（开发假设6，原「批内原料只读行含脏水」）" },
+    { "expect": "pt=station-water-label", "nth": 1, "textIs": "脏水2000毫升" },
     { "key": "Escape" }
   ]
 }
