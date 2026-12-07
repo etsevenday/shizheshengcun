@@ -233,6 +233,42 @@
             </AnchorPop>
             break;
         }
+        case GameSession.DrawWaterPop:
+        {
+            @* B61a1（S05 D6「沿原水源采集按钮也可从合法容器中点选目的容器再确认」；Q1057 A 暂用）：标题「选择容器」，只列合格容器，
+               选中行下「装入{容器名}：预计{毫升}毫升」，后接原耗时行；确认按钮「取水（{耗时}）」（营区配给「领取（{耗时}）」）。
+               一个合格容器都没有时只写原因、确认禁用。确认时内核按所选实例重验（失效为「容器已变，请重选。」，盘留着显示原因）。 *@
+            var r = e.Resource(pop.Id);
+            var rows = e.DrawWaterTargets(s, pop.Id);
+            var cid = WaterContainerPick.Resolve(rows, _drawPick);
+            var dreq = cid is int c0 ? ActionRequest.DrawWater(pop.Id, c0) : ActionRequest.Gather(pop.Id);
+            var p = G.Preview(dreq);
+            <AnchorPop AnchorId="@pop.AnchorId" Title="@DrawWaterCopy.PickTitle" CssClass="@("gather drawwater" + G.MenuHideCss)" Sub="@r.Name" OnClose="G.ClosePop">
+                <Art>@Icons.Markup(ArtCatalog.ResourceKey(r.LocationId, r.NodeId))</Art>
+                <ChildContent>
+                    <WaterContainerPick WaterId="@e.BulkWaterOf(r)" Rows="rows" Estimate="true" ShowTitle="false" Group="@pop.Id" Selected="cid" SelectedChanged="v => _drawPick = v" />
+                    @if (cid != null && p.Ok)
+                    {
+                        <div class="apop-facts">
+                            <span data-pt="water-pick-time"><i class="pf-ico">⏱</i>@(p.PlanFailed ? GameEngine.UnknownText(p) : Clock.Duration(p.EstimatedMinutes))</span>
+                            <span><i class="pf-ico">◷</i>@(p.PlanFailed ? GameEngine.UnknownText(p) : Clock.HHmm(p.EstimatedEndMinute) + "完成")</span>
+                        </div>
+                        @if (p.HazardProbability > 0) { <div class="apop-risk">@(p.HazardLabel)@(Ui.Pct(p.HazardProbability)) · 健康−@(Ui.T(p.HazardHealthLoss))</div> }
+                        @foreach (var wn in p.Warnings) { <div class="apop-risk">@wn</div> }
+                    }
+                    else if (cid != null)
+                    {
+                        <div class="apop-risk" data-pt="water-pick-why">@p.Reason</div>
+                    }
+                    @if (G.Notice != null && _tried) { <div class="apop-risk">@G.Notice</div> }
+                </ChildContent>
+                <Actions>
+                    <button type="button" class="primary apop-go" data-pt="water-pick-confirm" data-enter disabled="@(cid == null || !p.Ok || busy)" @onclick="() => DrawGo(dreq)">@(cid != null && p.Ok ? p.ConfirmText : "无法开始")<EnterCap On="@(cid != null && p.Ok && !busy)" /></button>
+                    <button type="button" class="secondary apop-cancel" @onclick="G.ClosePop">取消<EscCap On="@G.EscOnDisk" /></button>
+                </Actions>
+            </AnchorPop>
+            break;
+        }
         case "gather":
         {
             var req = G.PendingAction!;
@@ -275,12 +311,14 @@
 @code {
     private bool _go;
     private bool _tried;
+    /// <summary>B61a1：选容器层里玩家点选的容器实例（换盘即清）。</summary>
+    private int? _drawPick;
     private GameSession.PopContext? _seen;
 
     /// <summary>浮窗目标仍然有效：相邻路线仍可走、敌人仍在本地可见、拖拽预览仍是当前选择。失效时不通知界面地收起。</summary>
     private bool Valid(GameSession.PopContext pop)
     {
-        if (!ReferenceEquals(pop, _seen)) { _seen = pop; _tried = false; }
+        if (!ReferenceEquals(pop, _seen)) { _seen = pop; _tried = false; _drawPick = null; }
         var s = G.S;
         var e = G.E;
         var ok = pop.Kind switch
@@ -291,6 +329,8 @@
             // B45：煅烧投料盘从中央火堆加工菜单的空加工位打开（盘叠在菜单之上）
             "charcoal" => s.Battle == null && (G.Panel == null || G.Panel == GameSession.FireMenuPanel) && e.FireAt(s, pop.Id) is { } popFire && popFire.Place == s.Ground,
             "lockstack" => s.Battle == null && G.Panel == null && e.AdjacentLockedGroups(s).Any(g => g.Routes.Count >= 3),
+            // B61a1：选容器层的资源点仍在当前地点且已发现（离开、进战斗或开面板即收起）
+            GameSession.DrawWaterPop => s.Battle == null && G.Panel == null && e.Config.Resources.Any(x => x.NodeId == pop.Id && x.BulkWater && x.LocationId == s.CurrentLocation) && s.Resources[pop.Id].Discovered,
             "gather" => G.Selected.Kind == SelectionKind.Action && G.PendingAction != null && G.PendingAction.Type == ActionType.Gather && G.PendingAction.TargetId == pop.Id,
             _ => true,
         };
@@ -340,6 +380,16 @@
             // B45（FACPROC 第 5 条）：从加工菜单进入的确认支路成功后只收起该支路、回菜单父层，不清菜单的设施上下文
             if (res.Ok) { if (G.Panel == GameSession.FireMenuPanel) G.ClosePop(); else G.ClearSelection(); }
         }
+        finally { _go = false; }
+    }
+
+    /// <summary>B61a1：选容器层「取水」「领取」确认（执行中锁按钮，重复点击不重复提交；失败时盘留着显示原因）。</summary>
+    private async Task DrawGo(ActionRequest req)
+    {
+        if (_go) return;
+        _go = true;
+        _tried = true;
+        try { await G.StartAction(req); }
         finally { _go = false; }
     }
 

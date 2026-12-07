@@ -189,7 +189,8 @@ public class B37aArtTests
             Assert.That(Cat.Plan(key), Is.EqualTo((ArtKind.Sprite, key)), key);
         }
         var razor = WebText("Components", "LocationStrip.razor") + WebText("Components", "ActionPops.razor");
-        Assert.That(Regex.Matches(razor, @"ArtCatalog\.ResourceKey\(r\.LocationId, r\.NodeId\)").Count, Is.EqualTo(2), "资源卡与采集浮窗");
+        // B61a1 改期望（S05 D6、Q1057 A：散水源「取水／领取」的选容器层是第二个资源浮窗，同用资源图）：原 2（资源卡与采集浮窗）
+        Assert.That(Regex.Matches(razor, @"ArtCatalog\.ResourceKey\(r\.LocationId, r\.NodeId\)").Count, Is.EqualTo(3), "资源卡、采集浮窗与选容器层");
         Assert.That(razor, Does.Not.Contain("ForResource"));
     }
 

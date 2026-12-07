@@ -783,7 +783,7 @@ namespace Survival.Core.Engine
                         pv.Warnings.Add($"{ActorDisplayName(s, a.Id)}的{StatName(id)}偏低，建议先恢复");
             }
             foreach (var i in carried.Where(i => i.IsCarried && !i.InContainer).OrderBy(i => i.InstanceId))
-                pv.CarryLines.Add($"{ItemName(i.ItemId)}×{i.Count}{(i.Durability != null ? $"（耐久{DurabilityText(i)}）" : "")}");
+                pv.CarryLines.Add($"{BottleName(i) ?? ItemName(i.ItemId)}×{i.Count}{(i.Durability != null ? $"（耐久{DurabilityText(i)}）" : "")}");
             foreach (var slot in EquipSlots.All)
             {
                 var it = s.Items.FirstOrDefault(i => i.Owner == ItemInstance.EquipOwner(GameState.PlayerId, slot));

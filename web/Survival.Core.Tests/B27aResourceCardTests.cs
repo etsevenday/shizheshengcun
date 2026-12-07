@@ -195,7 +195,9 @@ public class B27aResourceCardTests : TestBase
         var razor = File.ReadAllText(Path.Combine(Root(), "web", "Survival.Web", "Components", "LocationStrip.razor"));
         Assert.That(razor, Does.Contain("@if (cardWhy != null) { <div class=\"oc-line warn-line res-why\" title=\"@cardWhy\">@cardWhy</div> }"));
         Assert.That(razor, Does.Not.Contain("res-why\" title=\"@why\""));
-        Assert.That(razor, Does.Contain("<button type=\"button\" class=\"loc-btn res-btn\" disabled=\"@(why != null)\" title=\"@(why ?? \"单击直接开始；右侧显示预测\")\""));
+        // B61a1 改期望（S05 D6、Q1057 A：散水源有合格容器时按钮可点、打开选容器层，内核以「选择容器」占位原因 drawPick 表示；其余仍读原 why）：
+        // 原「disabled=\"@(why != null)\" title=\"@(why ?? …)\"」；按钮行为由 bUnit B61a1WaterUiTests.ResourceCard_* 断言渲染结果
+        Assert.That(razor, Does.Contain("class=\"loc-btn res-btn\" data-pt=\"res-go\" data-node=\"@nodeId\" disabled=\"@(why != null && !drawPick)\" title=\"@(drawPick ? \"选择容器后开始；右侧显示预测\" : why ?? \"单击直接开始；右侧显示预测\")\""));
         Assert.That(razor, Does.Contain("var why = busy ? (s.Main?.Status == ActionStatus.Paused ? \"行动暂停中\" : \"行动进行中\") : e.CanStart(s, req);"));
 
         var css = File.ReadAllLines(Path.Combine(Root(), "web", "Survival.Web", "wwwroot", "css", "fourrows.css"));

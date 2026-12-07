@@ -100,7 +100,9 @@ public sealed class DragController
         var dst = targetKey == null ? null : DropTarget.Parse(targetKey);
         if (src == null || dst == null) { G.Hover(null); return; }
         var intent = G.E.ResolveDrop(G.S, src, dst);
-        if (intent.Ok && intent.StartsAction && intent.Action != null)
+        // B61a1（S07 D6、Q1114 A）：容器拖到散水源松手直接开始取水／领取——悬停时右栏照原行动预测（含「装入{容器名}：预计{毫升}毫升」）
+        if (intent.Ok && intent.Verb == DropVerb.DrawWater && intent.Action != null) G.Hover(intent.Action, intent.Label);
+        else if (intent.Ok && intent.StartsAction && intent.Action != null)
         {
             var lighter = G.S.Items.FirstOrDefault(i => i.InstanceId == intent.Action.InstanceId);
             G.Hover(intent.Action, lighter == null ? "点燃火堆" : $"用{G.E.ItemName(lighter.ItemId)}点火");

@@ -312,6 +312,8 @@
                     var req = ActionRequest.Gather(r.NodeId);
                     var why = busy ? (s.Main?.Status == ActionStatus.Paused ? "行动暂停中" : "行动进行中") : e.CanStart(s, req);   // 按钮的锁与悬停原因
                     var cardWhy = e.ResourceCardReason(s, req, busy);   // Q252：卡面第二行只写资源自身状态，全局状态不让主图消失
+                    // B61a1（S05 D6、Q1057 A）：散水源有合格容器时按钮可点，点了在卡旁打开选容器层（内核以「选择容器」占位原因表示，不是门槛）
+                    var drawPick = r.BulkWater && why == GameEngine.WaterPickPending;
                     var noOutputLine = e.NoOutputYieldLine(r);   // Q254：没有确定产出的资源点
                     @* B32a（Q340、Q345）：重墨 V2 卡模板——副标＝账短标 · 每次产量（日补写在悬停与右栏），第二行＝风险行与资源自身原因；
                        库存为 0（Dim）与资源自身阻断（Blocked）为不可用，当前采集对象为加工中。
@@ -342,6 +344,13 @@
                                 var cacheLine = $"{GameEngine.AccountLabel(r)} · " + string.Join("、", r.Outputs.Select(o => $"{e.ItemName(o.Key)}{o.Value}"));   // B23（A10 §3）：四类账短标
                                 <div class="oc-line" title="@cacheLine"><AccountIcon Label="@GameEngine.AccountLabel(r)" />@cacheLine</div>
                             }
+                            else if (r.BulkWater)
+                            {
+                                // B61a1（S05 D6a：一次按所选容器余量装，原单次固定产量不再适用）：副标只写账短标与水种（暂用，去掉「每次N」）
+                                var bulkLine = $"{GameEngine.AccountLabel(r)} · {e.ItemName(e.BulkWaterOf(r))}";
+                                var bulkTip = bulkLine + (r.Refills ? $" · 日补{r.DailyRefill}" : "");
+                                <div class="oc-line" data-pt="res-bulk-line" title="@bulkTip"><AccountIcon Label="@GameEngine.AccountLabel(r)" />@bulkLine</div>
+                            }
                             else
                             {
                                 var per = r.Outputs.Values.First() * (tool != null && r.ToolBonus != null && !r.IsUnlimited ? r.ToolBonus.OutputMultiplier : 1) + e.PassiveGatherBonus(s, s.Player, r, r.Outputs.Keys.First());
@@ -359,10 +368,11 @@
                         </Line2>
                         <Footer>
                             @* 试玩修复 B5：与探索/清理同一按钮形态，悬停或聚焦即在右栏预测，离开恢复 *@
-                            @{ var verb = e.GatherVerbNow(s, r); var title = $"{verb}{r.Name}"; }
-                            <button type="button" class="loc-btn res-btn" disabled="@(why != null)" title="@(why ?? "单击直接开始；右侧显示预测")"
+                            @* B61a1（S05 D6）：散水源按钮动词「取水」，营区净水配给处「领取」（Q1054 A）；可点时打开选容器层，不直接开工 *@
+                            @{ var verb = r.BulkWater ? GameEngine.BulkVerb(r) : e.GatherVerbNow(s, r); var title = $"{verb}{r.Name}"; }
+                            <button type="button" class="loc-btn res-btn" data-pt="res-go" data-node="@nodeId" disabled="@(why != null && !drawPick)" title="@(drawPick ? "选择容器后开始；右侧显示预测" : why ?? "单击直接开始；右侧显示预测")"
                                     @onmouseenter="() => G.Hover(req, title)" @onfocus="() => G.Hover(req, title)" @onmouseleave="() => G.Hover(null)" @onblur="() => G.Hover(null)"
-                                    @onclick="() => Quick(req, nodeId)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                                    @onclick="() => drawPick ? OpenDraw(nodeId) : Quick(req, nodeId)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                                 <strong>@verb</strong>
                                 <small>@(minutes)分钟</small>
                             </button>
@@ -406,6 +416,13 @@
         G.Hover(null);
         SelectResource(nodeId);
         await G.StartAction(r);
+    }
+
+    /// <summary>B61a1：散水源「取水」「领取」打开选容器层。</summary>
+    private Task OpenDraw(string nodeId)
+    {
+        G.OpenDrawWater(nodeId);
+        return Task.CompletedTask;
     }
 
     private string _lastLocation = "";

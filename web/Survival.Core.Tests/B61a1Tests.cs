@@ -271,6 +271,24 @@ public class B61a1Tests : TestBase
         Assert.That(E.WaterTargetsBlocked(s, "clean_water", null), Is.EqualTo("不能混装不同水种。"));
     }
 
+    /// <summary>选容器层（界面）的候选与开工同口径：有限水源按可用库存封顶（D6a），不是散水源为空表。</summary>
+    [Test]
+    public void DrawWaterTargets_LimitedByStock_NonBulkEmpty()
+    {
+        var s = AtNode("w16_service");
+        NoCarriedContainers(E, s);
+        s.Resources["w16_service_cistern"].Available = 3;
+        var jug = Make(s, Canteen, ItemInstance.Carried);
+        var rows = E.DrawWaterTargets(s, "w16_service_cistern");
+        Assert.That(rows.Count, Is.EqualTo(1));
+        Assert.That((rows[0].InstanceId, rows[0].IntakeMl, rows[0].Text), Is.EqualTo((jug.InstanceId, 300, "分量水壶 · 可装300毫升")));
+        var t = AtNode("w34_depot");
+        NoCarriedContainers(E, t);
+        Make(t, Bottle, ItemInstance.Carried);
+        Assert.That(E.DrawWaterTargets(t, "w34_depot_bottles"), Is.Empty, "瓶装水点不是散水源");
+        Assert.That(E.DrawWaterTargets(t, "no_such_node"), Is.Empty);
+    }
+
     /// <summary>预览：确认句「取水（10分钟）」、估算行「装入{容器名}：预计{毫升}毫升」；配给处动作名「领取」。</summary>
     [Test]
     public void Preview_ConfirmAndEstimate()

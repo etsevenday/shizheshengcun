@@ -154,8 +154,10 @@
                 var tSel = sel.Kind == SelectionKind.Tool && sel.InstanceId == inst;
                 // B32a 试玩修复（Q345）：不可堆叠的有保质物品（各类尸体）腐败后同样挂危险叠层
                 var spoiledT = e.IsSpoiled(s, t);
+                // B61a1（S10 D6、Q1058 A）：水瓶按同一件的真实状态写「空水瓶」「瓶装脏水」「瓶装净水」，有水时下一行「{毫升}毫升」，空瓶不写
+                var tName = e.BottleName(t) ?? e.ItemName(t.ItemId);
                 <div @key="@("t:" + inst)" class="card-col @(tSel ? "open" : "")">
-                <div id="@(tSel ? "card-sel" : null)" data-peek="@Peek.Sel(SelectionKind.Tool, toolId, Owner, inst)" data-tip="@($"{e.ItemName(t.ItemId)} · {Ui.ItemLine(e, s, t)}")" data-pt="@($"card-{t.ItemId}")" data-card="@key" data-drag="@($"card:{key}")" data-drag-from="@from" data-drag-title="@e.ItemName(t.ItemId)" data-drop="@($"card:{key}")" data-drop-level="card"
+                <div id="@(tSel ? "card-sel" : null)" data-peek="@Peek.Sel(SelectionKind.Tool, toolId, Owner, inst)" data-tip="@($"{tName} · {Ui.ItemLine(e, s, t)}")" data-pt="@($"card-{t.ItemId}")" data-card="@key" data-drag="@($"card:{key}")" data-drag-from="@from" data-drag-title="@tName" data-drop="@($"card:{key}")" data-drop-level="card"
                      class="card item k2i @(t.Quality is "green" or "blue" ? "q-" + t.Quality : "") @(broken || CardStates.BrokenTool(t) ? "broken st-danger" : "") @(spoiledT ? "spoiled st-danger" : "") @(t.ReservedBy != null || locked ? "reserved" : "") @(tSel ? "selected" : "") @(G.Highlights.Contains(t.ItemId) ? "fresh" : "")"
                      role="button" tabindex="0" @onclick="() => SelectTool(inst, toolId)" @onkeydown="ev => OnCardKey(ev, () => SelectTool(inst, toolId))" title="@e.Item(t.ItemId).Desc">
                     @* B32a（Q345、Q356）：独立工具/单件卡副标固定「×{数量}」（B32c Q361：被预留时写「×1（预留1）」）；第二行先写已部署（自身阻断）、已腐败、已损坏（后两者挂危险叠层），
@@ -165,10 +167,10 @@
                         var deployed = e.IsDeployed(s, t);
                         var tLine = deployed ? "已部署 · 先收起才能拾取" : Ui.ItemLine(e, s, t);
                         // B51c1（Q772）：被本单锁定、完成后确定归 0 的同一工具，第二行写「本次生产结束后损坏」
-                        var tLine2 = deployed ? tLine : CardStates.ToolOrderState(e, s, t) ?? Ui.CardLine2(e, s, t);
+                        var tLine2 = deployed ? tLine : CardStates.ToolOrderState(e, s, t) ?? Ui.CardLine2(e, s, t) ?? e.BottleCardLine(t);
                     }
                     <div class="k2-info">
-                        <div class="k2-name-row"><b class="k2-name" title="@e.ItemName(t.ItemId)">@e.ItemName(t.ItemId)</b>@if (t.Quality is "green" or "blue") { <i class="qtag q-@t.Quality" title="@($"{e.QualityName(t)}色品质：附加词条{t.Affixes?.Count ?? 0}条")">@e.QualityName(t)</i> }</div>
+                        <div class="k2-name-row"><b class="k2-name" title="@tName">@tName</b>@if (t.Quality is "green" or "blue") { <i class="qtag q-@t.Quality" title="@($"{e.QualityName(t)}色品质：附加词条{t.Affixes?.Count ?? 0}条")">@e.QualityName(t)</i> }</div>
                         <div class="k2-sub is-qty" title="@tLine">@CardStates.ItemQtyText(t.Count, t.ReservedBy != null ? t.Count : 0)</div>
                         @if (tLine2 != null) { <div class="k2-l2 @(deployed ? "warn" : tLine2 is "已腐败" or "已损坏" ? "danger" : "")" title="@tLine">@tLine2</div> }
                     </div>

@@ -162,7 +162,8 @@ public class B43KeyHintTests : TestBase
         Assert.That(Web("Components/CraftOverlay.razor"), Does.Contain("@GameEngine.SitePlaceLabel<EnterCap On=\"@(placeWhy == null)\" />"), "放置工地键带唯一确认键帽");
         Assert.That(Web("Components/AnchorPop.razor"), Does.Contain("data-enter-scope tabindex=\"-1\""), "居中局部盘是确认区");
         var pops = Web("Components/ActionPops.razor");
-        Assert.That(Regex.Matches(pops, "data-enter ").Count, Is.EqualTo(3), "移动、投炭、采集各一个唯一确认（B41e3 删旧「接近」盘；敌踪盘不贴 Enter，Q499）");
+        // B61a1 改期望（S05 D6、Q1057 A：选容器层确认「取水（{耗时}）」也是该盘唯一确认）：原 3
+        Assert.That(Regex.Matches(pops, "data-enter ").Count, Is.EqualTo(4), "移动、投炭、采集、选容器取水各一个唯一确认（B41e3 删旧「接近」盘；敌踪盘不贴 Enter，Q499）");
         // B59a：晾制「收取」盘随晾制位专用收取按钮撤下（S11 §Q1029），原「收取随身／地面不贴默认 Enter」断言删去
         Assert.That(pops, Does.Not.Contain("@CardStates.HarvestToCarried"));
         Assert.That(pops, Does.Contain("终止本次远征…</button>").And.Not.Contain("data-enter disabled=\"@busy\" @onclick=\"G.OpenAbort\""), "打开终止确认窗不是提交");

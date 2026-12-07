@@ -1323,8 +1323,9 @@ public sealed partial class GameSession
     public Task<ActionResult> StartAppraise(int instanceId) => RunService(() => E.StartAppraise(S, instanceId, Guid.NewGuid().ToString("N")));
 
     /// <summary>交出所选样本 1 份换当日一档报价（5 分钟 wait；完成才交样、产物落地面）。</summary>
-    public Task<ActionResult> StartAppraisalTrade(int instanceId, string offerId) =>
-        RunService(() => E.StartAppraisalTrade(S, instanceId, offerId, Guid.NewGuid().ToString("N")));
+    /// <remarks>B61a1（Q1106 B）：兑换净水时带上玩家所选的自带容器（其余报价为 null）。</remarks>
+    public Task<ActionResult> StartAppraisalTrade(int instanceId, string offerId, int? waterContainerId = null) =>
+        RunService(() => E.StartAppraisalTrade(S, instanceId, offerId, Guid.NewGuid().ToString("N"), waterContainerId));
 
     /// <summary>教学样本免费说明（0 分钟，不扣纤维）。</summary>
     public ActionResult AppraisalTutorialNote(int instanceId)
@@ -1354,11 +1355,12 @@ public sealed partial class GameSession
     /// <summary>
     /// 办理一项城市事项：0 分钟的当场提交（登记、咨询、工坊入口等）；有工时的开工为主行动后收起面板照常推进（换药、施济、休息）。
     /// </summary>
-    public async Task<ActionResult> StartCityService(string serviceId, string? targetActorId, string? choiceId)
+    /// <remarks>B61a1（Q1106 B）：救助净水时带上玩家所选的自带容器（其余选项为 null）。</remarks>
+    public async Task<ActionResult> StartCityService(string serviceId, string? targetActorId, string? choiceId, int? waterContainerId = null)
     {
         if (State == null) return ActionResult.Fail("没有进行中的游戏");
         if (FormationOpen) return Commit(ActionResult.Fail(FormationOpenText));
-        var res = E.StartCityService(S, serviceId, targetActorId, choiceId, Guid.NewGuid().ToString("N"));
+        var res = E.StartCityService(S, serviceId, targetActorId, choiceId, Guid.NewGuid().ToString("N"), waterContainerId);
         Notice = res.Ok ? null : res.Reason;
         if (res.Ok)
         {
@@ -3486,6 +3488,20 @@ public sealed partial class GameSession
 
     /// <summary>B41e1：敌踪卡居中操作盘的浮窗种类（G.Pop.Kind；Id 为卡键）。</summary>
     public const string EnemyCardPop = "enemycard";
+
+    /// <summary>B61a1（S05 D6、Q1057 A）：散水源「取水」／营区配给「领取」的选容器层（G.Pop.Kind；Id 为资源点）。</summary>
+    public const string DrawWaterPop = "drawwater";
+
+    /// <summary>
+    /// B61a1：点散水源卡的「取水」「领取」按钮——选中该资源卡（右栏照原显示）并在卡旁打开选容器层；选好容器再点确认才开工（内核按真实实例重验）。
+    /// </summary>
+    public void OpenDrawWater(string nodeId)
+    {
+        if (State == null || DialogueLocked) return;
+        Hover(null);
+        Select(new Selection { Kind = SelectionKind.Resource, Id = nodeId });
+        OpenPop(DrawWaterPop, nodeId, ResourceCardDomId(nodeId));
+    }
 
     /// <summary>
     /// B41e1：点敌踪卡——按卡键选中（右栏敌踪详情）并打开居中操作盘。卡已不在当前地点、当前区域的可操作卡里时什么都不做（R05 Q457：不为失效卡开盘）。

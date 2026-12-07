@@ -761,7 +761,8 @@ public class B53aTests : TestBase
         Assert.That(d, Does.Contain("var canDiscard = !ReadOnly && !G.CityBrowsing;"));
         Assert.That(d, Does.Contain("var discardTarget = !canDiscard || potLiquid ? null"), "锅水只有丢弃水，不给整组丢弃");
         Assert.That(d, Does.Contain("potLiquid && sel.InstanceId is int potId ? DiscardTarget.PotWater(potId, sel.Id)"));
-        Assert.That(d, Does.Contain("canteen ? DiscardTarget.CanteenWater(inst.InstanceId)"));
+        // B61a1 改期望（水瓶的倒水、丢弃水属 B61a2，本批水瓶详情不放「丢弃水」；水壶不变）：原「canteen ? DiscardTarget.CanteenWater(…)」
+        Assert.That(d, Does.Contain("canteen && !bottle ? DiscardTarget.CanteenWater(inst.InstanceId)"));
         Assert.That(d, Does.Contain("<div class=\"row-act\"><span>水量</span><b>@e.CanteenLabel(inst)</b>"), "水壶水量行");
         Assert.That(d, Does.Contain("@onclick=\"() => G.OpenDiscard(waterTarget)\">@DiscardCopy.DiscardWater</button>"), "水量行末丢弃水");
         Assert.That(d, Does.Contain("<DiscardPanel Target=\"@discardTarget\" />"));

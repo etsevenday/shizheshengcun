@@ -98,6 +98,8 @@
             @foreach (var o in p.Outputs) { <ItemRow Icon="@o.ItemId" Name="@o.Name" Qty="@($"×{o.Count}")" Status="产出" /> }
         </div>
     }
+    @* B61a1（S05 D6「水源说明及预估展示选定容器、按公式算出的预计可装水量」；Q1057 A 暂用）：取水／领取装进所选容器的估算行 *@
+    @if (p.Ok && p.WaterFillLine != null) { <div class="apop-note water-fill" data-pt="water-fill-line">@p.WaterFillLine</div> }
     @* 当前风险／不可用原因：常驻首屏 *@
     @if (!p.Ok)
     {

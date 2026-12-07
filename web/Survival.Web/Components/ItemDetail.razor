@@ -64,7 +64,8 @@ else
     var affixLines = equipLines.Where(x => x.Label == "附加词条" || (x.Label == "品质" && equipLines.Any(y => y.Label == "附加词条"))).ToList();
     var moreEquip = equipLines.Where(x => !mainEquip.Contains(x) && !affixLines.Contains(x)).ToList();
     var descText = cfg.Use != null && cfg.Use.IsMedicine ? (cfg.Use.IsBandage ? "药品：止血、回血、压低病毒（本次实际效果见下）" : cfg.Use.IsAntibiotic ? "药品：抑制病毒（本次实际效果见下）" : "药品：清除感染（本次实际效果见下）")
-                 : cfg.Use != null ? GameEngine.UseEffectText(cfg.Use) + (e.UseRiskText(cfg) is string rk ? $"；{rk}" : "") : e.RailEquipDesc(inst, cfg.Desc);
+                 : cfg.Use != null ? GameEngine.UseEffectText(cfg.Use) + (e.UseRiskText(cfg) is string rk ? $"；{rk}" : "")
+                 : e.IsBottle(inst) ? "" : e.RailEquipDesc(inst, cfg.Desc);   // B61a1：水瓶的说明句写在表头下（见 bottle-hint），折叠组不重复
     var durRange = inst.MaxDurability.HasValue && inst.Durability.HasValue ? cfg.DurabilityMaxRange : null;
     // B22 试玩修复 M408：本实例地牢战利品（可封存）单独成卡，详情写明是哪一批
     var drN = batches.Where(b => b.Stacks[0].RewardOrigin != null).Sum(b => b.Count);
@@ -80,12 +81,13 @@ else
     var hasDesc = !string.IsNullOrEmpty(descText) || durRange != null || moreEquip.Count > 0 || takeOutNote != null || emptyPot || attackWeapon != null || total <= 1;
     // B53a：本次丢弃目标——锅水按锅＋水种（§Q859）；展开指定的单件（设施／锅内一份、工具）按该件；其余按所点那张卡的同 owner、同物品、同卡侧（未手选，§Q858）
     var canteen = !potLiquid && e.CanteenOf(inst) != null;
+    var bottle = e.IsBottle(inst);   // B61a1：水瓶的倒水、丢弃水在 B61a2，这里只显示水量
     var discardTarget = !canDiscard || potLiquid ? null
         : sel.Kind == SelectionKind.Tool && sel.InstanceId is int discardId ? DiscardTarget.Instance(discardId)
         : DiscardTarget.Group(sel.Owner, sel.Id, e.CardSideOf(chosen.Stacks[0]));
     var waterTarget = !canDiscard ? null
         : potLiquid && sel.InstanceId is int potId ? DiscardTarget.PotWater(potId, sel.Id)
-        : canteen ? DiscardTarget.CanteenWater(inst.InstanceId) : null;
+        : canteen && !bottle ? DiscardTarget.CanteenWater(inst.InstanceId) : null;
 
     <div class="detail-scroll rail-page" data-rail-type="@railType">
         <RailHead Source="@e.RailSourceLine(s, inst)">
@@ -94,7 +96,7 @@ else
                 @* 工具、锅等单件实例与卡下操作条同样写名称；可自用物品的摘要用内核的“饱食+35”写法，与卡片、操作条一致（试玩修复 B9） *@
                 @if (!cfg.IsStackable || sel.Kind == SelectionKind.Tool && sel.InstanceId.HasValue && !potLiquid)
                 {
-                    @cfg.Name@if (cfg.IsEquipment) { <small class="qtag q-@(inst.Quality ?? "white")">@e.QualityName(inst)</small> }
+                    @(e.BottleName(inst) ?? cfg.Name)@if (cfg.IsEquipment) { <small class="qtag q-@(inst.Quality ?? "white")">@e.QualityName(inst)</small> }
                 }
                 else
                 {
@@ -107,6 +109,8 @@ else
                 }
             </Name>
             <Sub>
+                @* B61a1（S07 D13、S14 D13-01、Q1058 A）：空水瓶详情只显示短提示「好想用来装点什么。」，有水的瓶显示 S10 目录句；放表头下直接可见，不进折叠组 *@
+                @if (e.BottleHint(inst) is string bottleHint) { <p class="rail-note" data-pt="bottle-hint">@bottleHint</p> }
                 @foreach (var og in otherBatches.GroupBy(b => e.CardSideOf(b.Stacks[0])))
                 {
                     <p class="rail-note muted">另有@(e.CardTitle(cfg.Id, og.Key))×@(og.Sum(b => b.Count))在另一张卡。</p>

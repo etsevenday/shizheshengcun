@@ -278,6 +278,14 @@ namespace Survival.Core.Engine
         private int? BulkLimitMl(ResourceConfig res, int stockUnits) =>
             res.IsUnlimited ? (int?)null : Math.Max(0, stockUnits) * WaterUnitMl(BulkWaterOf(res));
 
+        /// <summary>
+        /// 散水源选容器层（界面）的合格容器：与开工校验同一水种与有限库存上限（可用库存×每份毫升；无限水源不限）。不是散水源为空表。
+        /// </summary>
+        public List<WaterTargetRow> DrawWaterTargets(GameState s, string nodeId) =>
+            _res.TryGetValue(nodeId, out var res) && res.BulkWater && s.Resources.TryGetValue(nodeId, out var rs)
+                ? WaterTargets(s, BulkWaterOf(res), BulkLimitMl(res, rs.Available ?? 0))
+                : new List<WaterTargetRow>();
+
         /// <summary>散水源的动作名：营区净水配给处「领取」（Q1054 A、S05 D6），其余「取水」（S05 D6、S07 D11）。</summary>
         public static string BulkVerb(ResourceConfig res) => !res.XpAllowed && !res.IsUnlimited ? "领取" : "取水";
 

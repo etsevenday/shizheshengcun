@@ -1,0 +1,63 @@
+@inherits GameComponent
+
+@* B61a1（S05 D6／S10 B61a1 Q1106 B；Q1057 A 暂用）：选容器层——标题「选择容器」，只列合格容器（随身在前），每行「{容器名} · 可装{毫升}毫升」；
+   选中行下写「装入{容器名}：预计{毫升}毫升」（取水／领取）或「装入{容器名}：{毫升}毫升」（兑换、救助的确认时实际可领量）。
+   一个合格容器都没有时写内核给的第一句原因（需要可装水的容器。／容器已满。／不能混装不同水种。／装入后携带将超过30公斤）。
+   开发假设（布局）：默认选中第一行；所选容器失效（不再合格）时回到第一行；行用单选按钮。只是界面状态，提交时内核再按真实实例重验。 *@
+@{
+    var e = G.E;
+    var s = G.S;
+    var rows = Rows ?? e.WaterTargets(s, WaterId, LimitMl);
+    var pick = Current(rows);
+}
+<div class="water-pick" data-pt="water-pick">
+    @if (ShowTitle) { <div class="water-pick-head"><b>@DrawWaterCopy.PickTitle</b></div> }
+    @if (rows.Count == 0)
+    {
+        <div class="apop-risk" data-pt="water-pick-blocked">@(e.WaterTargetsBlocked(s, WaterId, LimitMl) ?? DrawWaterCopy.NeedContainer)</div>
+    }
+    else
+    {
+        <div class="city-targets water-pick-rows" role="radiogroup" aria-label="@DrawWaterCopy.PickTitle">
+            @foreach (var r in rows)
+            {
+                var id = r.InstanceId;
+                <label data-pt="water-pick-row" data-container="@id">
+                    <input type="radio" name="@($"water-pick-{Group}")" checked="@(pick?.InstanceId == id)" @onchange="() => Choose(id)" />
+                    <b>@r.Text</b>
+                </label>
+            }
+        </div>
+        @if (pick != null)
+        {
+            <div class="apop-note" data-pt="water-into-line">@(Estimate ? DrawWaterCopy.EstimateText(pick.Name, pick.IntakeMl) : DrawWaterCopy.IntoLineText(pick.Name, pick.IntakeMl))</div>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>要装的水种（净水、脏水）。</summary>
+    [Parameter] public string WaterId { get; set; } = "clean_water";
+    /// <summary>来源可取上限（毫升）：报价、救助额度；null 为不限。<see cref="Rows"/> 给了就不用。</summary>
+    [Parameter] public int? LimitMl { get; set; }
+    /// <summary>调用方已算好的候选（散水源用 E.DrawWaterTargets）；null 时按 WaterId／LimitMl 现算。</summary>
+    [Parameter] public List<WaterTargetRow>? Rows { get; set; }
+    /// <summary>true 写「预计」估算行（取水／领取），false 写确认时的实际可领量（兑换、救助）。</summary>
+    [Parameter] public bool Estimate { get; set; }
+    /// <summary>是否在层内写标题「选择容器」（浮窗自带标题时为 false）。</summary>
+    [Parameter] public bool ShowTitle { get; set; } = true;
+    /// <summary>单选组名（同页多个选容器层时区分）。</summary>
+    [Parameter] public string Group { get; set; } = "";
+    /// <summary>当前选中的容器实例（调用方保存）；不合格时按第一行。</summary>
+    [Parameter] public int? Selected { get; set; }
+    [Parameter] public EventCallback<int> SelectedChanged { get; set; }
+
+    private WaterTargetRow? Current(List<WaterTargetRow> rows) =>
+        rows.FirstOrDefault(r => r.InstanceId == Selected) ?? rows.FirstOrDefault();
+
+    private Task Choose(int id) => SelectedChanged.InvokeAsync(id);
+
+    /// <summary>调用方用：按与本组件相同的规则得出实际要提交的容器（所选仍合格就用它，否则第一行；没有合格容器为 null）。</summary>
+    public static int? Resolve(List<WaterTargetRow> rows, int? selected) =>
+        (rows.FirstOrDefault(r => r.InstanceId == selected) ?? rows.FirstOrDefault())?.InstanceId;
+}

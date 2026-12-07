@@ -106,7 +106,12 @@
             @if (why != null) { <div class="ca-note bad">@(GameEngine.UseButtonText(cfg))：@why</div> }
         }
 
-        @if (m.Instance is ItemInstance cInst && e.IsCanteen(cInst))
+        @if (m.Instance is ItemInstance bInst && e.IsBottle(bInst))
+        {
+            @* B61a1（S12 D6：瓶装水在既有饮水入口进行）：水瓶卡下只放饮水入口（自选饮水窗）；与水卡、壶、锅之间的倒水与装水在 B61a2 *@
+            @if (bInst.LiquidId != null && bInst.LiquidMl > 0) { <DrinkBox InstanceId="@bInst.InstanceId" /> }
+        }
+        else if (m.Instance is ItemInstance cInst && e.IsCanteen(cInst))
         {
             @* B16（R49，S10 X4、A07 X1.5）：分量水壶只装同一种水。B56（S10 文首 B53a Q929）：壶内饮用走自选饮水窗（N×100毫升、一次5分钟），不再固定一口250；
                装入／倒出按 02 Q978 A 定稿数量窗（标题「装水」「倒出」，默认1份、旁写「{毫升}毫升」、按钮「确认{数量}」）；单位句按 Q976 B 定稿「每份100毫升。」 *@

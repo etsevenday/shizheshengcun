@@ -99,13 +99,23 @@
             <p class="small">@v.QuoteTitle：第@(v.QuoteDay)日锁定</p>
             <p class="small">下次世界午夜@(v.NextMidnightText)起恢复@(v.QuotaTotal)包</p>
             <p class="small muted">@v.QuoteLockNote</p>
-            var why = v.Blocked ?? v.TradeBlocked ?? (tsample == null ? "先选一份样本" : tsample.TradeBlocked) ?? busy;
+            // B61a1（S10 B61a1 Q1106 B）：兑换净水先选自带的合法容器，确认时显示实际可领量（最多原报价，1 份＝100 毫升）；按钮名按实际可领毫升写（暂用）
+            var waterRows = offer.WaterLimitMl is int wlim ? G.E.WaterTargets(G.S, offer.ItemId, wlim) : null;
+            var waterPick = waterRows == null ? null : waterRows.FirstOrDefault(r => r.InstanceId == WaterContainerPick.Resolve(waterRows, _waterBox));
+            var waterWhy = waterRows == null || waterPick != null ? null : G.E.WaterTargetsBlocked(G.S, offer.ItemId, offer.WaterLimitMl) ?? DrawWaterCopy.NeedContainer;
+            var why = v.Blocked ?? v.TradeBlocked ?? (tsample == null ? "先选一份样本" : tsample.TradeBlocked) ?? waterWhy ?? busy;
             var sid = tsample?.InstanceId ?? 0;
             var oid2 = offer.OfferId;
+            var boxId = waterPick?.InstanceId;
+            @if (waterRows != null)
+            {
+                <WaterContainerPick WaterId="@offer.ItemId" LimitMl="@offer.WaterLimitMl" Group="appraisal" Selected="boxId" SelectedChanged="b => _waterBox = b" />
+            }
             <div class="btn-row">
-                @{ var tradeName = $"交出1份并换取{offer.ItemName}×{offer.Quantity}（{v.TradeMinutes}分钟）"; }
-                <GateButton Class="primary" Name="@tradeName" Blocked="@why" Title="@($"交出{tsample?.Name}1份（{tsample?.HolderText}），{v.TradeMinutes}分钟后{offer.Text}落在{v.OutputPlace}；中途停下不交样")"
-                            OnClick="() => G.StartAppraisalTrade(sid, oid2)">@tradeName</GateButton>
+                @{ var tradeName = waterPick != null ? $"交出1份并换取{DrawWaterCopy.OfferText(offer.ItemName, waterPick.IntakeMl)}（{v.TradeMinutes}分钟）" : $"交出1份并换取{offer.ItemName}×{offer.Quantity}（{v.TradeMinutes}分钟）"; }
+                @{ var tradeTip = waterPick != null ? $"交出{tsample?.Name}1份（{tsample?.HolderText}），{v.TradeMinutes}分钟后{DrawWaterCopy.IntoLineText(waterPick.Name, waterPick.IntakeMl)}；中途停下不交样" : $"交出{tsample?.Name}1份（{tsample?.HolderText}），{v.TradeMinutes}分钟后{offer.Text}落在{v.OutputPlace}；中途停下不交样"; }
+                <GateButton Class="primary" Name="@tradeName" Blocked="@why" Title="@tradeTip" data-pt="appraisal-trade-go"
+                            OnClick="() => G.StartAppraisalTrade(sid, oid2, boxId)">@tradeName</GateButton>
                 @if (why != null) { <span class="muted small">@why</span> }
             </div>
         }
@@ -124,4 +134,6 @@
     private int _sample;
     private string? _tradeRow;
     private string _offer = "";
+    /// <summary>B61a1：兑换净水所选的容器实例（界面状态；提交时内核重验）。</summary>
+    private int? _waterBox;
 }
