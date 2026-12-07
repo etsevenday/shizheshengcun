@@ -109,6 +109,8 @@ namespace Survival.Core.Engine
             p.EstimatedMinutes = c.GameMinute - s.GameMinute;
             // B35b（Q597 A、Q801 A、Q873 A）：制作／建造／维修／拆解的开工按钮带与“预计耗时”同源的时长，求不出可信完成写“未预估”及实际原因
             if (r.Type is ActionType.Craft or ActionType.Build && _recipes.TryGetValue(r.TargetId, out var startRc)) p.ConfirmText = StartButtonText(startRc, p);
+            // B61a1 试玩修复 B2（Q1057 A「取水（{耗时}）」）：散水取水的确认按钮耗时与选容器层耗时行同一实际预估（含当前倍率），不再写原基础耗时
+            if (plan.DrawContainer != null && plan.Res is Survival.Core.Config.ResourceConfig dres && dres.BulkWater) p.ConfirmText = DrawWaterConfirmText(dres, p);
             if (carryKey != null && run.Done)
             {
                 var done = (plan.IsSub ? c.Sub : c.Main)?.ActionId != id;

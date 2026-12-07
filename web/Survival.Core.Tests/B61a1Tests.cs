@@ -327,6 +327,58 @@ public class B61a1Tests : TestBase
         Assert.That(E.Preview(s, ActionRequest.Explore()).CarriedGramsAfter, Is.Null, "对照：别的行动不给");
     }
 
+    /// <summary>
+    /// B61a1 试玩修复 B1（Q1056 A、Q1057 A）：地面两只满瓶＋随身锅只因 30 公斤装不下 → 写「装入后携带将超过30公斤」，不被「容器已满。」盖掉；
+    /// 对照：只有满瓶时「容器已满。」；满瓶＋混装（无超重）沿原先满；混装＋超重也写超重句。
+    /// </summary>
+    [Test]
+    public void B1_FullBottlesPlusOverweightPot_ReportsOverweight()
+    {
+        var s = AtNode("stream");
+        NoCarriedContainers(E, s);
+        Make(s, Bottle, s.Ground, "dirty_water", 500);
+        Make(s, Bottle, s.Ground, "dirty_water", 500);
+        Assert.That(E.WaterTargetsBlocked(s, "dirty_water", null), Is.EqualTo("容器已满。"), "对照：只有满瓶");
+        var pot = Make(s, "pot", ItemInstance.Carried);
+        E.CreateItems(s, "dirty_water", 6, ItemInstance.ContainerOwner(pot.InstanceId));   // 锅 600/1000 毫升
+        LeaveRoom(s, 99);
+        Assert.That(E.WaterTargets(s, "dirty_water", null), Is.Empty);
+        Assert.That(E.WaterTargetsBlocked(s, "dirty_water", null), Is.EqualTo("装入后携带将超过30公斤"));
+        Assert.That(E.CanStart(s, ActionRequest.Gather("water")), Is.EqualTo("装入后携带将超过30公斤"), "点「取水」与右栏同句");
+
+        var t = AtNode("h02_square");
+        NoCarriedContainers(E, t);
+        Make(t, Bottle, t.Ground, "clean_water", 500);
+        Make(t, Bottle, t.Ground, "dirty_water", 100);
+        Assert.That(E.WaterTargetsBlocked(t, "clean_water", null), Is.EqualTo("容器已满。"), "满＋混装、无超重：沿原先满");
+        Make(t, Bottle, ItemInstance.Carried);
+        LeaveRoom(t, 99);
+        Assert.That(E.WaterTargetsBlocked(t, "clean_water", null), Is.EqualTo("装入后携带将超过30公斤"), "混装＋超重：超重句");
+    }
+
+    /// <summary>
+    /// B61a1 试玩修复 B2（Q1057 A「取水（{耗时}）」）：确认按钮的耗时与预估耗时同源——随身超过 20 公斤软上限时工作变慢，按钮跟着写实际预估；
+    /// 对照：轻装时仍「取水（10分钟）」。
+    /// </summary>
+    [Test]
+    public void B2_ConfirmText_UsesEstimatedMinutes()
+    {
+        var s = AtNode("stream");
+        NoCarriedContainers(E, s);
+        var b = Make(s, Bottle, s.Ground);
+        var light = E.Preview(s, ActionRequest.DrawWater("water", b.InstanceId));
+        Assert.That((light.EstimatedMinutes, light.ConfirmText), Is.EqualTo((10, "取水（10分钟）")));
+        LeaveRoom(s, 1000);   // 起点：随身约 29 公斤（超过 20 公斤软上限）
+        var heavy = E.Preview(s, ActionRequest.DrawWater("water", b.InstanceId));
+        Assert.That(heavy.EstimatedMinutes, Is.GreaterThan(10), "起点：超重后变慢");
+        Assert.That(heavy.ConfirmText, Is.EqualTo($"取水（{Clock.Duration(heavy.EstimatedMinutes)}）"));
+        Assert.That(heavy.ConfirmText, Is.EqualTo("取水（15分钟）"));   // 10 分钟 × 超重 1.25＝12.5 分钟，按 5 分钟段推到 15 分钟（配置 workFactors.overweight）
+        var m0 = s.GameMinute;
+        Start(s, ActionRequest.DrawWater("water", b.InstanceId));
+        Run(s);
+        Assert.That(s.GameMinute - m0, Is.EqualTo(heavy.EstimatedMinutes), "实际耗时与按钮一致");
+    }
+
     /// <summary>所选容器在开工前失效（被放回营地）→「容器已变，请重选。」；占用中的容器不出现在候选里。</summary>
     [Test]
     public void Changed_And_LockedContainerNotOffered()

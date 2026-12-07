@@ -117,6 +117,53 @@ public class B61a1WaterUiTests : WebTestBase
         Assert.That(cut3.FindAll("[data-pt=canteen-fill]").Count, Is.GreaterThanOrEqualTo(1), "对照：水壶照旧有「装入净水」");
     }
 
+    /// <summary>
+    /// B61a1 试玩修复 B3（S10 D6）：卡片操作窗里这件水瓶的名字按真实状态三态写——标题与「拾取…到随身」「放下…到地面」按钮；只换名字，句式不变。
+    /// 对照：别的物品（分量水壶）仍用物品名。
+    /// </summary>
+    [Test]
+    public void CardActions_BottleThreeStateName_TitleAndMoveButton()
+    {
+        var cases = new[] { ("clean_water", 500, "瓶装净水"), ("dirty_water", 300, "瓶装脏水"), ((string?)null, 0, "空水瓶") };
+        foreach (var (water, ml, name) in cases)
+        {
+            var g = Make("water_bottle", S.Ground, water, ml);
+            G.Notify();
+            var cut = Ctx.RenderComponent<CardActions>(p => p.Add(x => x.Sel, Tool(g)));
+            Assert.That(cut.Find("[data-pt=ca-title] b").TextContent, Is.EqualTo(name));
+            Assert.That(cut.Find("[data-pt=ca-move]").TextContent.Trim(), Does.StartWith($"拾取{name}到随身"));
+            Assert.That(cut.Markup, Does.Not.Contain("拾取水瓶"));
+            var c = Make("water_bottle", ItemInstance.Carried, water, ml);
+            G.Notify();
+            var cut2 = Ctx.RenderComponent<CardActions>(p => p.Add(x => x.Sel, Tool(c)));
+            Assert.That(cut2.Find("[data-pt=ca-title] b").TextContent, Is.EqualTo(name));
+            Assert.That(cut2.Find("[data-pt=ca-move]").TextContent.Trim(), Does.StartWith($"放下{name}到地面"));
+        }
+        var jug = Make("ration_canteen", S.Ground);
+        G.Notify();
+        var cj = Ctx.RenderComponent<CardActions>(p => p.Add(x => x.Sel, Tool(jug)));
+        Assert.That(cj.Find("[data-pt=ca-title] b").TextContent, Is.EqualTo("分量水壶"), "对照：非水瓶不变");
+    }
+
+    /// <summary>
+    /// B61a1 试玩修复 B2（Q1057 A）：选容器层确认按钮的耗时与层里的耗时行同一实际预估；随身超过 20 公斤软上限变慢时两处一起变。
+    /// </summary>
+    [Test]
+    public void DrawPicker_ConfirmDuration_MatchesTimeRow_WhenSlowed()
+    {
+        At("stream");
+        NoCarriedContainers();
+        Make("water_bottle", S.Ground);
+        var f = E.CreateItems(S, "fiber", 1, ItemInstance.Carried).Single();
+        f.Count = (E.Config.Carry.HardGrams - 1000 - E.CarriedGrams(S)) / 100;   // 起点：随身约 29 公斤（超过 20 公斤软上限）
+        G.Notify();
+        G.OpenDrawWater("water");
+        var pops = Ctx.RenderComponent<ActionPops>();
+        var time = pops.Find("[data-pt=water-pick-time]").TextContent.Replace("⏱", "").Trim();
+        Assert.That(time, Is.EqualTo("15分钟"));   // 10 分钟 × 超重 1.25＝12.5 分钟，按 5 分钟段推到 15 分钟（配置 workFactors.overweight）
+        Assert.That(pops.Find("[data-pt=water-pick-confirm]").TextContent, Does.StartWith($"取水（{time}）"));
+    }
+
     // ───────────── 资源卡「取水」与选容器层（S05 D6、Q1057 A） ─────────────
 
     /// <summary>

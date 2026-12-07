@@ -18,7 +18,7 @@
         <div class="ca-head">
             <span class="ir-icon">@Icons.Markup(m.Icon)</span>
             @* B54（Q790）：副行写本组实际总数（含预留），有真实预留时括注预留数；数量上限、按钮与请求仍按 m.Available *@
-            <span class="ca-title"><b>@m.Name</b><small>@CardStates.CardActionTitleText(m.From, m.Total, m.Reserved)</small></span>
+            <span class="ca-title" data-pt="ca-title"><b>@m.Name</b><small>@CardStates.CardActionTitleText(m.From, m.Total, m.Reserved)</small></span>
         </div>
 
         @if (m.Batches != null)
@@ -230,7 +230,7 @@
                         <button type="button" class="tbar-step" aria-label="增加" @onclick="() => Step(1, m)">+</button>
                         <button type="button" class="tbar-max" @onclick="() => SetN(m.ToCarried ? m.Max : m.Available)">@(m.ToCarried ? $"最多{m.Max}" : "全部")</button>
                     }
-                    <button type="button" class="tbar-go" data-enter aria-keyshortcuts="@(goOff ? null : goEdit ? "Enter" : "Space Enter")" disabled="@goOff" @onclick="() => Go(m, n)">@(verb)@(m.Instance != null ? m.Name : invalid ? "" : $"{n}份")到@(to)<EnterCap On="@(!HideEnterCap && !goOff)" Edit="@goEdit" /></button>
+                    <button type="button" class="tbar-go" data-pt="ca-move" data-enter aria-keyshortcuts="@(goOff ? null : goEdit ? "Enter" : "Space Enter")" disabled="@goOff" @onclick="() => Go(m, n)">@(verb)@(m.Instance != null ? m.Name : invalid ? "" : $"{n}份")到@(to)<EnterCap On="@(!HideEnterCap && !goOff)" Edit="@goEdit" /></button>
                 </div>
                 @if (m.Instance != null && e.CarcassOf(m.Instance.ItemId) != null)
                 {
@@ -565,10 +565,10 @@
             {
                 var it = e.FindItem(s, id);
                 if (it == null || !Here(it)) return null;
-                var name = $"{e.ItemName(it.ItemId)}";
+                var name = e.BottleName(it) ?? e.ItemName(it.ItemId);   // B61a1 试玩修复 B3（S10 D6）：水瓶按这件的真实状态写三态名，其余物品不变
                 // 设施里的一批（Q111 煅烧的木材×4 / 成品木炭×3）整批取出：份数照实显示
                 if (it.InFacility || (it.InContainer && !e.IsLiquid(it)))
-                    return new Model($"take:{id}", it.ItemId, it.ItemId, it.Count > 1 ? $"{e.ItemName(it.ItemId)}×{it.Count}" : name, e.WherePath(s, it), it.Count, Mode.TakeOut)
+                    return new Model($"take:{id}", it.ItemId, it.ItemId, it.Count > 1 ? $"{name}×{it.Count}" : name, e.WherePath(s, it), it.Count, Mode.TakeOut)
                     { Instance = it, UseId = UseOf(it), Owner = it.Owner, Total = it.Count, Reserved = it.ReservedBy != null ? it.Count : 0 };
                 if (it.Owner != ItemInstance.Carried && it.Owner != here) return null;
                 var toCarried = it.Owner != ItemInstance.Carried;

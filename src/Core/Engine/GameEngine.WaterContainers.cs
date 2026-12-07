@@ -250,8 +250,9 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>
-        /// 一个合格容器都没有时的原因（Q1057 A 暂用顺序：一个容器都没有→「需要可装水的容器。」，有容器但满了→「容器已满。」，
-        /// 装着别的水→「不能混装不同水种。」；只因负重装不下→「装入后携带将超过30公斤」）。有合格容器为 null。
+        /// 一个合格容器都没有时的原因（Q1057 A 暂用顺序：一个容器都没有→「需要可装水的容器。」，有容器但都满了→「容器已满。」，
+        /// 都装着别的水→「不能混装不同水种。」）。B61a1 试玩修复 B1（Q1056 A）：只要有容器是因为 30 公斤装不下，就写「装入后携带将超过30公斤」，
+        /// 不被别的满／混装容器盖掉（Q1057 A 的「都满了」「都装着别的水」此时不成立）；满与混装并存且无超重时沿原先满后混装。有合格容器为 null。
         /// </summary>
         public string? WaterTargetsBlocked(GameState s, string waterId, int? limitMl)
         {
@@ -264,7 +265,7 @@ namespace Survival.Core.Engine
                 if (why == null) return null;
                 whys.Add(why);
             }
-            foreach (var w in new[] { DrawWaterCopy.Full, DrawWaterCopy.Mixed })
+            foreach (var w in new[] { DrawWaterCopy.Overweight(Config.Carry.HardGrams / 1000), DrawWaterCopy.Full, DrawWaterCopy.Mixed })
                 if (whys.Contains(w)) return w;
             return whys[0];
         }
@@ -285,6 +286,16 @@ namespace Survival.Core.Engine
             _res.TryGetValue(nodeId, out var res) && res.BulkWater && s.Resources.TryGetValue(nodeId, out var rs)
                 ? WaterTargets(s, BulkWaterOf(res), BulkLimitMl(res, rs.Available ?? 0))
                 : new List<WaterTargetRow>();
+
+        /// <summary>
+        /// B61a1 试玩修复 B2：散水取水确认按钮「取水（{耗时}）」「领取（{耗时}）」，{耗时} 与耗时行同源（预估完成分钟）；
+        /// 求不出可信完成时沿开工按钮写法「{动作}（未预估：{短原因}）」。
+        /// </summary>
+        public static string DrawWaterConfirmText(ResourceConfig res, ActionPreview p)
+        {
+            if (!p.PlanFailed) return DrawWaterCopy.PickConfirmText(BulkVerb(res), Clock.Duration(p.EstimatedMinutes));
+            return p.PlanFailShort is string why ? $"{BulkVerb(res)}（{NotEstimated}：{why}）" : $"{BulkVerb(res)}（{NotEstimated}）";
+        }
 
         /// <summary>散水源的动作名：营区净水配给处「领取」（Q1054 A、S05 D6），其余「取水」（S05 D6、S07 D11）。</summary>
         public static string BulkVerb(ResourceConfig res) => !res.XpAllowed && !res.IsUnlimited ? "领取" : "取水";
