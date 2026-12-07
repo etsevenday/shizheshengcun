@@ -287,7 +287,7 @@ else
                 @if (emptyPot)
                 {
                     var pc0 = e.PotConfig(inst);
-                    <div class="rail-text">空锅。净水或脏水卡拖到锅的水量条装入，水瓶、分量水壶拖到锅上或用它们的「倒入…」倒进来（每份@(pc0.UnitMl)毫升，同一锅只装一种水）；生块根拖到锅的食材区（@(pc0.FoodSlots)个食材位）。</div>
+                    <div class="rail-text">空锅。水瓶、分量水壶拖到锅上或用它们的「倒入…」倒进来（每份@(pc0.UnitMl)毫升，同一锅只装一种水）；生块根拖到锅的食材区（@(pc0.FoodSlots)个食材位）。</div>
                 }
                 @if (takeOutNote != null) { <div class="rail-text">@takeOutNote</div> }
                 @if (durRange != null || moreEquip.Count > 0 || attackWeapon != null || total <= 1)

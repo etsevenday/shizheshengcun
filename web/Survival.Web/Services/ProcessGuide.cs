@@ -56,8 +56,8 @@ public static class ProcessGuide
         {
             "boil_water" => new()
             {
-                // B61a2a（S10 B61a2 Q1109；暂用）：瓶壶拖到锅水量条＝倒水；水卡撤除归 B61a2b
-                (p.InputId, e.ItemName(p.InputId), "1. 把水卡或水瓶、水壶拖到锅的水量条，每份100毫升"),
+                // B61a2a（S10 B61a2 Q1109；暂用）：瓶壶拖到锅水量条＝倒水。B61a2b（S10 B61a Q1053 撤水卡）：删「水卡或」
+                (p.InputId, e.ItemName(p.InputId), "1. 把水瓶、水壶拖到锅的水量条，每份100毫升"),
                 ("pot", "金属锅", "2. 把锅拖到火堆的空加工位"),
                 ("fire_lit", "燃烧的火堆", $"3. 点火并保持燃料，{heat}"),
                 (p.OutputId, e.ItemName(p.OutputId), "4. 留在原锅，可饮用或倒出"),

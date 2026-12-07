@@ -159,7 +159,8 @@ public class B43KeyHintTests : TestBase
         // B36aRestUiTests.NewOpen_TwoHourRows_NoPreselect_StartDisabledWithReason／ClickPick_StartEnabledWithHours_HoverOtherThenBackToPicked 断言渲染结果
         Has("JourneyOverlay", "准备好了<EnterCap");
         // B57b 改期望（S09 Q935 B、Q1014：现场建造配方的本次制作区唯一动作改为「放置工地」，与开工键、投料键互斥分支各一个唯一确认）：原 2
-        Has("CraftOverlay", "<EnterCap On=\"@(p.Ok && !startBusy)\" />", 3);
+        // B61a2b 改期望 3→4（S10 B61a2 Q1136 A：净水片本次制作区的「用净水片（20分钟后变净水）」与开工键互斥分支，各一个唯一确认）
+        Has("CraftOverlay", "<EnterCap On=\"@(p.Ok && !startBusy)\" />", 4);
         Assert.That(Web("Components/CraftOverlay.razor"), Does.Contain("@GameEngine.SitePlaceLabel<EnterCap On=\"@(placeWhy == null)\" />"), "放置工地键带唯一确认键帽");
         Assert.That(Web("Components/AnchorPop.razor"), Does.Contain("data-enter-scope tabindex=\"-1\""), "居中局部盘是确认区");
         var pops = Web("Components/ActionPops.razor");

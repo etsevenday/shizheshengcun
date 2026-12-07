@@ -150,6 +150,26 @@ public class B61a2bWaterUiTests : WebTestBase
         Assert.That((f2.LiquidId, f2.LiquidMl, f1.LiquidMl, jug.LiquidMl), Is.EqualTo(((string?)Clean, 2000, 0, 0)));
     }
 
+    // ───────────── 帮助与引导不再提水卡（Q1053） ─────────────
+
+    /// <summary>
+    /// S10 B61a Q1053（撤除水卡与装倒路径）：帮助全部条目、烧水引导步骤里都不再出现「水卡」（空锅详情说明在默认收起的说明组里，同样删去，未单测）；
+    /// 对照：烧水引导第一步仍写「把水瓶、水壶拖到锅的水量条，每份100毫升」。
+    /// </summary>
+    [Test]
+    public void Help_NoWaterCardWording()
+    {
+        Fresh();
+        var paras = HelpCatalog.Topics.SelectMany(tp => tp.Entries).SelectMany(en => en.Paragraphs(E, S)).ToList();
+        Assert.That(paras.Count, Is.GreaterThan(0), "起点：帮助有段落");
+        // 例外：同伴食饮帮助第一句「饮水卡」是 B28 逐字合同句（Panel_CopyVerbatimAgainstContract），开发方不改写，另提 02 次要问题
+        Assert.That(paras.Where(x => x.Contains("水卡") && x != FeedPanelCopy.HelpText[0]), Is.Empty);
+        var boil = E.Config.Processes.Single(x => x.Id == "boil_water");
+        var steps = ProcessGuide.Steps(E, boil).Select(x => x.note).ToList();
+        Assert.That(steps[0], Is.EqualTo("1. 把水瓶、水壶拖到锅的水量条，每份100毫升"));
+        Assert.That(steps.Where(x => x.Contains("水卡")), Is.Empty);
+    }
+
     /// <summary>Q1128 B 卡面「净水{毫升}毫升」；Q1131 A 详情入口写「接出…」（同倒入的选去向与数量窗），接出 3 份进空瓶。</summary>
     [Test]
     public void Filter_CardLine_TakeOutLabel()
