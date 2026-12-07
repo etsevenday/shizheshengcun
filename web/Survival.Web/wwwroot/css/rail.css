@@ -99,6 +99,8 @@
    不落到下方脚注后面，两块一起移动不互相遮挡；滚到原位时与原排版一致 */
 [data-detail-rail] .detail-scroll > .discard-dock { position: sticky; bottom: 0; z-index: 2; flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding-top: 6px; background: var(--surface); box-shadow: 0 -8px 8px -8px rgba(0, 0, 0, .7); }
 [data-detail-rail] .discard-dock:empty { display: none; }
+/* B61a2a 试玩修复（M1292）：详情里有贴底「丢弃」时，滚到可见（「倒入…」数量窗的「确认n」等）给贴底块让出底边，不被它盖住 */
+[data-detail-rail] .detail-scroll:has(> .discard-dock:not(:empty)) { scroll-padding-bottom: 60px; }
 [data-detail-rail] .discard-btn { flex: 1 1 auto; min-height: 40px; padding: 6px 14px; font-size: var(--fs-body); color: #f3e3d6; background: #5e3528; border: 1px solid #a8735d; border-radius: 4px; }
 [data-detail-rail] .discard-btn:hover { background: #6e3f30; border-color: #d9a07f; }
 [data-detail-rail] .discard-btn.inline { flex: 0 0 auto; min-height: 30px; padding: 2px 10px; font-size: var(--fs-aux); margin-left: 8px; }

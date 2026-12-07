@@ -378,6 +378,30 @@ public class B61a2aWaterUiTests : WebTestBase
     }
 
     /// <summary>
+    /// 试玩修复（M1292）：1280×720 右栏「倒入…」展开后数量窗落在可视范围以下——点开时交 survival.revealNearest 把面板滚到可见一次，「确认n」标 data-reveal-last；
+    /// 对照：点开前没有这次请求，再点收起、改数量都不再请求。
+    /// </summary>
+    [Test]
+    public void FixM1292_PourOpen_RevealsConfirm()
+    {
+        NoContainers();
+        var bottle = Make("water_bottle", ItemInstance.Carried, Clean, 500);
+        Make("ration_canteen", S.Ground);
+        G.Select(Tool(bottle));
+        var cut = Ctx.RenderComponent<ItemDetail>();
+        int Reveals() => Ctx.JSInterop.Invocations.Count(i => i.Identifier == "survival.revealNearest");
+        var before = Reveals();
+        cut.Find("[data-pt=pour-open]").Click();
+        Assert.That(cut.Find("[data-pt=pour-confirm]").HasAttribute("data-reveal-last"), Is.True);
+        Assert.That(Reveals(), Is.EqualTo(before + 1), "点开滚一次");
+        cut.Find("[data-pt=pour-input]").Input("2");
+        Assert.That(Reveals(), Is.EqualTo(before + 1), "改数量不滚");
+        cut.Find("[data-pt=pour-open]").Click();
+        Assert.That(cut.FindAll("[data-pt=pour-confirm]"), Is.Empty, "再点收起");
+        Assert.That(Reveals(), Is.EqualTo(before + 1), "收起不滚");
+    }
+
+    /// <summary>
     /// 试玩修复 3（S10 Q1109／Q1142「普通合法松手即倒」）：网页壳拖整口锅（净水 500 毫升）到另一口空锅的食材区 potfood:{id}——
     /// 起拖时该落点是 instant（高亮可放），松手即倒全部 500 毫升（DragController → GameSession.ExecuteDrop，不读拖动数量）。
     /// 对照：装脏水的锅拖到这口已有净水的锅的食材区＝混装，起拖 quiet、松手无原因、两边不变。

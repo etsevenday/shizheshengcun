@@ -1,4 +1,5 @@
 @inherits GameComponent
+@inject IJSRuntime JS
 
 @* B61a2a（S07／S10 B61a2 Q1109、Q1142；02 次要按 A 暂用）：瓶、壶、锅详情「倒入…」——点开列本人随身、当前地面与当前区火堆里此刻能接的容器
    （只列合格的，每行「{容器名}（{随身/地面/火堆}） · 可装{毫升}毫升」），选一行后出 Q978 A 定稿数量窗（标题「倒出」，默认 1 份、旁写「{毫升}毫升」、
@@ -13,7 +14,7 @@
     var busy = G.Running || e.IsBusy(s);
     var rows = e.PourTargets(s, src);
     var blocked = busy ? "行动进行中" : rows.Count == 0 ? e.PourTargetsBlocked(s, src) ?? DrawWaterCopy.NeedContainer : null;
-    <div class="pour-panel" data-pt="pour-panel">
+    <div class="pour-panel" data-pt="pour-panel" @ref="_box">
         <div class="tbar-row keep-row">
             <button type="button" class="tbar-go alt" data-pt="pour-open" disabled="@(blocked != null)" aria-expanded="@(_open && blocked == null ? "true" : "false")"
                     title="@(blocked ?? PourCopy.QtyTitle)" @onclick="Toggle">@PourCopy.Open</button>
@@ -51,7 +52,7 @@
                 </div>
                 <div class="tbar-row pour-go-row" data-pt="pour-go-row">
                     @* 开发假设：不贴 data-enter（所在详情已有别的主确认），与水壶装倒数量窗一样只点按 *@
-                    <button type="button" class="tbar-go" data-pt="pour-confirm" disabled="@invalid" @onclick="() => Go(pick.InstanceId, n * unit)">确认@(n)</button>
+                    <button type="button" class="tbar-go" data-pt="pour-confirm" data-reveal-last disabled="@invalid" @onclick="() => Go(pick.InstanceId, n * unit)">确认@(n)</button>
                 </div>
                 @if (invalid) { <div class="ca-note bad" data-pt="pour-qty-bad">@GameEngine.QtyRangeText(max)</div> }
             </div>
@@ -78,6 +79,22 @@
     {
         _open = !_open;
         _text = "1";
+        _reveal = _open;
+    }
+
+    private ElementReference _box;
+    private bool _reveal;
+
+    /// <summary>
+    /// B61a2a 试玩修复（M1292）：右栏 1280×720 下「倒入…」展开后目标行、数量行和「确认n」落在详情滚动区可视范围以下，被贴底的「丢弃」与脚注挡住。
+    /// 展开后把本面板滚到可见（survival.revealNearest，最近边对齐），再保证标了 data-reveal-last 的「确认n」可见；贴底「丢弃」的高度由 rail.css 的 scroll-padding-bottom 让出。
+    /// 只在点开时滚一次，收起与改数量不滚。
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_reveal) return;
+        _reveal = false;
+        try { await JS.InvokeVoidAsync("survival.revealNearest", _box); } catch (Exception) { /* 只影响定位 */ }
     }
 
     private void Choose(int id)
