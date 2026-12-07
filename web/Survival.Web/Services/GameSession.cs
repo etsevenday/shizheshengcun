@@ -2314,6 +2314,8 @@ public sealed partial class GameSession
         if (r.Kind == InstantKind.MoveToPot) { r.RequestId = requestId; return FireMenuMove(r); }
         r.Count = Math.Max(1, count);
         if (r.Kind == InstantKind.Reorder) r.Count = 1;
+        // B61a2a（S07／S10 Q1109）：拖放倒水不读拖动数量，按提交时最大可转量（内核 Count 0）
+        if (r.Kind == InstantKind.PourWater) r.Count = 0;
         r.RequestId = requestId;
         var res = Instant(r);
         if (res.Ok) ReconcileSelection();

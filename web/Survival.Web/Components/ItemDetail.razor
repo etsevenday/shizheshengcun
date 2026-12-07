@@ -81,13 +81,17 @@ else
     var hasDesc = !string.IsNullOrEmpty(descText) || durRange != null || moreEquip.Count > 0 || takeOutNote != null || emptyPot || attackWeapon != null || total <= 1;
     // B53a：本次丢弃目标——锅水按锅＋水种（§Q859）；展开指定的单件（设施／锅内一份、工具）按该件；其余按所点那张卡的同 owner、同物品、同卡侧（未手选，§Q858）
     var canteen = !potLiquid && e.CanteenOf(inst) != null;
-    var bottle = e.IsBottle(inst);   // B61a1：水瓶的倒水、丢弃水在 B61a2，这里只显示水量
+    // B61a2a（S10 B61a2 Q1133）：水瓶与分量水壶一样在水量行末「丢弃水」（沿水壶专用窗口）
     var discardTarget = !canDiscard || potLiquid ? null
         : sel.Kind == SelectionKind.Tool && sel.InstanceId is int discardId ? DiscardTarget.Instance(discardId)
         : DiscardTarget.Group(sel.Owner, sel.Id, e.CardSideOf(chosen.Stacks[0]));
     var waterTarget = !canDiscard ? null
         : potLiquid && sel.InstanceId is int potId ? DiscardTarget.PotWater(potId, sel.Id)
-        : canteen && !bottle ? DiscardTarget.CanteenWater(inst.InstanceId) : null;
+        : canteen ? DiscardTarget.CanteenWater(inst.InstanceId) : null;
+    // B61a2a（S10 B61a2 Q1109、Q1142）：正式点选的瓶、壶、锅（锅里的水按那口锅）详情有「倒入…」；悬停只读、加工菜单只读、鸟瞰浏览不放
+    int? pourSource = !canDiscard ? null
+        : potLiquid ? sel.InstanceId
+        : canteen || potInfo ? inst.InstanceId : null;
 
     <div class="detail-scroll rail-page" data-rail-type="@railType">
         <RailHead Source="@e.RailSourceLine(s, inst)">
@@ -227,6 +231,8 @@ else
             }
         </div>
 
+        @if (pourSource is int pourId) { <PourPanel SourceId="@pourId" /> }
+
         @* 当前风险／不可用原因：常驻首屏，不随折叠藏掉 *@
         @if (p != null)
         {
@@ -268,7 +274,7 @@ else
                 @if (emptyPot)
                 {
                     var pc0 = e.PotConfig(inst);
-                    <div class="rail-text">空锅。净水或脏水卡拖到锅的水量条装入（每份@(pc0.UnitMl)毫升，同一锅只装一种水）；生块根拖到锅的食材区（@(pc0.FoodSlots)个食材位）。</div>
+                    <div class="rail-text">空锅。净水或脏水卡拖到锅的水量条装入，水瓶、分量水壶拖到锅上或用它们的「倒入…」倒进来（每份@(pc0.UnitMl)毫升，同一锅只装一种水）；生块根拖到锅的食材区（@(pc0.FoodSlots)个食材位）。</div>
                 }
                 @if (takeOutNote != null) { <div class="rail-text">@takeOutNote</div> }
                 @if (durRange != null || moreEquip.Count > 0 || attackWeapon != null || total <= 1)

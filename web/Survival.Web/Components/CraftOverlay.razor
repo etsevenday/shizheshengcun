@@ -306,8 +306,9 @@
                         {
                             var item = kv.Key;
                             var need = kv.Value * batch;
-                            var have = e.AvailableCount(s, item, true);
-                            var carried = e.UsableBatches(s, item, false).Sum(i => i.Count);
+                            // B61a2a（S10 B61a2 Q1108、Q1110）：手工配方的净水、固定净水台的水另计本人随身与当前地面瓶壶（净水台另含离火的锅）里的整份
+                            var have = e.RecipeOwnCount(s, rc, item);
+                            var carried = e.UsableBatches(s, item, false).Sum(i => i.Count) + CarriedBoxUnits(rc, item);
                             var reserved = s.Items.Where(i => i.ItemId == item && i.ReservedBy != null && (i.IsCarried || i.Owner == s.Ground)).Sum(i => i.Count);
                             var plan = Fill(item, need);
                             // B35a2b（Q596／Q598；开发假设 A3）：已勾选且显示时可选数加同伴可用，材料行补“同伴可用{数量}”，下面列“取用{姓名}的{材料名}×{数量}”；框隐藏时不计同伴
@@ -334,6 +335,14 @@
                                     {
                                         <span class="batch-chip co" data-pt="craft-co-take">@ct</span>
                                     }
+                                    @* B61a2a（S10 B61a2 Q1108／Q1177，暂用）：配方净水从瓶壶取的逐件来源「{容器名}（{归属}）取{毫升}毫升」（含同伴那份）；净水台的写在投料栏 *@
+                                    @if (!stationRecipe && GameEngine.IsCraftWater(item))
+                                    {
+                                        @foreach (var wl in e.CraftWaterLines(s, rc, batch, coQuote))
+                                        {
+                                            <span class="batch-chip water" data-pt="craft-water-take">@wl</span>
+                                        }
+                                    }
                                 </span>
                             </ItemRow>
                         }
@@ -353,7 +362,8 @@
                         }
                         @foreach (var kv in rc.Outputs)
                         {
-                            <ItemRow Icon="@kv.Key" Name="@e.ItemName(kv.Key)" Qty="@($"×{kv.Value * batch}")" Status="@(rc.IsDrying ? "完成后留在晾制位占位，回到晾制架所在地取出" : $"完成后放在{e.ZoneName(s, s.Ground)}地面")" />
+                            @* B61a2a（S10 B61a）：固定净水台的水留在本批成品格（暂用「完成后留在本批成品格，用容器接取。」） *@
+                            <ItemRow Icon="@kv.Key" Name="@e.ItemName(kv.Key)" Qty="@($"×{kv.Value * batch}")" Status="@(rc.IsDrying ? "完成后留在晾制位占位，回到晾制架所在地取出" : stationRecipe && e.IsWaterItem(kv.Key) ? StationWaterCopy.OutputStays : $"完成后放在{e.ZoneName(s, s.Ground)}地面")" />
                         }
                         </div>
                         </div>
@@ -385,18 +395,57 @@
                                     var takeStamp = e.StationTakeStamp(s, zonePlace, rc.Station, bid);
                                     var stationId = rc.Station;
                                     <div class="sq-row @(sbItem.Residual ? "residual" : "")" data-station-batch="@bid">
-                                        @if (sbItem.Residual)
+                                        @if (!GameEngine.IsProcessing(sbItem))
                                         {
+                                            @* B61a2a（S10 B61a、Q1112）：余料条目与成品格只写序号、配方与「余料」／「成品」 *@
                                             <span class="cg-facts"><b title="@rowText">@rowText</b></span>
                                         }
                                         else
                                         {
-                                            <span class="cg-facts"><b title="@rowText">@rowText</b><small class="cg-xp" title="@e.StationBatchXpNote(s, sbItem)">@e.StationBatchXpNote(s, sbItem)</small><small class="cg-sum">@e.StationOutputGround(s, zonePlace)</small></span>
+                                            @* B61a2a（S10 B61a）：产物是水的批写「完成后留在本批成品格，用容器接取。」（暂用），其余沿原「完成后放在{区域}地面。」 *@
+                                            <span class="cg-facts"><b title="@rowText">@rowText</b><small class="cg-xp" title="@e.StationBatchXpNote(s, sbItem)">@e.StationBatchXpNote(s, sbItem)</small><small class="cg-sum">@e.StationOutputGround(s, zonePlace, sbItem.RecipeId)</small></span>
                                         }
-                                        <button type="button" class="secondary cg-start" data-station-take title="@takeWhy" disabled="@(takeWhy != null || StationHeld)"
+                                        <button type="button" class="secondary cg-start" data-station-take title="@takeWhy" disabled="@(takeWhy != null || StationHeld)" aria-expanded="@(_batchTake == bid ? "true" : null)"
                                                 @onclick="(MouseEventArgs ev) => TakeStation(zonePlace, stationId, bid, takeStamp, ev)">@GameEngine.TakeLabel</button>
+                                        @if (_batchTake == bid && takeWhy == null && e.StationWaterKinds(s, zonePlace, stationId, bid).FirstOrDefault() is string bw)
+                                        {
+                                            @* B61a2a（S10 Q1111、Q1057 A）：本批有水时「取出」先选容器；没有合格容器时只写原因，别的原料照取、水留原格 *@
+                                            var bRows = e.StationWaterTargets(s, zonePlace, stationId, bw, bid);
+                                            var bBox = WaterContainerPick.Resolve(bRows, _waterBox);
+                                            <div class="sq-pick" data-pt="station-take-pick" data-water="@bw">
+                                                <WaterContainerPick WaterId="@bw" Rows="bRows" ShowTitle="true" Group="@($"st-{bid}")" Selected="_waterBox" SelectedChanged="v => _waterBox = v" />
+                                                <button type="button" class="secondary" data-pt="station-take-confirm" disabled="@StationHeld"
+                                                        @onclick="(MouseEventArgs ev) => TakeStationInto(zonePlace, stationId, bid, takeStamp, bBox, ev)">@StationWaterConfirm</button>
+                                            </div>
+                                        }
+                                        @* B61a2a（S10 B61a2 Q1111／Q1112，暂用）：格内的水按水种一行「{水种}{毫升}毫升」（余料条目加「（待接回）」），行末「取出」选容器接，只接实际可装的整百毫升 *@
+                                        @foreach (var wr in e.StationWaterRows(s, zonePlace, sbItem))
+                                        {
+                                            var wid = wr.WaterId;
+                                            var wOpen = _waterTake == (bid, wid);
+                                            var wStamp = takeStamp;
+                                            <div class="sq-water" data-pt="station-water-row" data-water="@wid">
+                                                <span data-pt="station-water-label">@wr.Text</span>
+                                                <button type="button" class="secondary" data-pt="station-water-take" disabled="@(e.StationTakeBlocked(s, zonePlace) != null || StationHeld)"
+                                                        title="@e.StationTakeBlocked(s, zonePlace)" aria-expanded="@(wOpen ? "true" : "false")" @onclick="() => ToggleWaterTake(bid, wid)">@GameEngine.TakeLabel</button>
+                                            </div>
+                                            @if (wOpen)
+                                            {
+                                                var wRows = e.StationWaterTargets(s, zonePlace, stationId, wid, bid);
+                                                var wBox = WaterContainerPick.Resolve(wRows, _waterBox);
+                                                var wWhy = e.StationWaterTakeBlocked(s, zonePlace, stationId, bid, wid, wBox);
+                                                <div class="sq-pick" data-pt="station-water-pick" data-water="@wid">
+                                                    <WaterContainerPick WaterId="@wid" Rows="wRows" ShowTitle="true" Group="@($"sw-{bid}-{wid}")" Selected="_waterBox" SelectedChanged="v => _waterBox = v" />
+                                                    @if (wBox is int wcid)
+                                                    {
+                                                        <button type="button" class="secondary" data-pt="station-water-confirm" disabled="@(wWhy != null || StationHeld)" title="@wWhy"
+                                                                @onclick="(MouseEventArgs ev) => TakeWater(zonePlace, stationId, bid, wid, wcid, wStamp, ev)">@StationWaterConfirm</button>
+                                                    }
+                                                </div>
+                                            }
+                                        }
                                         <div class="sq-inputs" data-station-inputs>
-                                            @foreach (var inp in e.StationBatchInputs(s, zonePlace, sbItem))
+                                            @foreach (var inp in e.StationBatchInputs(s, zonePlace, sbItem).Where(i => !e.IsWaterItem(i.ItemId)))
                                             {
                                                 <FacilityItemCard Item="inp" Status="@(inp.ShelfPausedMinutes != null ? GameEngine.FreshnessLine(s, inp) : null)" />
                                             }
@@ -459,6 +508,11 @@
                                     var refill = e.StationRefillText(s, rc, batch);   // B51c2b（Q924 B）：会复用余料条目时列出余料与补足来源（暂用句）
                                     <b>被动@(rc.BaseMinutes)分钟</b><small class="cg-xp" title="@e.StationBatchXpPreview(s, rc, batch)">@e.StationBatchXpPreview(s, rc, batch)</small><small class="cg-sum cg-eta" title="@etas" data-station-eta>@etas</small><small class="cg-sum" title="@e.StationBatchSummary(rc)">@e.StationBatchSummary(rc)</small>
                                     @if (refill != null) { <small class="cg-sum" data-station-refill title="@refill">@refill</small> }
+                                    @* B61a2a（S10 B61a2 Q1110、Q1141，暂用）：投料用水先列原格余水「原格余水{毫升}毫升」，再列从瓶壶锅补的逐件来源「{容器名}（{归属}）取{毫升}毫升」 *@
+                                    @foreach (var swl in e.StationWaterLines(s, rc, batch))
+                                    {
+                                        <small class="cg-sum" data-pt="station-water-line" title="@swl">@swl</small>
+                                    }
                                 }
                                 else { <small class="warn-text" data-pt="craft-why">@sbWhy</small> }
                             </span>
@@ -473,10 +527,30 @@
                                 </div>
                                 <button type="button" data-pt="station-load" class="primary cg-start" disabled="@(sbWhy != null || StationHeld)" title="@(sbWhy ?? e.StationBatchSummary(rc) + "；" + e.StationBatchXpPreview(s, rc, batch))"
                                         data-enter @onclick="(MouseEventArgs ev) => LoadStation(rc.Id, batch, loadKey, ev, coQuote is { Active: true } ? coQuote.Key : null)">@runLabel<EnterCap On="@(sbWhy == null && !StationHeld)" /></button>
-                                <button type="button" class="secondary cg-start" data-station-take-all title="@allWhy" disabled="@(allWhy != null || StationHeld)"
+                                <button type="button" class="secondary cg-start" data-station-take-all title="@allWhy" disabled="@(allWhy != null || StationHeld)" aria-expanded="@(_takeAllOpen ? "true" : null)"
                                         @onclick="(MouseEventArgs ev) => TakeAllStation(allPlace, allStation, allStamp, allKey, ev)">@GameEngine.TakeAllLabel</button>
                             </div>
                         </div>
+                        @if (_takeAllOpen && allWhy == null && e.StationWaterKinds(s, allPlace, allStation) is { Count: > 0 } allKinds)
+                        {
+                            @* B61a2a（S10 B61a2 Q1178、Q1057 A）：「全部取出」时每种水各选一只容器（同种水按批格从上到下接到装不下为止）；
+                               没有合格容器的那种只写原因，别的原料照取、水留原格。同一容器不能同时接两种水，由内核整次拒绝 *@
+                            var picks = new Dictionary<string, int?>();
+                            <div class="sq-pick takeall-pick" data-pt="station-takeall-picks">
+                                @foreach (var aw in allKinds)
+                                {
+                                    var aRows = e.StationWaterTargets(s, allPlace, allStation, aw);
+                                    picks[aw] = WaterContainerPick.Resolve(aRows, _allPicks.TryGetValue(aw, out var ap) ? ap : null);
+                                    var awId = aw;
+                                    <div data-pt="station-takeall-pick" data-water="@aw">
+                                        <small class="tiny muted" data-pt="station-takeall-water">@StationWaterCopy.InGridText(e.ItemName(aw), e.StationWaterMl(s, allPlace, allStation, aw))</small>
+                                        <WaterContainerPick WaterId="@aw" Rows="aRows" ShowTitle="true" Group="@($"sa-{aw}")" Selected="@(_allPicks.TryGetValue(aw, out var sel0) ? sel0 : null)" SelectedChanged="v => _allPicks[awId] = v" />
+                                    </div>
+                                }
+                                <button type="button" class="secondary" data-pt="station-takeall-confirm" disabled="@StationHeld"
+                                        @onclick="(MouseEventArgs ev) => TakeAllInto(allPlace, allStation, allStamp, allKey, picks, ev)">@StationWaterConfirm</button>
+                            </div>
+                        }
                     }
                     else if (siteRecipe)
                     {
@@ -505,9 +579,9 @@
                         @if (batchable)
                         {
                             @* B35a2a（Q799／Q905 B）：材料够几份只按原料；本座燃料不足由开工原因「燃料不足，先添加{燃料名}。」独立拦 *@
-                            var enough = rc.Inputs.Count == 0 ? 1 : rc.Inputs.Min(kv => e.AvailableCount(s, kv.Key, true) / Math.Max(1, kv.Value));
+                            var enough = rc.Inputs.Count == 0 ? 1 : rc.Inputs.Min(kv => e.RecipeOwnCount(s, rc, kv.Key) / Math.Max(1, kv.Value));   // B61a2a（Q1108）：净水另计瓶壶
                             // B35a2b（Q596：按所选份数，同伴能补齐全部缺口才可开工）：已勾选时同伴能补齐的份数也可选
-                            if (coPref && rc.Inputs.Count > 0) enough = Math.Max(enough, rc.Inputs.Min(kv => (e.AvailableCount(s, kv.Key, true) + e.CompanionCount(s, kv.Key)) / Math.Max(1, kv.Value)));
+                            if (coPref && rc.Inputs.Count > 0) enough = Math.Max(enough, rc.Inputs.Min(kv => (e.RecipeOwnCount(s, rc, kv.Key) + e.CompanionCount(s, kv.Key)) / Math.Max(1, kv.Value)));
                             var maxBatch = Math.Max(1, enough);
                             @* Q112（S08/S14 本轮章）：数量是“配方份数”（执行一次配方的输入→输出），不是成品件数；钢材一份产2件 *@
                             <div class="batch-row" data-pt="craft-batch">
@@ -666,18 +740,86 @@ else
         await InvokeAsync(StateHasChanged);
     }
 
-    /// <summary>B51c2a1（Q870 B）：一批「取出」只认所点行渲染时的真实 batchId 与本批计划快照戳；批已结束或计划变了由内核回「物品已变，请重选。」。</summary>
+    /// <summary>B51c2a1（Q870 B）：一批「取出」只认所点行渲染时的真实 batchId 与本批计划快照戳；批已结束或计划变了由内核回「物品已变，请重选。」。
+    /// B61a2a（S10 Q1111）：本批有水时先展开选容器层（再点一次收起），确认才提交。</summary>
     private void TakeStation(string place, string stationId, int batchId, string stamp, MouseEventArgs ev)
     {
         if (!StationClickAccepted(ev)) return;
+        if (G.E.StationWaterKinds(G.S, place, stationId, batchId).Count > 0)
+        {
+            _batchTake = _batchTake == batchId ? null : batchId;
+            _waterTake = null;
+            _waterBox = null;
+            return;
+        }
         HoldStation(G.EngineDo(() => G.E.TakeStationBatch(G.S, place, stationId, batchId, stamp, $"station-take:{batchId}")));
     }
 
-    /// <summary>B51c2a1（Q778）：「全部取出」带渲染时的整座计划快照戳；请求号按所见批次，同一计划连点只生效一次。</summary>
+    /// <summary>B61a2a（S10 Q1111）：有水的一批「取出」并把水接进所选容器（没有合格容器为 null：别的原料照取、水留原格）。请求号带快照戳：同一格可多次接取。</summary>
+    private void TakeStationInto(string place, string stationId, int batchId, string stamp, int? containerId, MouseEventArgs ev)
+    {
+        if (!StationClickAccepted(ev)) return;
+        var res = G.EngineDo(() => G.E.TakeStationBatch(G.S, place, stationId, batchId, stamp, $"station-take:{batchId}:{stamp}:{containerId}", containerId));
+        HoldStation(res);
+        if (res.Ok) { _batchTake = null; _waterBox = null; }
+    }
+
+    /// <summary>B51c2a1（Q778）：「全部取出」带渲染时的整座计划快照戳；请求号按所见批次，同一计划连点只生效一次。
+    /// B61a2a（S10 Q1178）：设施里有水时先展开每种水的选容器层（再点一次收起），确认才提交。</summary>
     private void TakeAllStation(string place, string stationId, string stamp, string requestKey, MouseEventArgs ev)
     {
         if (!StationClickAccepted(ev)) return;
+        if (G.E.StationWaterKinds(G.S, place, stationId).Count > 0)
+        {
+            _takeAllOpen = !_takeAllOpen;
+            _allPicks.Clear();
+            return;
+        }
         HoldStation(G.EngineDo(() => G.E.TakeAll(G.S, place, stationId, stamp, requestKey)));
+    }
+
+    /// <summary>B61a2a（S10 Q1178）：「全部取出」按每种水所选容器提交（同种水从上到下接）；请求号带快照戳。</summary>
+    private void TakeAllInto(string place, string stationId, string stamp, string requestKey, Dictionary<string, int?> picks, MouseEventArgs ev)
+    {
+        if (!StationClickAccepted(ev)) return;
+        var res = G.EngineDo(() => G.E.TakeAll(G.S, place, stationId, stamp, $"{requestKey}:{stamp}", picks));
+        HoldStation(res);
+        if (res.Ok) { _takeAllOpen = false; _allPicks.Clear(); }
+    }
+
+    /// <summary>B61a2a（S10 Q1111／Q1112）：格内某种水的「取出」展开／收起选容器层。</summary>
+    private void ToggleWaterTake(int batchId, string waterId)
+    {
+        _waterTake = _waterTake == (batchId, waterId) ? null : (batchId, waterId);
+        _batchTake = null;
+        _waterBox = null;
+    }
+
+    /// <summary>B61a2a（S10 Q1111／Q1112）：把这一批的这种水接进所选容器（0 分钟）；请求号带快照戳，同一格可多次接取。</summary>
+    private void TakeWater(string place, string stationId, int batchId, string waterId, int containerId, string stamp, MouseEventArgs ev)
+    {
+        if (!StationClickAccepted(ev)) return;
+        var res = G.EngineDo(() => G.E.TakeStationWater(G.S, place, stationId, batchId, waterId, containerId, stamp, $"station-water:{batchId}:{waterId}:{containerId}:{stamp}"));
+        HoldStation(res);
+        if (res.Ok) { _waterTake = null; _waterBox = null; }
+    }
+
+    /// <summary>B61a2a 选容器层的确认键（暂用「确认」）。</summary>
+    private const string StationWaterConfirm = "确认";
+    private int? _batchTake;
+    private (int BatchId, string WaterId)? _waterTake;
+    private int? _waterBox;
+    private bool _takeAllOpen;
+    private readonly Dictionary<string, int?> _allPicks = new();
+
+    /// <summary>B61a2a：材料行「随身」数里本人随身瓶壶（净水台另含离火的锅）可用的整份（手工配方的净水 Q1108、净水台的水 Q1110）。</summary>
+    private int CarriedBoxUnits(RecipeConfig rc, string item)
+    {
+        var e = G.E;
+        var s = G.S;
+        var boxes = e.IsStationBatchRecipe(rc) ? (e.IsWaterItem(item) ? e.StationWaterContainers(s, item) : new List<ItemInstance>())
+            : GameEngine.IsCraftWater(item) ? e.OwnCraftWaterContainers(s) : new List<ItemInstance>();
+        return boxes.Where(c => c.IsCarried).Sum(c => e.ContainerFreeMl(s, c) / e.WaterUnitMl(item));
     }
 
     /// <summary>B35a2b 试玩修复：现场修补配方卡整张纵滚的样式类与滚轮标记（其余配方为空／不加）。</summary>

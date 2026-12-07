@@ -353,7 +353,8 @@ public class B32eStationQueueTests : TestBase
         // 由 bUnit B51c2bFacilityItemUiTests.Station_PartialArrow_ResidualRow_TitleCountsProcessing 断渲染出的「加工中{批数}批」
         Assert.That(razor, Does.Contain("@GameEngine.StationParallelHelp"));
         Assert.That(razor, Does.Contain("e.StationBatchRow(s, sbItem, seq)"));
-        Assert.That(razor, Does.Contain("@e.StationOutputGround(s, zonePlace)"));
+        // B61a2a 改期望（S10 B61a「完成后净水留在该批的成品槽」：落点句按本批配方取，水产物写成品格，其余沿原句）：原「@e.StationOutputGround(s, zonePlace)」
+        Assert.That(razor, Does.Contain("@e.StationOutputGround(s, zonePlace, sbItem.RecipeId)"));
         // B51c2a1 改期望（S11 Q870 B／Q778：撤「取消本批」，每批「取出」、操作区「全部取出」）：原断言取消键与 CancelStationBatch 接线
         Assert.That(razor, Does.Contain(">@GameEngine.TakeLabel<"));
         Assert.That(razor, Does.Contain(">@GameEngine.TakeAllLabel<"));

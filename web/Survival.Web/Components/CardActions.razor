@@ -108,7 +108,7 @@
 
         @if (m.Instance is ItemInstance bInst && e.IsBottle(bInst))
         {
-            @* B61a1（S12 D6：瓶装水在既有饮水入口进行）：水瓶卡下只放饮水入口（自选饮水窗）；与水卡、壶、锅之间的倒水与装水在 B61a2 *@
+            @* B61a1（S12 D6：瓶装水在既有饮水入口进行）：水瓶卡下只放饮水入口（自选饮水窗）；B61a2a 起与壶、锅之间互倒走详情「倒入…」或拖放（Q1109），给同行者喝走下方食饮入口（Q1133） *@
             @if (bInst.LiquidId != null && bInst.LiquidMl > 0) { <DrinkBox InstanceId="@bInst.InstanceId" /> }
         }
         else if (m.Instance is ItemInstance cInst && e.IsCanteen(cInst))

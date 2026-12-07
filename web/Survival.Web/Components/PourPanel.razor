@@ -1,0 +1,97 @@
+@inherits GameComponent
+
+@* B61a2a（S07／S10 B61a2 Q1109、Q1142；02 次要按 A 暂用）：瓶、壶、锅详情「倒入…」——点开列本人随身、当前地面与当前区火堆里此刻能接的容器
+   （只列合格的，每行「{容器名}（{随身/地面/火堆}） · 可装{毫升}毫升」），选一行后出 Q978 A 定稿数量窗（标题「倒出」，默认 1 份、旁写「{毫升}毫升」、
+   按钮「确认{数量}」）。没有目标时按钮置灰并写内核给的第一句原因。开发假设（布局）：默认选中第一行；所选失效回到第一行；提交时内核按真实实例重验。 *@
+@{
+    var e = G.E;
+    var s = G.S;
+    var src = e.FindItem(s, SourceId);
+}
+@if (src != null && e.IsWaterContainer(src))
+{
+    var busy = G.Running || e.IsBusy(s);
+    var rows = e.PourTargets(s, src);
+    var blocked = busy ? "行动进行中" : rows.Count == 0 ? e.PourTargetsBlocked(s, src) ?? DrawWaterCopy.NeedContainer : null;
+    <div class="pour-panel" data-pt="pour-panel">
+        <div class="tbar-row keep-row">
+            <button type="button" class="tbar-go alt" data-pt="pour-open" disabled="@(blocked != null)" aria-expanded="@(_open && blocked == null ? "true" : "false")"
+                    title="@(blocked ?? PourCopy.QtyTitle)" @onclick="Toggle">@PourCopy.Open</button>
+        </div>
+        @if (blocked != null && !busy)
+        {
+            <div class="ca-note bad" data-pt="pour-blocked">@PourCopy.Open.TrimEnd('…')：@blocked</div>
+        }
+        else if (_open && blocked == null)
+        {
+            var pick = rows.FirstOrDefault(r => r.InstanceId == _target) ?? rows[0];
+            var unit = e.ContainerLiquid(s, src) is string w ? e.WaterUnitMl(w) : 100;
+            var max = pick.MaxMl / unit;
+            var n = Parse();
+            var invalid = n < 1 || n > max;
+            <div class="city-targets water-pick-rows" role="radiogroup" aria-label="@PourCopy.Open">
+                @foreach (var r in rows)
+                {
+                    var id = r.InstanceId;
+                    <label data-pt="pour-target" data-container="@id">
+                        <input type="radio" name="@($"pour-{SourceId}")" checked="@(pick.InstanceId == id)" @onchange="() => Choose(id)" />
+                        <b>@r.Text</b>
+                    </label>
+                }
+            </div>
+            <div class="ca-drink" role="group" aria-label="@PourCopy.QtyTitle" data-pt="pour-qty">
+                <div class="ca-drink-head"><b>@PourCopy.QtyTitle</b></div>
+                <div class="tbar-row">
+                    <button type="button" class="tbar-step" aria-label="减少" @onclick="() => Step(-1, max)">−</button>
+                    <input type="text" inputmode="numeric" value="@_text" @oninput="OnInput" aria-label="@PourCopy.QtyTitle" data-pt="pour-input" />
+                    <button type="button" class="tbar-step" aria-label="增加" @onclick="() => Step(1, max)">+</button>
+                    <span class="tbar-qlabel" data-pt="pour-ml">@DrinkCopy.AmountText(Math.Max(0, n) * unit)</span>
+                    @* 开发假设：不贴 data-enter（所在详情已有别的主确认），与水壶装倒数量窗一样只点按 *@
+                    <button type="button" class="tbar-go" data-pt="pour-confirm" disabled="@invalid" @onclick="() => Go(pick.InstanceId, n * unit)">确认@(n)</button>
+                </div>
+                @if (invalid) { <div class="ca-note bad" data-pt="pour-qty-bad">@GameEngine.QtyRangeText(max)</div> }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>倒水的源容器（水瓶、分量水壶或锅）实例。</summary>
+    [Parameter] public int SourceId { get; set; }
+
+    private bool _open;
+    private int? _target;
+    private string _text = "1";
+    private int _lastSource;
+
+    protected override void OnParametersSet()
+    {
+        // 换了源容器：收起、清所选（只是界面状态）
+        if (_lastSource != SourceId) { _open = false; _target = null; _text = "1"; _lastSource = SourceId; }
+    }
+
+    private void Toggle()
+    {
+        _open = !_open;
+        _text = "1";
+    }
+
+    private void Choose(int id)
+    {
+        _target = id;
+        _text = "1";
+    }
+
+    private int Parse() => int.TryParse(_text.Trim(), out var v) ? v : 0;
+
+    private void OnInput(ChangeEventArgs ev) => _text = new string((ev.Value?.ToString() ?? "").Where(char.IsDigit).ToArray());
+
+    private void Step(int d, int max) => _text = Math.Clamp(Parse() + d, 1, Math.Max(1, max)).ToString();
+
+    private void Go(int target, int ml)
+    {
+        if (G.E.IsBusy(G.S) || G.Running) return;
+        var res = G.Instant(InstantRequest.PourWater(SourceId, target, ml));
+        if (res.Ok) { _open = false; _target = null; _text = "1"; }
+    }
+}

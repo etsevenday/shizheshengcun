@@ -462,7 +462,8 @@ public class B51c2a1Tests : TestBase
         Assert.That(craft, Does.Contain("var takeWhy = e.StationBatchTakeBlocked(s, zonePlace, rc.Station, bid);"));
         Assert.That(craft, Does.Contain("data-station-take title=\"@takeWhy\" disabled=\"@(takeWhy != null || StationHeld)\""));
         Assert.That(craft, Does.Contain("G.E.TakeStationBatch(G.S, place, stationId, batchId, stamp, $\"station-take:{batchId}\")"));
-        Assert.That(craft, Does.Contain("@foreach (var inp in e.StationBatchInputs(s, zonePlace, sbItem))"));
+        // B61a2a 改期望（S10 B61a2 Q1111／Q1112：格内的水按水种成行、用容器接，不再作物品卡）：原「@foreach (var inp in e.StationBatchInputs(s, zonePlace, sbItem))」
+        Assert.That(craft, Does.Contain("@foreach (var inp in e.StationBatchInputs(s, zonePlace, sbItem).Where(i => !e.IsWaterItem(i.ItemId)))"));
         Assert.That(craft, Does.Contain("var allWhy = e.TakeAllBlocked(s, allPlace, allStation);"));
         Assert.That(craft, Does.Contain("data-station-take-all title=\"@allWhy\" disabled=\"@(allWhy != null || StationHeld)\""));
         Assert.That(craft, Does.Contain("G.E.TakeAll(G.S, place, stationId, stamp, requestKey)"));

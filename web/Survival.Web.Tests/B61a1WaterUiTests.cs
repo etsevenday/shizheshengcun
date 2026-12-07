@@ -68,16 +68,17 @@ public class B61a1WaterUiTests : WebTestBase
         Assert.That(full.QuerySelector(".k2-l2")!.TextContent, Is.EqualTo("500毫升"), "另一瓶不变");
     }
 
-    /// <summary>S14 D13-01：空水瓶详情只写「好想用来装点什么。」；名称「空水瓶」；水瓶详情不放「丢弃水」（倒水、丢弃在 B61a2），水壶仍有。</summary>
+    /// <summary>S14 D13-01：空水瓶详情只写「好想用来装点什么。」；名称「空水瓶」；水瓶与水壶一样在水量行末有「丢弃水」（B61a2a Q1133）。</summary>
     [Test]
-    public void Detail_EmptyBottleHint_NoDiscardWater_CanteenStillHas()
+    public void Detail_EmptyBottleHint_DiscardWaterLikeCanteen()
     {
         var b = Make("water_bottle", ItemInstance.Carried);
         G.Select(Tool(b));
         var cut = Ctx.RenderComponent<ItemDetail>();
         Assert.That(cut.Find("[data-pt=bottle-hint]").TextContent, Is.EqualTo("好想用来装点什么。"));
         Assert.That(cut.Markup, Does.Contain("空水瓶"));
-        Assert.That(cut.FindAll("[data-pt=discard-water]"), Is.Empty);
+        // B61a2a 改期望（S10 B61a2 Q1133：水瓶增加「丢弃水」，沿水壶专用窗口）：原 B61a1 断言水瓶详情没有 discard-water
+        Assert.That(cut.FindAll("[data-pt=discard-water]").Count, Is.EqualTo(1));
 
         var jug = Make("ration_canteen", ItemInstance.Carried, "clean_water", 300);
         G.Select(Tool(jug));
