@@ -77,9 +77,10 @@
             <div class="supply-grid">
                 @foreach (var id in supplies)
                 {
-                    var batch = e.UsableBatches(s, id, allowGround, true).FirstOrDefault();
-                    if (batch == null) continue;
                     var cfg = e.Item(id);
+                    @* B61b（撤水卡回归修复；S12 D6「瓶装净水／脏水在既有饮水入口进行」）：水按水种找来源，含随身／地面装着这种水的水瓶、分量水壶、滤水器 *@
+                    var batch = (cfg.Kind == "water" ? e.DrinkSourcesFor(s, id, allowGround) : e.UsableBatches(s, id, allowGround, true)).FirstOrDefault();
+                    if (batch == null) continue;
                     if (cfg.Kind == "water")
                     {
                         @* B56（S10／S12 文首 B53a Q929：暂停层与卡下同一饮水窗）：入口文字按 02 Q975 A 定稿「饮用净水·5分钟」 *@
@@ -92,7 +93,7 @@
                 }
                 <button class="secondary supply-btn rest" disabled="@busy" @onclick="() => Sub(ActionRequest.Rest(30))"><span class="sb-name">休息30分钟@(travel ? "（露天）" : "")</span></button>
             </div>
-            var dirty = e.UsableBatches(s, "dirty_water", allowGround, true).FirstOrDefault();
+            var dirty = e.DrinkSourcesFor(s, "dirty_water", allowGround).FirstOrDefault();   // B61b：同上，含装脏水的瓶、壶
             @if (dirty != null)
             {
                 <div class="risk" style="max-width:820px">
@@ -101,7 +102,7 @@
                     <DrinkBox InstanceId="@dirty.InstanceId" EntryText="仍然饮用脏水" EntryClass="linkish" />
                 </div>
             }
-            @if (!supplies.Any(id => e.UsableBatches(s, id, allowGround, true).Any()))
+            @if (!supplies.Any(id => (e.Item(id).Kind == "water" ? e.DrinkSourcesFor(s, id, allowGround) : e.UsableBatches(s, id, allowGround, true)).Any()))
             {
                 <div class="risk none">@(travel ? "随身没有可用的补给。" : "随身和地面都没有可用的补给。")</div>
             }

@@ -104,6 +104,24 @@ namespace Survival.Core.Engine
             return new DrinkSourceInfo { LiquidId = liquid, WaterName = ItemName(liquid), UnitMl = unit, FreeMl = Math.Max(0, free), MaxUnits = Math.Max(0, free) / unit };
         }
 
+        /// <summary>
+        /// 按水种找主角自饮的来源（暂停层「可用补给」等按水种列入口的地方用）：原有的水卡与锅里的水（<see cref="UsableBatches"/> 含锅内），
+        /// 加上 B61b：装着这种水的水瓶、分量水壶、滤水器（撤水卡后水只在容器里；S12 D6「瓶装净水／脏水在既有饮水入口进行」、S10 Q1127「按原饮水资格使用现有饮水入口」）。
+        /// 位置口径同 <see cref="UsableBatches"/>：随身，allowGround 时另含当前地面；不含同伴身上。瓶、壶要未预留、未被行动占用、至少还能喝一份（配方预留的毫升不算）。
+        /// 顺序同 <see cref="UsableBatches"/>：到期早的在前（水不变质，等同不比）→ 随身在前 → 实例号。
+        /// </summary>
+        public List<ItemInstance> DrinkSourcesFor(GameState s, string waterId, bool allowGround)
+        {
+            var boxes = s.Items.Where(i => CanteenOf(i) != null && i.LiquidId == waterId && i.LiquidMl > 0 && i.ReservedBy == null && !IsLocked(s, i)
+                                           && (PlaceOf(s, i) == ItemInstance.Carried || (allowGround && PlaceOf(s, i) == s.Ground))
+                                           && (DrinkSource(s, i)?.MaxUnits ?? 0) >= 1);
+            return UsableBatches(s, waterId, allowGround, true).Where(IsDrinkSource).Concat(boxes)
+                .OrderBy(i => EffectiveExpiry(s, i) ?? int.MaxValue)
+                .ThenBy(i => PlaceOf(s, i) == ItemInstance.Carried ? 0 : 1)
+                .ThenBy(i => i.InstanceId)
+                .ToList();
+        }
+
         /// <summary>最多可选几单位；不是饮水来源为 0。</summary>
         public int MaxDrinkUnits(GameState s, ItemInstance i) => DrinkSource(s, i)?.MaxUnits ?? 0;
 

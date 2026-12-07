@@ -623,8 +623,8 @@ namespace Survival.Core.Engine
                     else
                     {
                         if (!_items.ContainsKey(r.TargetId)) return "物品不存在";
-                        // 锅内水也可按物品饮用（开发计划 v0.2 A7）
-                        inst = UsableBatches(s, r.TargetId, allowGround, true).FirstOrDefault();
+                        // 锅内水也可按物品饮用（开发计划 v0.2 A7）；B61b（撤水卡回归修复，S12 D6）：按水种饮用时也找装着这种水的瓶、壶、滤水器
+                        inst = (IsWaterItem(r.TargetId) ? DrinkSourcesFor(s, r.TargetId, allowGround) : UsableBatches(s, r.TargetId, allowGround, true)).FirstOrDefault();
                         if (inst == null)
                         {
                             var any = Accessible(s, allowGround, true).FirstOrDefault(i => i.ItemId == r.TargetId);
