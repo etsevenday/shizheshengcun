@@ -639,15 +639,27 @@
 .center-scroll.four.passive-panel .drying-panel .dry-btns > button { flex: 0 0 auto; min-height: 30px; padding: 2px 10px; }
 
 /* ───── B50b3 锅页食材逐槽单卡（S06／S10 §Q850、S14「火堆主层与烹饪容器内容层」§Q851、S11 §Q1028）─────
-   PotCard 展开内容（火堆加工菜单锅页、选卡浮窗）的食材区：占用槽是与火堆加工位食材卡同一卡面的单卡（.fc-food），空槽是原虚线空位（.pc-slot），
-   一槽一格、按宽度自动多列（每格约 150px 起，窄浮窗退成一列），同一行的空位与食材卡等高。1280×720 锅页内容区只有约 140px 高，
-   卡内压紧：图标 28px、名称单行省略（全文在卡的悬停提示）、状态与热源行可换行。像素与排版为开发方取舍。 */
+   PotCard 展开内容（火堆加工菜单锅页、选卡浮窗）的食材区：占用槽是与火堆加工位食材卡同一卡面的单卡（.fc-food），空槽沿原空位 .pc-slot
+   （重墨主题下是纸卡边框），一槽一格。卡内压紧：图标 28px、名称单行省略（全文在卡的悬停提示）、状态与经验同排可折行。像素与排版为开发方取舍。
+   试玩修复 M1316：空槽不随同行卡片拉高（顶对齐、文字靠上，原 40px 高）；锅页（.fire-menu）里：
+   ① 网格 auto-fit、每格 240px 起，两槽铺满整个内容区宽（1280 约 830px 时每格约 410px），卡更扁；
+   ② 去掉展开内容 .pot-pop-detail 原 200px 限高的内层滚动（1920 下第一张卡热源行与「等这一项」被它裁掉），统一由菜单内容区滚动；
+   ③ 「等这一项」在卡头名称与 ▼ 之间（razor），按钮压到 30px 高。选卡浮窗（260—380px 宽）沿每格 150px 起、窄时一列。 */
 .pc-foods-head { font-size: var(--fs-aux); line-height: 1.3; }
-.pc-food-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 6px; align-items: stretch; }
+.pc-food-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 6px; align-items: start; }
 .pc-food-slots > .fc-food { min-width: 0; gap: 2px; padding: 4px 6px 5px; }
 .pc-food-slots > .fc-food .ff-head { min-height: 32px; gap: 4px; }
 .pc-food-slots > .fc-food .pc-ico { width: 28px; height: 28px; }
 .pc-food-slots > .fc-food .pc-ico svg { width: 24px; height: 24px; }
+.pc-food-slots > .fc-food .pc-text { flex: 1 1 auto; min-width: 0; }
 .pc-food-slots > .fc-food .pc-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-food-slots > .fc-food .ff-head > .cook-one { flex: 0 0 auto; }
+.pc-food-slots > .fc-food .ff-head .cook-one-btn { min-height: 30px; padding: 2px 8px; white-space: nowrap; }
+.pc-food-slots > .fc-food .ff-head > .row-arrow { flex: 0 0 auto; }
+.pc-food-lines { display: flex; flex-wrap: wrap; gap: 0 8px; line-height: 1.3; }
+.pc-food-lines > span { min-width: 0; }
 .pc-food-slots > .fc-food .heat-track { margin-top: 2px; }
-.pc-food-slots > .pc-slot-empty { min-height: 64px; justify-content: center; text-align: center; white-space: normal; }
+.pc-food-slots > .fc-food .heat-src { line-height: 1.3; }
+.pc-food-slots > .pc-slot-empty { align-self: start; min-height: 40px; align-items: flex-start; justify-content: center; padding-top: 8px; text-align: center; white-space: normal; }
+.fire-menu .fm-obj .pot-pop-detail { max-height: none; overflow: visible; }
+.fire-menu .fm-obj .pc-food-slots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
