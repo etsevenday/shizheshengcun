@@ -204,7 +204,8 @@ namespace Survival.Core.Engine
         /// 燃料另看本座设施库存（Q799／Q940），不在此补。
         /// </summary>
         public CompanionSupplyQuote CraftCompanionQuote(GameState s, Config.RecipeConfig rc, int batch, bool consent) =>
-            QuoteCompanionSupply(s, rc.Inputs.Select(kv => (kv.Key, kv.Value * Math.Max(1, batch), CraftOwnCount(s, kv.Key))), consent, true);   // B61a2a（Q1108）：净水含瓶壶
+            QuoteCompanionSupply(s, rc.Inputs.Where(kv => !(IsFilterRecipe(rc) && IsWaterItem(kv.Key)))   // B61a2b 修复（Q1137 A）：滤芯处理的脏水来自所选单只容器，不走同伴补料，报价只含滤芯（同 ValidateFilterCraft）
+                .Select(kv => (kv.Key, kv.Value * Math.Max(1, batch), CraftOwnCount(s, kv.Key))), consent, true);   // B61a2a（Q1108）：净水含瓶壶
 
         /// <summary>
         /// 执行同伴供料（调用方已整单重验）：逐笔从同伴那一堆拆出实际份数改到 newOwner；reserveBy 非空时立即按该行动预留（Q596：开工时转到本次工作地面并预留）。
