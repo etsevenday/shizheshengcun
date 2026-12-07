@@ -22,7 +22,7 @@
     { "click": "text==放入食材" },
     { "click": ".fm-src-row >> text=生块根" },
     { "click": "text==放入食材" },
-    { "expect": "#fm-obj .pc-row.food", "count": 2 },
+    { "expect": "#fm-obj [data-pt=pot-food-card]", "count": 2 },
     { "key": "Escape", "until": ".fm-quick", "max": 3, "label": "回到火堆主层" },
     { "key": "Escape", "while": ".fm-slot", "max": 4, "label": "关火堆菜单" },
     { "use": "save-to-title" },

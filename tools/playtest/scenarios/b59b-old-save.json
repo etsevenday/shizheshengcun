@@ -15,7 +15,7 @@
     {"click": ".fm-slot.pot .pc-head"},
     {"expectText": "水煮中 受热5/30分钟", "in": "#fm-obj", "label": "锅里受热生肉：状态只写受热进度（B58 Q1039 撤「 · 受热保护中」后缀；原断「受热保护中」）"},
     {"expectNoText": ["受热保护中", "保质暂停"], "in": "#fm-obj", "label": "B58 Q1039：撤「受热保护中」"},
-    {"click": "#fm-obj .pc-row.food >> text=生肉", "label": "选锅里的生肉"},
+    {"click": "#fm-obj [data-pt=pot-food-card] >> text=生肉", "label": "选锅里的生肉"},
     {"expectText": "新鲜度86%", "label": "受热中的生肉读档后冻结（右栏批次）：新鲜度86%（B58 Q1021，原「保质暂停，剩余」）"},
     {"eval": "(document.documentElement.dataset.ptFresh = document.body.innerText.match(/新鲜度[0-9]+%/g).join('|'), true)"},
     {"shot": "old58-pot", "mask": [".sl-now"]},
@@ -26,7 +26,7 @@
     {"use": "continue"},
     {"click": "#fire-card .k2-art"},
     {"click": ".fm-slot.pot .pc-head"},
-    {"click": "#fm-obj .pc-row.food >> text=生肉"},
+    {"click": "#fm-obj [data-pt=pot-food-card] >> text=生肉"},
     {"eval": "document.body.innerText.match(/新鲜度[0-9]+%/g).join('|') === document.documentElement.dataset.ptFresh", "label": "再读档冻结余量不变"}
   ]
 }

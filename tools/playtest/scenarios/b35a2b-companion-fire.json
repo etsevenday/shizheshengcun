@@ -92,7 +92,7 @@
     { "expect": "pt=pot-co-take", "absent": true },
     { "click": "#fm-obj >> pt=co-supply-check" },
     { "click": "[data-pot-recipes] >> text==做谷肉炖食" },
-    { "expect": "#fm-obj .pc-row.food", "count": 2, "label": "谷物、林昭的生肉进锅" },
+    { "expect": "#fm-obj [data-pt=pot-food-card]", "count": 2, "label": "谷物、林昭的生肉进锅" },
     { "key": "Escape", "while": ".fire-menu", "max": 4 },
     { "key": "g" },
     { "click": "[data-gear-member=npc_lin_zhao]" },

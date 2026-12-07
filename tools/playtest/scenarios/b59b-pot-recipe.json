@@ -48,11 +48,11 @@
     {"shot": "q1028-pot-recipe-grey", "mask": [".sl-now", ".event"]},
 
     {"note": "10. Q1028：锅两个食材位都满（谷物、生肉）再拖生肉 → 静默：不高亮、无禁止标、不闪字、锅与地面都不变"},
-    {"expect": "#fm-obj .pc-row.food", "count": 2},
+    {"expect": "#fm-obj [data-pt=pot-food-card]", "count": 2},
     {"eval": "(document.documentElement.dataset.ptMeat = (document.querySelector('[data-pt=shelf-ground] [data-pt=card-raw_meat]')||{}).innerText, true)"},
     {"drag": "pt=shelf-ground >> pt=card-raw_meat", "to": "#fm-obj .pc-foods", "label": "地面生肉拖到满的锅", "holdEval": "!document.querySelector('#fm-obj .pc-foods').matches('.drop-can,.drop-can-preview,.drop-hover,.drop-hover-no') && !document.querySelector('.drag-ghost.no')", "holdEquals": true},
     {"expect": ".drop-flash", "absent": true},
-    {"expect": "#fm-obj .pc-row.food", "count": 2},
+    {"expect": "#fm-obj [data-pt=pot-food-card]", "count": 2},
     {"eval": "(document.querySelector('[data-pt=shelf-ground] [data-pt=card-raw_meat]')||{}).innerText === document.documentElement.dataset.ptMeat", "label": "地面生肉没变"},
     {"expectNoText": ["食材位已满", "请先取出"], "label": "无原因句"},
     {"key": "Escape", "while": ".fm-slot", "max": 4},
@@ -70,7 +70,7 @@
     {"click": ".fm-slot.pot .pc-head"},
     {"expectText": ["受热10/"], "in": "#fm-obj", "label": "锅里生肉受热中：状态只写受热进度（B58 Q1039 撤「 · 受热保护中」后缀；原断「受热保护中」）"},
     {"expectNoText": ["受热保护中", "保质暂停"], "in": "#fm-obj", "label": "B58 Q1039：撤「受热保护中」后缀"},
-    {"click": "#fm-obj .pc-row.food >> text=生肉", "label": "选锅里的生肉看右栏保质"},
+    {"click": "#fm-obj [data-pt=pot-food-card] >> text=生肉", "label": "选锅里的生肉看右栏保质"},
     {"expectText": "新鲜度1%", "label": "右栏批次：新鲜度1%（B58 Q1021，原「保质暂停，剩余5分钟」）"},
     {"expectNoText": ["取出即腐败", "已过原"], "in": "#fm-obj"},
     {"key": "Escape", "while": ".fm-slot", "max": 4},
@@ -82,7 +82,7 @@
     {"key": "Escape", "while": ".rest-panel", "max": 2},
     {"click": "#fire-card .k2-art", "label": "打开火堆加工菜单"},
     {"click": ".fm-slot.pot .pc-head"},
-    {"click": "#fm-obj .pc-row.food >> text=生肉", "label": "选锅里的生肉"},
+    {"click": "#fm-obj [data-pt=pot-food-card] >> text=生肉", "label": "选锅里的生肉"},
     {"expectText": "新鲜度1%", "label": "熄火1小时后生肉仍冻结：仍新鲜度1%（B58 Q1021，原「保质暂停，剩余5分钟」）"},
     {"expectNoText": "腐败物", "in": "#fm-obj"},
     {"key": "Escape", "while": ".fm-slot", "max": 4},
@@ -100,8 +100,8 @@
     {"key": "Escape"},
     {"click": "#fire-card .k2-art", "label": "打开火堆加工菜单"},
     {"click": ".fm-slot.pot .pc-head"},
-    {"expect": "#fm-obj .pc-row.food", "count": 2, "label": "锅里两份"},
-    {"expect": "#fm-obj .pc-row.food", "nth": 1, "text": "谷肉炖食"},
+    {"expect": "#fm-obj [data-pt=pot-food-card]", "count": 2, "label": "锅里两份"},
+    {"expect": "#fm-obj [data-pt=pot-food-card]", "nth": 1, "text": "谷肉炖食"},
     {"shot": "q1037-stew", "mask": [".sl-now", ".event"]}
   ]
 }
