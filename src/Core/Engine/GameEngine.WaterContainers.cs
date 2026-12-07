@@ -341,7 +341,7 @@ namespace Survival.Core.Engine
             if (units < 1)
             {
                 ClearAction(s, a);
-                Emit(s, GameEventKind.ActionCompleted, $"{GatherVerb(res)}{res.Name}未完成。{why ?? DrawWaterCopy.Changed}未获得产物。");
+                Emit(s, GameEventKind.ActionCompleted, $"{GatherVerb(res)}{res.Name}未完成。{Sentence(why ?? DrawWaterCopy.Changed)}未获得产物。");
                 return true;
             }
             var before = InstanceName(c!);
