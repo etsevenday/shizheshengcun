@@ -33,6 +33,8 @@ namespace Survival.Core.Engine
         public string? Side { get; private set; }
         public string? Batch { get; private set; }
         public string? FireId { get; private set; }
+        /// <summary>B63a1（02 Q1231 A）：设施实例键（<see cref="GameEngine.FacilityMarksHere"/>）。</summary>
+        public string? FacilityKey { get; private set; }
 
         public static BookmarkTarget Piece(ItemInstance i) =>
             new BookmarkTarget { Kind = BookmarkKinds.Piece, Zone = i.Owner, InstanceId = i.InstanceId, ItemId = i.ItemId };
@@ -41,6 +43,9 @@ namespace Survival.Core.Engine
             new BookmarkTarget { Kind = BookmarkKinds.Stack, Zone = zone, ItemId = itemId, Side = side, Batch = batch };
 
         public static BookmarkTarget Fire(string fireId) => new BookmarkTarget { Kind = BookmarkKinds.Fire, FireId = fireId };
+
+        /// <summary>B63a1（02 Q1231 A）：从设施面板标题设书签的已建成设施（键见 <see cref="GameEngine.FacilityMarksHere"/>）。</summary>
+        public static BookmarkTarget Facility(string key) => new BookmarkTarget { Kind = BookmarkKinds.Facility, FacilityKey = key };
     }
 
     /// <summary>按书签号查找的结果种类（S14 D9）。</summary>
@@ -53,6 +58,8 @@ namespace Survival.Core.Engine
         public MapBookmark? Mark { get; set; }
         public ItemInstance? Item { get; set; }
         public string? FireId { get; set; }
+        /// <summary>B63a1：设施书签找到时为该设施实例键。</summary>
+        public string? FacilityKey { get; set; }
     }
 
     /// <summary>
@@ -94,6 +101,8 @@ namespace Survival.Core.Engine
                     return StackOf(s, t.Zone, t.ItemId, t.Side, t.Batch).Count > 0 ? null : "没有这件物品";
                 case BookmarkKinds.Fire:
                     return t.FireId != null && FireAt(s, t.FireId) is { } f && f.Place == s.Ground ? null : "这里没有这座火堆";
+                case BookmarkKinds.Facility:
+                    return t.FacilityKey != null && FacilityMarkHere(s, t.FacilityKey) ? null : "这里没有这座设施";
             }
             return "不能设书签";
         }
@@ -112,6 +121,7 @@ namespace Survival.Core.Engine
                 BookmarkKinds.Piece => b.InstanceId == t.InstanceId && b.Zone == t.Zone,
                 BookmarkKinds.Stack => b.Zone == t.Zone && b.ItemId == t.ItemId && b.Side == t.Side && b.Batch == t.Batch,
                 BookmarkKinds.Fire => b.FireId == t.FireId,
+                BookmarkKinds.Facility => b.FacilityKey == t.FacilityKey,
                 _ => false,
             };
         }
@@ -134,7 +144,7 @@ namespace Survival.Core.Engine
             var m = new MapBookmark
             {
                 Map = map, Slot = slot, Kind = t.Kind, Zone = t.Zone, InstanceId = t.InstanceId, ItemId = t.ItemId,
-                Side = t.Side, Batch = t.Batch, FireId = t.FireId,
+                Side = t.Side, Batch = t.Batch, FireId = t.FireId, FacilityKey = t.FacilityKey,
             };
             if (m.Kind == BookmarkKinds.Piece && m.Zone == map && FindItem(s, m.InstanceId!.Value) is { } it)
                 m.At = OrderedCards(s, map).IndexOf(CardKey(it));
@@ -175,6 +185,10 @@ namespace Survival.Core.Engine
                     if (b.FireId != null && FireAt(s, b.FireId) is { } f && f.Place == s.Ground)
                         return new BookmarkHit { Find = BookmarkFind.Found, Mark = b, FireId = f.Id };
                     break;
+                case BookmarkKinds.Facility:
+                    if (b.FacilityKey != null && FacilityMarkHere(s, b.FacilityKey))
+                        return new BookmarkHit { Find = BookmarkFind.Found, Mark = b, FacilityKey = b.FacilityKey };
+                    break;
             }
             return new BookmarkHit { Find = BookmarkFind.Lost, Mark = b };
         }
@@ -184,6 +198,7 @@ namespace Survival.Core.Engine
         {
             if (b.Kind == BookmarkKinds.Fire)
                 return b.FireId != null && FireAt(s, b.FireId) is { } f ? CardStates.FireName(f.Fac) : "火堆";
+            if (b.Kind == BookmarkKinds.Facility) return FacilityMarkName(s, b.FacilityKey ?? "");
             if (b.Kind == BookmarkKinds.Piece && !b.Ghost && b.InstanceId is int id && FindItem(s, id) is { } i)
                 return BottleName(i) ?? ItemName(i.ItemId);
             return b.Kind == BookmarkKinds.Stack ? CardTitle(b.ItemId, b.Side) : ItemName(b.ItemId);
@@ -218,6 +233,61 @@ namespace Survival.Core.Engine
                     b.At = saved.Where(live.Contains).Distinct().ToList().IndexOf(key);
                 }
             }
+        }
+
+        // ───────────── B63a1：已建成设施的书签（02 Q1231 A） ─────────────
+
+        /// <summary>遮蔽棚的设施书签键（每区一座）。</summary>
+        public static string ShelterMarkKey(string ground) => "shelter|" + ground;
+        /// <summary>床垫的设施书签键（每区一张）。</summary>
+        public static string BedMarkKey(string ground) => "bed|" + ground;
+        /// <summary>晾制架的设施书签键（每区一座）。</summary>
+        public static string DryingMarkKey(string ground) => "drying|" + ground;
+        /// <summary>安全屋的设施书签键（每个地点一座）。</summary>
+        public static string SafehouseMarkKey(string location) => "safehouse|" + location;
+
+        /// <summary>
+        /// B63a1（02 Q1231 A；S14 B63a1「已建成设施从面板标题设书签」）：当前地图上点卡就开自身面板、可从面板标题设书签的已建成设施（键, 卡名），按设施栏顺序：
+        /// 已建成的遮蔽棚、床垫（<see cref="FacilityCardsHere"/>）、安全屋（当前地点已建成）、每座自建工坊与公共设施（键沿 <see cref="CraftWorkspace.Key"/>，
+        /// 含工作台、锻炉、陶窑、固定净水台等；两座同名设施按各自实例键区分）、晾制架。火堆／柴炉沿右栏入口（<see cref="BookmarkKinds.Fire"/>），未完工工地不在内（Q1063）。只读。
+        /// 卡名：遮蔽棚、床垫、晾制架、安全屋沿 Q1012 设施名（<see cref="SiteFacilityNames"/>；安全屋有玩家改的名字时用它，同设施栏卡名），工坊与公共设施沿工作区名。
+        /// </summary>
+        public List<(string Key, string Name)> FacilityMarksHere(GameState s)
+        {
+            var list = new List<(string, string)>();
+            var cards = FacilityCardsHere(s);
+            foreach (var c in cards.Where(c => c.Kind is "shelter" or "bed" && c.Stage == FacilityStage.Built))
+                list.Add((c.Kind == "bed" ? BedMarkKey(s.Ground) : ShelterMarkKey(s.Ground), SiteFacilityNames[c.Kind]));
+            if (SafehouseBuilt(s, s.CurrentLocation))
+                list.Add((SafehouseMarkKey(s.CurrentLocation), SafehouseCardName(s, s.CurrentLocation)));
+            foreach (var c in cards.Where(c => c.Workspace != null))
+                list.Add((c.Workspace!.Key, c.Workspace.Name));
+            if (DryingRackHere(s)) list.Add((DryingMarkKey(s.Ground), SiteFacilityNames["build_drying_rack"]));
+            return list;
+        }
+
+        /// <summary>这座设施此刻在当前地图（按实例键）。</summary>
+        public bool FacilityMarkHere(GameState s, string key) => FacilityMarksHere(s).Any(m => m.Key == key);
+
+        /// <summary>安全屋卡名：玩家改的名字，否则「安全屋」（Q1012）。</summary>
+        private string SafehouseCardName(GameState s, string location) =>
+            s.Locations.TryGetValue(location, out var l) && !string.IsNullOrWhiteSpace(l.Safehouse?.Name) ? l.Safehouse!.Name! : SiteFacilityNames["safehouse_base"];
+
+        /// <summary>设施书签的对象名：设施此刻在本图时取卡名；已不在时按键的种类取原设施名（工坊按工坊名，公共设施按配置卡名）。</summary>
+        public string FacilityMarkName(GameState s, string key)
+        {
+            foreach (var (k, n) in FacilityMarksHere(s)) if (k == key) return n;
+            var parts = key.Split('|');
+            switch (parts[0])
+            {
+                case "shelter": return SiteFacilityNames["shelter"];
+                case "bed": return SiteFacilityNames["bed"];
+                case "drying": return SiteFacilityNames["build_drying_rack"];
+                case "safehouse": return parts.Length > 1 ? SafehouseCardName(s, parts[1]) : SiteFacilityNames["safehouse_base"];
+                case "ws": return StationName(parts[parts.Length - 1]);
+                case "pub": return Config.City.PublicStations.FirstOrDefault(p => p.Id == parts[parts.Length - 1])?.Name ?? key;
+            }
+            return key;
         }
 
         // ───────────── 开发：试玩起点 ─────────────

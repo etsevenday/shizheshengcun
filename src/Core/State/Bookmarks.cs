@@ -9,6 +9,11 @@ namespace Survival.Core.State
         public const string Stack = "stack";
         /// <summary>已建成的火堆／柴炉，按火堆设施 ID（D9-01「相邻两座同名火堆不接管对方书签」）。</summary>
         public const string Fire = "fire";
+        /// <summary>
+        /// B63a1（02 Q1231 A、S14 B63a1「已建成设施从面板标题设书签」）：点卡就开自身面板的已建成设施（遮蔽棚、床垫、自建工坊、公共设施、晾制架、安全屋），
+        /// 按设施实例键（GameEngine.FacilityMarksHere）。
+        /// </summary>
+        public const string Facility = "facility";
     }
 
     /// <summary>
@@ -31,6 +36,8 @@ namespace Survival.Core.State
         public string? Batch { get; set; }
         /// <summary>火堆设施 ID（FireRef.Id）。</summary>
         public string? FireId { get; set; }
+        /// <summary>B63a1（02 Q1231 A）：设施书签的设施实例键（GameEngine.FacilityMarksHere；旧档没有这一项为 null）。</summary>
+        public string? FacilityKey { get; set; }
         /// <summary>地面单件已被拾入随身：书签只表示原位灰卡（S14 D9 B63b Q1064）。</summary>
         public bool Ghost { get; set; }
         /// <summary>地面单件在该地面卡片顺序（GameEngine.OrderedCards）里最近一次的位置；转成灰卡后即灰卡原位。</summary>
