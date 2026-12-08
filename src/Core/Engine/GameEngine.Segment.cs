@@ -951,6 +951,7 @@ namespace Survival.Core.Engine
             // B56（Q929 数量换算×5）：净水 3 份×500 毫升＝15 份×100 毫升，与目标文字「净水15」一致
             // B61a1（S10 B61a、Q1055 A）：原检查范围（随身、营地）内水瓶与分量水壶里的净水每满 100 毫升计 1 份，营地锅水照旧
             if (Count("clean_water") + CleanWaterPortionsIn(s, p => p == ItemInstance.Carried || p == camp) >= 15 && Count(CookedFoodIds) >= 2) f.Add("supplyReady");
+            SyncBookmarks(s);   // B63b（S14 D9 B63b Q1064）：地面单件书签记原位、被拾入随身转原位灰卡——要在 SyncLayout 剪掉手排旧键之前
             SyncLayout(s);
             // B15 任务安全边界：核心记录到手的主线完成、营区广场的公开说明与备份回报（幂等，不推进时间）
             QuestBoundary(s);

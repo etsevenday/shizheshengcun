@@ -475,7 +475,7 @@ public class B57bSiteTests : TestBase
         o["SchemaVersion"] = "59";
 
         var m = SaveSerializer.Deserialize(o.ToString(), Cfg);
-        Assert.That(m.SchemaVersion, Is.EqualTo("64"));   // B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
+        Assert.That(m.SchemaVersion, Is.EqualTo("65"));   // B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"；B63b 改期望：存档升 65（64→65 地图书签，旧档各图九个空位，SaveMigrator.From64To65；S14 D9「旧档无书签就以各图九个空位开始」）：原 "64"
         var ms = m.Locations["camp"].Facility.Sites.Single();
         Assert.That((ms.RecipeId, ms.DoneWork), Is.EqualTo(("shelter", 120 * frac)));
         Assert.That(m.Main!.SiteId, Is.EqualTo(ms.Id));
@@ -494,6 +494,6 @@ public class B57bSiteTests : TestBase
         var o2 = JObject.Parse(SaveSerializer.Serialize(n));
         o2["SchemaVersion"] = "59";
         var m2 = SaveSerializer.Deserialize(o2.ToString(), Cfg);
-        Assert.That((m2.SchemaVersion, m2.Locations.Values.Sum(l => l.Facility.Sites.Count)), Is.EqualTo(("64", 0)), "没有在办建造只改版本号");   // B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
+        Assert.That((m2.SchemaVersion, m2.Locations.Values.Sum(l => l.Facility.Sites.Count)), Is.EqualTo(("65", 0)), "没有在办建造只改版本号");   // B35a2a 改期望：存档升 61（60→61 设施燃料库存，SaveMigrator.From60To61；S14 Q799／Q906 B／Q992 A）：原 "60"；B58 改期望：存档升 62（61→62 有保质实例补写本批完整保鲜时长，SaveMigrator.From61To62；S06 Q1000）：原 "61"；B61a1 改期望：存档升 63（62→63 水装在容器里只升版本，SaveMigrator.From62To63；S10 D6／B61a）；B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"；B63b 改期望：存档升 65（64→65 地图书签，旧档各图九个空位，SaveMigrator.From64To65；S14 D9「旧档无书签就以各图九个空位开始」）：原 "64"
     }
 }

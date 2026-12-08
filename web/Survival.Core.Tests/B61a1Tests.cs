@@ -669,7 +669,7 @@ public class B61a1Tests : TestBase
         main.Remove("DrawUnits");
         main["LockedItemIds"] = new JArray();
         var t = SaveSerializer.Deserialize(json.ToString(), Cfg);
-        Assert.That(t.SchemaVersion, Is.EqualTo("64"));   // B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
+        Assert.That(t.SchemaVersion, Is.EqualTo("65"));   // B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"；B63b 改期望：存档升 65（64→65 地图书签，旧档各图九个空位，SaveMigrator.From64To65；S14 D9「旧档无书签就以各图九个空位开始」）：原 "64"
         Assert.That(t.Main!.DrawContainerId, Is.Null);
         Assert.That(Count(t, "clean_water"), Is.EqualTo(0), "不再有水卡");
         Assert.That(t.Items.Where(i => i.ItemId == Bottle).Select(i => (i.Owner, i.LiquidId, i.LiquidMl)), Is.EqualTo(new[] { ("camp", "clean_water", 500), ("camp", "clean_water", 500) }), "10 份净水就地装成 2 瓶");
@@ -689,7 +689,7 @@ public class B61a1Tests : TestBase
         var jug = Make(s, Canteen, ItemInstance.Carried);
         Start(s, ActionRequest.DrawWater("water", jug.InstanceId));
         var t = SaveSerializer.Deserialize(SaveSerializer.Serialize(s), Cfg);
-        Assert.That((t.SchemaVersion, t.Main!.DrawContainerId), Is.EqualTo(("64", (int?)jug.InstanceId)));   // B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"
+        Assert.That((t.SchemaVersion, t.Main!.DrawContainerId), Is.EqualTo(("65", (int?)jug.InstanceId)));   // B61a2b 改期望：存档升 64（63→64 散落水卡就地装成水瓶、净水片批次，SaveMigrator.From63To64；S10 B61a Q1053、Q1127）：原 "63"；B63b 改期望：存档升 65（64→65 地图书签，旧档各图九个空位，SaveMigrator.From64To65；S14 D9「旧档无书签就以各图九个空位开始」）：原 "64"
         Run(t);
         Assert.That(E.FindItem(t, jug.InstanceId)!.LiquidMl, Is.EqualTo(2000));
         Assert.That(Count(t, "dirty_water", "stream"), Is.EqualTo(0));

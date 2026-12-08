@@ -242,7 +242,7 @@ public class MigrationTests : TestBase
         Assert.That(SaveSerializer.NeedsMigration(json), Is.True);
         Assert.Throws<SaveVersionException>(() => SaveSerializer.Deserialize(json));
         var bogus = JObject.Parse(json);
-        bogus["SchemaVersion"] = "65";   // B61a2b 起 64 是当前版本（63→64 散落水卡装瓶、净水片批次），未知版本改用 65；B61a1 起 63 是当前版本（62→63 水装在容器里），未知版本改用 64；B58 起 62 是当前版本（61→62 本批完整保鲜时长），未知版本改用 63；B35a2a 起 61 是当前版本（60→61 设施燃料库存），未知版本改用 62；B57b 起 60 是当前版本（59→60 进行中建造迁成工地），未知版本改用 61；   // B56 起 58 是当前版本（M1083 57→58 水份数×5），未知版本改用 59；B59b 起 59 是当前版本（58→59 晾制／烹饪原料冻结保鲜），未知版本改用 60
+        bogus["SchemaVersion"] = "66";   // B63b 起 65 是当前版本（64→65 地图书签，旧档各图九个空位，S14 D9），未知版本改用 66：原 "65"；B61a2b 起 64 是当前版本（63→64 散落水卡装瓶、净水片批次），未知版本改用 65；B61a1 起 63 是当前版本（62→63 水装在容器里），未知版本改用 64；B58 起 62 是当前版本（61→62 本批完整保鲜时长），未知版本改用 63；B35a2a 起 61 是当前版本（60→61 设施燃料库存），未知版本改用 62；B57b 起 60 是当前版本（59→60 进行中建造迁成工地），未知版本改用 61；   // B56 起 58 是当前版本（M1083 57→58 水份数×5），未知版本改用 59；B59b 起 59 是当前版本（58→59 晾制／烹饪原料冻结保鲜），未知版本改用 60
         Assert.Throws<SaveVersionException>(() => SaveSerializer.Deserialize(bogus.ToString(), Cfg));
     }
 

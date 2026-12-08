@@ -94,8 +94,9 @@ namespace Survival.Core.State
         /// "64" 起水卡撤除（B61a2b，S10 B61a Q1053）、净水片在容器里后台计时（PurifyBatches，Q1127）、便携滤水器实例存水（LiquidId／LiquidMl，Q1107）：
         /// 63→64 把散落的净水／脏水物资卡（随身、同伴随身、各地地面、柜里、封存等，不含锅里与设施批格里的水）就地按同水种、同总毫升装成水瓶（每瓶 500 毫升，最后一瓶按余量），
         /// 被在办行动预留的那几张改成该行动对新水瓶的毫升预留（WaterHold），完成时照扣、取消即释放（开发记录 B61a2b 开发假设）。
+        /// "65" 起地图书签（B63b，S14 D9）：每张实际活动地图（当前地面 owner）各自 1—9 号书签 GameState.Bookmarks；64→65 旧档各图九个空位（Bookmarks 为空表）。
         /// </summary>
-        public const string CurrentSchema = "64";
+        public const string CurrentSchema = "65";
 
         /// <summary>主角的 actorId（R08 §5：旧档主角创建 actorId 一次）。</summary>
         public const string PlayerId = "p0";
@@ -279,6 +280,11 @@ namespace Survival.Core.State
 
         /// <summary>各区卡片的手工顺序：区为 carried 或地点 ID，值为卡片键（见 GameEngine.CardKey）。不在表中的卡按配置顺序追加尾部。</summary>
         public Dictionary<string, List<string>> Layout { get; set; } = new Dictionary<string, List<string>>();
+        /// <summary>
+        /// B63b 地图书签（S14 D9，存档 65）：各张实际活动地图（MapBookmark.Map＝当时的当前地面 owner：世界地点、城市建筑、地牢房间、屋内区各自独立）的 1—9 号书签，
+        /// 每图每号至多一条；没有的号即空位。旧档读入为空表（各图九个空位）。
+        /// </summary>
+        public List<MapBookmark> Bookmarks { get; set; } = new List<MapBookmark>();
         /// <summary>最近处理过的请求号：重发同一请求直接返回成功且不改状态（v0.6 起战斗指令较多，保留最近 128 条）。</summary>
         public List<string> RecentRequestIds { get; set; } = new List<string>();
 
@@ -417,6 +423,7 @@ namespace Survival.Core.State
             c.Progress = Progress.Clone();
             c.Log = new List<LogEntry>(Log);
             c.Layout = Layout.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value));
+            c.Bookmarks = (Bookmarks ?? new List<MapBookmark>()).Select(b => b.Clone()).ToList();
             c.RecentRequestIds = new List<string>(RecentRequestIds);
             c.WorldEnemies = WorldEnemies.Select(x => x.Clone()).ToList();
             c.Encounter = Encounter?.Clone();

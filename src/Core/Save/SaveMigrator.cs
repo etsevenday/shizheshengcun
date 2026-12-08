@@ -100,6 +100,7 @@ namespace Survival.Core.Save
         public const string Schema61 = "61";
         public const string Schema62 = "62";
         public const string Schema63 = "63";
+        public const string Schema64 = "64";
         /// <summary>schema 11 以前（B6 之前）的单场敌人上限 3：迁移进行中的旧战斗时作为它锁存的容量 C（Q62：旧战斗保持到结束）。</summary>
         public const int LegacyBattleCapacity = 3;
 
@@ -178,6 +179,7 @@ namespace Survival.Core.Save
             if (s.SchemaVersion == Schema61) From61To62(s, config);
             if (s.SchemaVersion == Schema62) From62To63(s);
             if (s.SchemaVersion == Schema63) From63To64(s, config);
+            if (s.SchemaVersion == Schema64) From64To65(s);
             RejudgeGates(s, config);
             AdoptEnemyCards(s, config);
             PurgeSafePlaceEnemies(s, config);   // B48（R05 Q636）：迁移完成后、呈现敌踪与接敌检查前清岗位安全地点残留敌人
@@ -1846,6 +1848,16 @@ namespace Survival.Core.Save
         private static void From63To64(GameState s, GameConfig config)
         {
             new Engine.GameEngine(config).BottleLooseWater(s);
+            s.SchemaVersion = Schema64;
+        }
+
+        /// <summary>
+        /// 64→65（B63b，S14 D9「旧档无书签就以各图九个空位开始」）：旧档没有书签字段，读入后书签表为空，各图 1—9 号都是空位。
+        /// 不补任何书签、不写迁移说明（静默）。
+        /// </summary>
+        private static void From64To65(GameState s)
+        {
+            s.Bookmarks = new List<MapBookmark>();
             s.SchemaVersion = GameState.CurrentSchema;
         }
 

@@ -407,7 +407,7 @@ public class B61a2bTests : TestBase
         var json = JObject.Parse(SaveSerializer.Serialize(s));
         json["SchemaVersion"] = "63";
         var t = SaveSerializer.Deserialize(json.ToString(), Cfg);
-        Assert.That(t.SchemaVersion, Is.EqualTo("64"));
+        Assert.That(t.SchemaVersion, Is.EqualTo("65"));   // B63b 改期望：存档升 65（64→65 地图书签，旧档各图九个空位，SaveMigrator.From64To65；S14 D9「旧档无书签就以各图九个空位开始」）：原 "64"
         Assert.That(t.Items.Any(i => i.ItemId is Clean or Dirty && !i.InContainer), Is.False, "不再有散落水卡");
         Assert.That(t.Items.Where(i => i.ItemId == Bottle && i.IsCarried).Select(i => (i.LiquidId, i.LiquidMl)), Is.EqualTo(new[] { ((string?)Dirty, 500), (Dirty, 200) }));
         var g = t.Items.Single(i => i.ItemId == Bottle && i.Owner == t.Ground);
