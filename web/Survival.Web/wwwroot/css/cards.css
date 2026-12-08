@@ -738,3 +738,23 @@
 /* 设施物品槽卡（晾制位、陶窑／净水台批内）：原名称与状态同排，类别在其下另起一行 */
 .irow.fi-card .ir-text { flex-direction: column; align-items: stretch; gap: 0; }
 .irow.fi-card .ir-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+/* B64a 试玩修复（1280×720 这一档，屏高 ≤800；字体 Ink16 14px 实测：最长类别「特殊物品·活性物质」宽 8×14＋7＝119px）：
+   1. 信息条四行收紧行高与上下内边距（各行仍 ≥14px 字、单行），主图区让回约 11px；
+   2. 名称行与类别行伸到箭头列下方（整条信息条宽，约 145px），转移箭头改贴信息条底边，只与数量、状态行同高；
+      没有状态行的卡在数量行下补足箭头高度，箭头不压到类别行；
+   3. 地面收叠牌组：角位「牌组 · n张」与「展开」上下收紧，主图让到角位左侧，「展开」整块落在主图区内、图标不被角标盖住。
+   屏高 ≥801 两档卡宽 194／233px，原排版已能完整显示，不改。 */
+@media (max-height: 800px) {
+  .wasteland .center-scroll.four .row-scroll .card.item.k2i > .k2-info { padding: 2px 34px 3px 6px; gap: 0; }
+  .wasteland .center-scroll.four .row-scroll .card.item.k2i > .k2-info:not(:has(> .k2-l2)) { padding-bottom: 15px; }
+  .wasteland .center-scroll.four .row-scroll .card.item.k2i .k2-name { line-height: 1.15; }
+  .wasteland .center-scroll.four .row-scroll .card.item.k2i :is(.k2-cls, .k2-sub, .k2-l2) { line-height: 1.12; }
+  .wasteland .center-scroll.four .row-scroll .card.item.k2i > .k2-info > :is(.k2-name-row, .k2-cls) { margin-right: -28px; }
+  .wasteland .center-scroll.four .row-scroll .card.item.k2i > .card-arrow { align-self: end; margin-bottom: 3px; }
+  /* 箭头贴底后点击热区仍 40px 高：向上扩 11px、向下只扩到卡内 3px（卡 overflow: hidden） */
+  .wasteland .center-scroll.four .row-scroll .card.item.k2i > .card-arrow::after { inset: -11px -8px -3px -8px; }
+  .card.item.k2i > .k2-art > .deck-corner { gap: 1px; }
+  .card.item.k2i > .k2-art > .deck-corner .deck-count { line-height: 1.2; }
+  .card.item.k2i > .k2-art > .deck-corner .deck-toggle { min-height: 24px; }
+  .card.item.k2i.has-deck > .k2-art > :is(svg, img) { inset: 6px 78px 3px 12px; width: calc(100% - 90px); height: calc(100% - 9px); }
+}
