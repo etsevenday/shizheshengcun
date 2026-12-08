@@ -84,7 +84,9 @@ else
     // B61a2a（S10 B61a2 Q1133）：水瓶与分量水壶一样在水量行末「丢弃水」（沿水壶专用窗口）
     var discardTarget = !canDiscard || potLiquid ? null
         : sel.Kind == SelectionKind.Tool && sel.InstanceId is int discardId ? DiscardTarget.Instance(discardId)
-        : DiscardTarget.Group(sel.Owner, sel.Id, e.CardSideOf(chosen.Stacks[0]));
+        : DiscardTarget.Group(sel.Owner, sel.Id, e.CardSideOf(chosen.Stacks[0]),
+            // B50b2（S06 Q1199 A）：展开地面牌组后明确点选的那一批（Q858 明确手选）只丢这一批的可丢弃部分；收叠正面与默认批仍整组
+            group && G.BatchHandPicked && sel.Key == G.Selected.Key && chosen.Key == G.SelectedBatchKey ? GameEngine.DiscardBatchKeyOf(chosen.Stacks[0]) : null);
     var waterTarget = !canDiscard ? null
         : potLiquid && sel.InstanceId is int potId ? DiscardTarget.PotWater(potId, sel.Id)
         : canteen ? DiscardTarget.CanteenWater(inst.InstanceId) : null;

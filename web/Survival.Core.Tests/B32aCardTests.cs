@@ -260,7 +260,8 @@ public class B32aCardTests : TestBase
 
         var shelf = Web("Components", "ItemShelf.razor");
         Assert.That(shelf, Does.Not.Contain("k2-tag qty"), "去掉重复的主图数量角标");
-        Assert.That(shelf, Does.Contain("<div class=\"k2-sub is-qty\" title=\"@tLine\">@CardStates.ItemQtyText(t.Count, t.ReservedBy != null ? t.Count : 0)</div>"), "独立工具卡副标「×1」，被预留时「×1（预留1）」");
+        // B50b2 改（测试规则第 8 条；ItemShelf 工具卡抽成 ToolCard 片段、地面牌组正面写整组数量 Q855）：独立工具卡副标「×1」、被预留「×1（预留1）」
+        // 改由 bUnit B50b2DeckUiTests.Q356_ToolCardQty_OwnAndReserved 断渲染结果，这里不再读源码
         // B51c1 改期望（出处 S08／R02 B51 §Q772）：已部署仍排最前，其后本单锁定工具的「本次生产结束后损坏」，再原第二行
         // B61a1 改期望（S10 D6、Q1058 A：水瓶有水时第二行「{毫升}毫升」，排在原第二行之后）：原行尾「?? Ui.CardLine2(e, s, t);」
         // B61a2b 改期望（S10 B61a2 Q1128 B；02 12-02 次要按 A：滤水器卡面「净水{毫升}毫升」，排在水瓶行之后）：原行尾「?? e.BottleCardLine(t);」

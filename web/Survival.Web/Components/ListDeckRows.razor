@@ -1,0 +1,119 @@
+@inherits GameComponent
+@inject IJSRuntime JS
+
+@*
+    B50b2 清单容器的牌组（S14／S06 Q758、Q759、Q849、Q855、Q1201；逐字稿 B50b Q757—Q762 键表 deck／expand／collapse／expandAria／collapseAria，Q848—Q855 frontWithReservation／memberQuantity）：
+    当地遗物／认领箱、远征回收箱、旧实例遗物认领箱（PartyPanel）、封存栏与远征物资窗「当前节点地面」（ExpeditionSeal）各用一个。
+    同 owner＋物品＋原卡侧的行按原顺序里最靠前的成员排成一组；两个及以上展示成员（Q759：按份物一真实批次一成员，独立件一件一成员）默认收叠：
+    只画正面那一堆的原行，行文字数量换成整组「×{总数}（预留{n}）」，接「牌组 · {张数}张」与「展开」；原按钮只作用于正面这一堆（Q849 A，组总数不是动作量）。
+    展开后每个成员各写自己的「×{数量}」并带「堆叠」，一个成员含几堆（同批 10＋2）时成员下逐堆各画原行、各带原按钮。只有一个成员的组不出开关，逐堆原样列出。
+    收展只改视图、0 分钟、不写日志；焦点回同组相应开关，组减为 1 或消失时（焦点已丢才）回同组、相邻组或 Fallback。
+*@
+@{
+    var s = G.S;
+    var e = G.E;
+    var decks = e.ListDecks(s, Items);
+    _now = decks.Select(d => new Snap(d.DeckKey, d.Toggle, d.Members.Count)).ToList();
+}
+@foreach (var d in decks)
+{
+    var open = d.Toggle && G.DeckOpen(d.DeckKey);
+    var name = e.CardTitle(d.ItemId, d.Side);
+    var cards = d.Members.Count;
+    <div class="list-deck @(d.Toggle ? "is-deck" : "") @(open ? "open" : "")" data-pt="list-deck" data-deck="@d.DeckKey" tabindex="-1" @key="d.DeckKey">
+        @if (!d.Toggle)
+        {
+            foreach (var it in Items.Where(i => d.Items.Contains(i)))
+            {
+                <div class="deck-row" @key="it.InstanceId">@Row(new DeckRow(it, Text(it, null), null, false))</div>
+            }
+        }
+        else if (!open)
+        {
+            <div class="deck-row deck-front" data-pt="deck-front" @key="d.Front.InstanceId">@Row(new DeckRow(d.Front, Text(d.Front, d.FrontQty), Front(d.DeckKey, name, cards), false))</div>
+        }
+        else
+        {
+            foreach (var m in d.Members)
+            {
+                var mq = GameEngine.DeckFrontQty(m.Stacks);
+                if (m.Stacks.Count == 1)
+                {
+                    <div class="deck-row deck-member" data-pt="deck-member" @key="m.Head.InstanceId">@Row(new DeckRow(m.Head, Text(m.Head, mq), Collapse(d.DeckKey, name, cards), true))</div>
+                }
+                else
+                {
+                    <div class="deck-member-head" data-pt="deck-member-head" @key="@("h" + m.Key)">
+                        <span>@Text(m.Head, mq)</span>
+                        @Collapse(d.DeckKey, name, cards)
+                    </div>
+                    foreach (var st in m.Stacks)
+                    {
+                        <div class="deck-row deck-member deck-stack-row" data-pt="deck-member" @key="st.InstanceId">@Row(new DeckRow(st, Text(st, GameEngine.DeckFrontQty(new[] { st })), null, true))</div>
+                    }
+                }
+            }
+        }
+    </div>
+}
+
+@code {
+    /// <summary>本清单原顺序的真实实物（同一清单可含多个 owner，如多个箱；按 owner 分开成组）。</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ItemInstance> Items { get; set; } = Array.Empty<ItemInstance>();
+    /// <summary>行文字：qty 为 null 写原文字；否则用 qty 替换原数量（正面整组「×{总数}（预留n）」、成员自身「×{数量}」）。</summary>
+    [Parameter, EditorRequired] public Func<ItemInstance, string?, string> Text { get; set; } = (_, _) => "";
+    /// <summary>画一行原清单行（原按钮绑定 DeckRow.Item 那一堆）。</summary>
+    [Parameter, EditorRequired] public RenderFragment<DeckRow> Row { get; set; } = null!;
+    [Parameter] public DeckHost Host { get; set; } = DeckHost.Party;
+    /// <summary>组都没了时回焦的元素（区域标题等，须可程序聚焦）。</summary>
+    [Parameter] public string? Fallback { get; set; }
+
+    private sealed record Snap(string Key, bool Toggle, int Members);
+    private List<Snap> _now = new();
+    private List<Snap> _prev = new();
+
+    private RenderFragment Front(string deckKey, string name, int cards) => __builder =>
+    {
+        <span class="deck-count tiny muted" data-pt="deck-count">@CabinetCopy.Deck(cards)</span>
+        <button type="button" class="eq-btn deck-toggle" data-pt="deck-expand" aria-expanded="false" aria-label="@CabinetCopy.ExpandAria(name, cards)" @onclick="() => G.ToggleListDeck(deckKey, Host)">@CabinetCopy.Expand</button>
+    };
+
+    private RenderFragment Collapse(string deckKey, string name, int cards) => __builder =>
+    {
+        <button type="button" class="eq-btn deck-toggle" data-pt="deck-collapse" aria-expanded="true" aria-label="@CabinetCopy.CollapseAria(name, cards)" @onclick="() => G.ToggleListDeck(deckKey, Host)">@CabinetCopy.Collapse</button>
+    };
+
+    private static string Sel(string key) => $"[data-deck=\"{key}\"]";
+
+    /// <summary>
+    /// S14 Q717：收展后回同组相应开关；组减为 1／消失（这一轮里成员变少、开关没了或组没了）且焦点已丢时，回同组（仍展开有开关回「堆叠」，否则回本组）、
+    /// 原顺序下一个仍在的组、上一个、再 Fallback，只回焦不执行。组消失清本地视图键。
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var now = _now;
+        var prev = _prev;
+        _prev = now;
+        if (G.DeckFocus is { } f && f.Host == Host && now.Any(x => x.Key == f.DeckKey))
+        {
+            G.DeckFocus = null;
+            try { await JS.InvokeVoidAsync("survival.focusQuery", f.Selector); } catch (Exception) { /* 只影响焦点 */ }
+            return;
+        }
+        var cands = new List<string>();
+        for (var i = 0; i < prev.Count; i++)
+        {
+            var p = prev[i];
+            var n = now.FirstOrDefault(x => x.Key == p.Key);
+            if (n != null && !(p.Toggle && !n.Toggle) && n.Members >= p.Members) continue;
+            if (n == null) G.ForgetDeck(p.Key);
+            else cands.Add(n.Toggle && G.DeckOpen(n.Key) ? Sel(n.Key) + " [data-pt=deck-collapse]" : Sel(n.Key));
+            cands.AddRange(prev.Skip(i + 1).Where(q => now.Any(x => x.Key == q.Key)).Select(q => Sel(q.Key)));
+            cands.AddRange(prev.Take(i).Reverse().Where(q => now.Any(x => x.Key == q.Key)).Select(q => Sel(q.Key)));
+            if (Fallback != null) cands.Add(Fallback);
+            break;
+        }
+        if (cands.Count == 0) return;
+        try { await JS.InvokeVoidAsync("survival.focusIfLost", cands); } catch (Exception) { /* 只影响焦点 */ }
+    }
+}

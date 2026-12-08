@@ -212,6 +212,18 @@ window.survival = {
     if (!el || !el.focus) return;
     try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
   },
+  // B50b2（S14 Q717-A05「组减为1／消失回合法焦点不执行」）：焦点已丢（落在 body 或已被移除）时，按顺序把焦点放到第一个找得到的候选上；焦点仍在别处不动
+  focusIfLost: function (sels) {
+    var a = document.activeElement;
+    if (a && a !== document.body && document.contains(a)) return false;
+    for (var i = 0; i < (sels || []).length; i++) {
+      var el = sels[i] ? document.querySelector(sels[i]) : null;
+      if (!el || !el.focus) continue;
+      try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+      return true;
+    }
+    return false;
+  },
   // B22 试玩修复 M408：滚到某元素（居中）并短暂高亮（回收箱卡“取出…”跳到人物页的回收箱块）
   scrollFlash: function (id) {
     var el = document.getElementById(id);

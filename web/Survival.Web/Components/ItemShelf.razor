@@ -1,4 +1,5 @@
 @inherits GameComponent
+@inject IJSRuntime JS
 
 @* 随身 / 当前地面的卡片区。卡片顺序来自内核 OrderedCards（存档里的手工顺序，新卡追加尾部）。
    拖拽：卡片 data-drag 为来源；区域 data-drop="zone:…" 是插入线落点，卡面 data-drop="card:…" 是组合落点，
@@ -17,6 +18,10 @@
     // 随身五张根物品卡（S06 §8）：固定五个可见位置，已用卡数与内核同一计数；同物品多批或超堆叠的卡标“占N格”并占相应宽度
     var used = carried ? e.RootCardCount(s) : 0;
     var slots = carried ? Math.Max(e.MaxRootCards, used) : 0;
+    // B50b2（S14／S06 Q717、Q758、Q759、Q1200）：地面同物品同原卡侧排成牌组，两个及以上展示成员默认收叠，收在手排中本组最靠前成员的位置；随身不做（无开关）
+    var decks = carried ? null : e.GroundDecks(s, Owner);
+    var deckOf = decks?.SelectMany(d => d.Keys.Select(k => (k, d))).ToDictionary(x => x.k, x => x.d);
+    _now = decks?.Select(d => new Snap(d.DeckKey, d.Toggle, d.Members.Count)).ToList() ?? new List<Snap>();
 }
 
 @{
@@ -38,6 +43,12 @@
          style="@(carried ? $"--slots:{slots}" : null)">
         @foreach (var key in order)
         {
+            var deck = deckOf != null && deckOf.TryGetValue(key, out var dk) ? dk : null;
+            if (deck != null && deck.Toggle)
+            {
+                if (key == deck.Keys[0]) { @DeckCol(deck) }
+                continue;
+            }
             var parts = key.Split('|');
             var id = parts[1];
             // B22 试玩修复 M408：本实例地牢战利品（可封存）单独成卡（键 owner|itemId|dr），不和同名外带物叠在一起
@@ -68,7 +79,7 @@
                 var stacked = kb != null && kb.Count > 1 && span > 1;
                 if (stacked) head = kb![0].Stacks.FirstOrDefault(i => i.ReservedBy == null) ?? kb[0].Stacks[0];
                 var colStyle = (span > 1 ? $"grid-column:span {span};--span:{span};" : "") + (stacked ? $"--layers:{kb!.Count - 1};" : "");
-                <div @key="@("g:" + id + (side != null ? ":" + side : ""))" class="card-col @(gSel ? "open" : "") @(stacked ? "stacked" : "")"
+                <div @key="@("g:" + id + (side != null ? ":" + side : ""))" class="card-col @(gSel ? "open" : "") @(stacked ? "stacked" : "")" data-deck="@deck?.DeckKey"
                      style="@(colStyle.Length > 0 ? colStyle : null)">
                 @if (stacked)
                 {
@@ -151,33 +162,7 @@
                     <PotCard @key="@("t:" + inst)" Pot="t" />
                     continue;
                 }
-                var tSel = sel.Kind == SelectionKind.Tool && sel.InstanceId == inst;
-                // B32a 试玩修复（Q345）：不可堆叠的有保质物品（各类尸体）腐败后同样挂危险叠层
-                var spoiledT = e.IsSpoiled(s, t);
-                // B61a1（S10 D6、Q1058 A）：水瓶按同一件的真实状态写「空水瓶」「瓶装脏水」「瓶装净水」，有水时下一行「{毫升}毫升」，空瓶不写
-                var tName = e.BottleName(t) ?? e.ItemName(t.ItemId);
-                <div @key="@("t:" + inst)" class="card-col @(tSel ? "open" : "")">
-                <div id="@(tSel ? "card-sel" : null)" data-peek="@Peek.Sel(SelectionKind.Tool, toolId, Owner, inst)" data-tip="@($"{tName} · {Ui.ItemLine(e, s, t)}")" data-pt="@($"card-{t.ItemId}")" data-card="@key" data-drag="@($"card:{key}")" data-drag-from="@from" data-drag-title="@tName" data-drop="@($"card:{key}")" data-drop-level="card"
-                     class="card item k2i @(t.Quality is "green" or "blue" ? "q-" + t.Quality : "") @(broken || CardStates.BrokenTool(t) ? "broken st-danger" : "") @(spoiledT ? "spoiled st-danger" : "") @(t.ReservedBy != null || locked ? "reserved" : "") @(tSel ? "selected" : "") @(G.Highlights.Contains(t.ItemId) ? "fresh" : "")"
-                     role="button" tabindex="0" @onclick="() => SelectTool(inst, toolId)" @onkeydown="ev => OnCardKey(ev, () => SelectTool(inst, toolId))" title="@e.Item(t.ItemId).Desc">
-                    @* B32a（Q345、Q356）：独立工具/单件卡副标固定「×{数量}」（B32c Q361：被预留时写「×1（预留1）」）；第二行先写已部署（自身阻断）、已腐败、已损坏（后两者挂危险叠层），
-                       其次保质/到期，再耐久；远程武器弹仓、重量、用途在悬停与右栏 *@
-                    <div class="k2-art">@Icons.Markup(t.ItemId)</div>
-                    @{
-                        var deployed = e.IsDeployed(s, t);
-                        var tLine = deployed ? "已部署 · 先收起才能拾取" : Ui.ItemLine(e, s, t);
-                        // B51c1（Q772）：被本单锁定、完成后确定归 0 的同一工具，第二行写「本次生产结束后损坏」
-                        var tLine2 = deployed ? tLine : CardStates.ToolOrderState(e, s, t) ?? Ui.CardLine2(e, s, t) ?? e.BottleCardLine(t) ?? e.FilterCardLine(t);   // B61a2b（Q1128 B，暂用）：滤水器卡面「净水{毫升}毫升」
-                    }
-                    <div class="k2-info">
-                        <div class="k2-name-row"><b class="k2-name" title="@tName">@tName</b>@if (t.Quality is "green" or "blue") { <i class="qtag q-@t.Quality" title="@($"{e.QualityName(t)}色品质：附加词条{t.Affixes?.Count ?? 0}条")">@e.QualityName(t)</i> }</div>
-                        <div class="k2-sub is-qty" title="@tLine">@CardStates.ItemQtyText(t.Count, t.ReservedBy != null ? t.Count : 0)</div>
-                        @if (tLine2 != null) { <div class="k2-l2 @(deployed ? "warn" : tLine2 is "已腐败" or "已损坏" ? "danger" : "")" title="@tLine">@tLine2</div> }
-                    </div>
-                    @* B60a（Q1100）：撤 B41c2 Q523 原工具例外拾取 *@
-                    <TransferArrow Owner="@Owner" ItemId="@toolId" InstanceId="@inst" Enabled="@(t.ReservedBy == null && !locked && !busy && !deployed)" Title="@(deployed ? "已部署 · 先收起才能拾取" : null)" />
-                </div>
-                </div>
+                @ToolCard(t, key, deck?.DeckKey, null)
             }
         }
         @if (carried)
@@ -229,4 +214,254 @@
 
     private void SelectTool(int instanceId, string itemId) =>
         G.Select(new Selection { Kind = SelectionKind.Tool, Id = itemId, Owner = Owner, InstanceId = instanceId });
+
+    private bool Carried => Owner == ItemInstance.Carried;
+    /// <summary>B24：鸟瞰浏览中转移箭头灰掉；B22f Q199：撤出途中可拾放（只放开转移箭头）。</summary>
+    private bool Busy => ((G.E.IsBusy(G.S) || G.Running) && !G.E.ExtractTidyAllowed(G.S)) || G.CityBrowsing;
+    private string FromText => Carried ? "随身" : $"{G.E.LocName(Owner)}地面";
+
+    /// <summary>
+    /// 不可堆叠的单件卡（工具、装备、水瓶、尸体等；锅另用 PotCard）。deckKey：所在地面牌组（回焦用，随身为 null）；corner：B50b2 牌组角位（「牌组 · n张」「展开」或「堆叠」），放在主图区右上角，
+    /// 和数量副标、转移箭头分开（S14 Q717）。
+    /// </summary>
+    private RenderFragment ToolCard(ItemInstance t, string key, string? deckKey, RenderFragment? corner, string? member = null) => __builder =>
+    {
+        var s = G.S;
+        var e = G.E;
+        var sel = G.Selected;
+        var busy = Busy;
+        var from = FromText;
+        var broken = t.Durability.HasValue && t.Durability <= 0;
+        var inst = t.InstanceId;
+        var toolId = t.ItemId;
+        var locked = e.IsLocked(s, t);
+        var tSel = sel.Kind == SelectionKind.Tool && sel.InstanceId == inst;
+        // B32a 试玩修复（Q345）：不可堆叠的有保质物品（各类尸体）腐败后同样挂危险叠层
+        var spoiledT = e.IsSpoiled(s, t);
+        // B61a1（S10 D6、Q1058 A）：水瓶按同一件的真实状态写「空水瓶」「瓶装脏水」「瓶装净水」，有水时下一行「{毫升}毫升」，空瓶不写
+        var tName = e.BottleName(t) ?? e.ItemName(t.ItemId);
+        <div @key="@("t:" + inst)" class="card-col @(tSel ? "open" : "")" data-deck="@deckKey">
+        <div id="@(tSel ? "card-sel" : null)" data-peek="@Peek.Sel(SelectionKind.Tool, toolId, Owner, inst)" data-tip="@($"{tName} · {Ui.ItemLine(e, s, t)}")" data-pt="@($"card-{t.ItemId}")" data-card="@key" data-drag="@($"card:{key}")" data-drag-from="@from" data-drag-title="@tName" data-drop="@($"card:{key}")" data-drop-level="card" data-member="@member"
+             class="card item k2i @(t.Quality is "green" or "blue" ? "q-" + t.Quality : "") @(broken || CardStates.BrokenTool(t) ? "broken st-danger" : "") @(spoiledT ? "spoiled st-danger" : "") @(t.ReservedBy != null || locked ? "reserved" : "") @(tSel ? "selected" : "") @(G.Highlights.Contains(t.ItemId) ? "fresh" : "") @(corner != null ? "has-deck" : "")"
+             role="button" tabindex="0" @onclick="() => SelectTool(inst, toolId)" @onkeydown="ev => OnCardKey(ev, () => SelectTool(inst, toolId))" title="@e.Item(t.ItemId).Desc">
+            @* B32a（Q345、Q356）：独立工具/单件卡副标固定「×{数量}」（B32c Q361：被预留时写「×1（预留1）」）；第二行先写已部署（自身阻断）、已腐败、已损坏（后两者挂危险叠层），
+               其次保质/到期，再耐久；远程武器弹仓、重量、用途在悬停与右栏 *@
+            <div class="k2-art">@Icons.Markup(t.ItemId)@corner</div>
+            @{
+                var deployed = e.IsDeployed(s, t);
+                var tLine = deployed ? "已部署 · 先收起才能拾取" : Ui.ItemLine(e, s, t);
+                // B51c1（Q772）：被本单锁定、完成后确定归 0 的同一工具，第二行写「本次生产结束后损坏」
+                var tLine2 = deployed ? tLine : CardStates.ToolOrderState(e, s, t) ?? Ui.CardLine2(e, s, t) ?? e.BottleCardLine(t) ?? e.FilterCardLine(t);   // B61a2b（Q1128 B，暂用）：滤水器卡面「净水{毫升}毫升」
+                // B50b2（Q855）：收叠正面数量写整组「×{总数}（预留n）」，展开成员与单卡写自己的
+                var tQty = _frontQty ?? CardStates.ItemQtyText(t.Count, t.ReservedBy != null ? t.Count : 0);
+            }
+            <div class="k2-info">
+                <div class="k2-name-row"><b class="k2-name" title="@tName">@tName</b>@if (t.Quality is "green" or "blue") { <i class="qtag q-@t.Quality" title="@($"{e.QualityName(t)}色品质：附加词条{t.Affixes?.Count ?? 0}条")">@e.QualityName(t)</i> }</div>
+                <div class="k2-sub is-qty" title="@tLine">@tQty</div>
+                @if (tLine2 != null) { <div class="k2-l2 @(deployed ? "warn" : tLine2 is "已腐败" or "已损坏" ? "danger" : "")" title="@tLine">@tLine2</div> }
+            </div>
+            @* B60a（Q1100）：撤 B41c2 Q523 原工具例外拾取 *@
+            <TransferArrow Owner="@Owner" ItemId="@toolId" InstanceId="@inst" Enabled="@(t.ReservedBy == null && !locked && !busy && !deployed)" Title="@(deployed ? "已部署 · 先收起才能拾取" : null)" />
+        </div>
+        </div>
+    };
+
+    // ───────────── B50b2 地面牌组 ─────────────
+
+    /// <summary>ToolCard 渲染收叠正面时临时带的整组数量（只在 DeckCol 里设、渲染完清回 null）。</summary>
+    private string? _frontQty;
+
+    /// <summary>
+    /// 地面一个有收展键的牌组（S14 Q717、Q759、Q855）：收叠时可见后层卡边（最多两层，真实张数写在「牌组 · {张数}张」）与正面卡，正面数量「×{总数}（预留n）」，主图区角位「展开」；
+    /// 展开后本组成员按牌组顺序各一张卡、各写自己的数量，每张角位「堆叠」。收展只改视图（会话键 owner|itemId|卡侧），新会话默认收叠。
+    /// </summary>
+    private RenderFragment DeckCol(ListDeck d) => __builder =>
+    {
+        var open = G.DeckOpen(d.DeckKey);
+        var name = G.E.CardTitle(d.ItemId, d.Side);
+        var cards = d.Members.Count;
+        var edges = Math.Min(2, cards - 1);
+        <div class="deck-col @(open ? "deck-open" : "deck-shut")" data-pt="ground-deck" data-deck="@d.DeckKey" style="--edges:@edges" @key="@("d:" + d.DeckKey)">
+            @if (!open)
+            {
+                for (var k = edges; k >= 1; k--)
+                {
+                    <span class="deck-edge" style="--i:@k" aria-hidden="true"></span>
+                }
+                @DeckCard(d, null, ExpandBtn(d.DeckKey, name, cards))
+            }
+            else
+            {
+                foreach (var m in d.Members)
+                {
+                    @DeckCard(d, m, CollapseBtn(d.DeckKey, name, cards))
+                }
+            }
+        </div>
+    };
+
+    private RenderFragment ExpandBtn(string deckKey, string name, int cards) => __builder =>
+    {
+        <span class="deck-corner">
+            <span class="deck-count" data-pt="deck-count">@CabinetCopy.Deck(cards)</span>
+            <button type="button" class="deck-toggle" data-pt="deck-expand" aria-expanded="false" aria-label="@CabinetCopy.ExpandAria(name, cards)"
+                    @onclick="() => G.ToggleListDeck(deckKey, DeckHost.Ground)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@CabinetCopy.Expand</button>
+        </span>
+    };
+
+    private RenderFragment CollapseBtn(string deckKey, string name, int cards) => __builder =>
+    {
+        <span class="deck-corner">
+            <button type="button" class="deck-toggle" data-pt="deck-collapse" aria-expanded="true" aria-label="@CabinetCopy.CollapseAria(name, cards)"
+                    @onclick="() => G.ToggleListDeck(deckKey, DeckHost.Ground)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@CabinetCopy.Collapse</button>
+        </span>
+    };
+
+    /// <summary>牌组里的一张卡：m 为 null 是收叠正面（整组），否则是展开后的一个成员。</summary>
+    private RenderFragment DeckCard(ListDeck d, DeckMember? m, RenderFragment corner) => __builder =>
+    {
+        var e = G.E;
+        if (e.Item(d.ItemId).IsStackable)
+        {
+            @DeckStackCard(d, m, corner)
+            return;
+        }
+        var t = m?.Head ?? d.Front;
+        var member = m != null ? "#" + t.InstanceId : null;
+        if (e.IsPot(t))
+        {
+            @* 锅卡沿 PotCard（v0.7 第 3.1 节）；牌组角位放在锅卡下沿（锅卡标题行已排满名称、重量与箭头） *@
+            <div class="deck-pot @(m == null ? "deck-front" : "deck-member")" data-deck="@d.DeckKey" data-member="@member" @key="@("t:" + t.InstanceId)">
+                <PotCard Pot="t" />
+                <div class="deck-pot-bar">
+                    @if (m == null) { <span class="deck-pot-qty" data-pt="deck-qty">@d.FrontQty</span> }
+                    @corner
+                </div>
+            </div>
+            return;
+        }
+        _frontQty = m == null ? d.FrontQty : null;
+        @ToolCard(t, e.CardKey(t), d.DeckKey, corner, member)
+        _frontQty = null;
+    };
+
+    /// <summary>
+    /// 可堆叠物（食物、材料、腐败物）的牌组卡：收叠正面写整组总数，第二行沿最前一批的状态；展开成员写本批自己的数量与状态（Q855）。
+    /// 点收叠正面＝选中整组（默认批，未手选）；展开后点某一批＝明确手选这一批（Q1199，只影响「丢弃」范围）。拖动、卡角箭头仍是整组按先到期配批（Q606）。
+    /// </summary>
+    private RenderFragment DeckStackCard(ListDeck d, DeckMember? m, RenderFragment corner) => __builder =>
+    {
+        var s = G.S;
+        var e = G.E;
+        var sel = G.Selected;
+        var id = d.ItemId;
+        var side = d.Side;
+        var key = d.Keys[0];
+        var dr = side == GameEngine.RewardCardSuffix;
+        var title = e.CardTitle(id, side);
+        var stacks = m?.Stacks ?? d.Items;
+        var lead = (m ?? d.Members[0]).Stacks;
+        var head = lead.FirstOrDefault(i => i.ReservedBy == null && !e.IsSpoiled(s, i)) ?? lead[0];
+        var rot = id == GameEngine.SpoiledMatterId;
+        var allKb = e.BatchesOf(s, Owner, id);
+        var sideKb = allKb.Where(b => e.CardSideOf(b.Stacks[0]) == side).ToList();
+        var split = sideKb.Count < allKb.Count;
+        var batchKey = m != null ? GameEngine.BatchKeyOf(m.Head) : null;
+        var reservedN = stacks.Where(i => i.ReservedBy != null).Sum(i => i.Count);
+        var leadSpoiled = lead.All(i => e.IsSpoiled(s, i));
+        var groupSel = sel.Kind == SelectionKind.ItemGroup && sel.Id == id && sel.Owner == Owner
+                       && (!split || G.CurrentBatch(Owner, id, allKb) is not { } cur || e.CardSideOf(cur.Stacks[0]) == side);
+        // 展开后：明确手选的那一批亮；没手选时默认批那张亮（不算手选，丢弃仍按整组，Q1199）
+        var isSel = groupSel && (m == null || (G.BatchHandPicked ? G.SelectedBatchKey == batchKey : G.CurrentBatch(Owner, id, allKb)?.Key == batchKey));
+        var qty = m == null ? d.FrontQty : GameEngine.DeckFrontQty(m.Stacks);
+        string line2, infoLine;
+        if (m == null)
+        {
+            // 收叠正面沿原地面整组卡的第二行与悬停（B17 B4 整组份数、Q1000「· {n}批」、B51a／B51c1 暂停短句、B53a 腐败物），只多了牌组角位
+            var list = d.Items.OrderBy(i => i.ExpiresAt ?? int.MaxValue).ThenBy(i => i.InstanceId).ToList();
+            var fh = list.FirstOrDefault(i => i.ReservedBy == null && !e.IsSpoiled(s, i)) ?? list[0];
+            var allSpoiled = list.All(i => e.IsSpoiled(s, i));
+            var batches = list.Select(i => (i.ExpiresAt, i.ShelfPausedMinutes)).Distinct().Count();
+            var whole = fh;
+            if (reservedN > 0 && list.Count > 1) { whole = fh.Clone(); whole.Count = d.Total; }
+            infoLine = (allSpoiled ? "已腐败" : Ui.ItemLine(e, s, whole)) + (batches > 1 ? $" · {batches}批" : "");
+            if (rot) infoLine = CardStates.RotWeightLine(e, s, list) + (batches > 1 ? $" · {batches}批" : "");
+            var spoiledFront = !rot && allSpoiled;
+            var pausedFront = spoiledFront ? null : Ui.PausedCardLine(e, s, list);
+            if (pausedFront != null) infoLine = pausedFront + (batches > 1 && !pausedFront.Contains("批") && pausedFront != GameEngine.FreshnessPartlyPausedText ? $" · {batches}批" : "");
+            line2 = spoiledFront ? "已腐败" : pausedFront ?? Ui.CardLine2(e, s, whole);
+            if (rot) line2 = CardStates.RotWeightLine(e, s, list);
+            leadSpoiled = spoiledFront;
+            head = fh;
+        }
+        else
+        {
+            var paused = leadSpoiled ? null : Ui.PausedCardLine(e, s, lead);
+            line2 = rot ? CardStates.RotWeightLine(e, s, stacks.ToList()) : leadSpoiled ? "已腐败" : paused ?? Ui.CardLine2(e, s, head);
+            infoLine = rot ? CardStates.RotWeightLine(e, s, stacks.ToList()) : leadSpoiled ? "已腐败" : paused ?? Ui.ItemLine(e, s, head);
+        }
+        var peekBatch = batchKey ?? (split ? (sideKb.FirstOrDefault(b => !b.Reserved && !b.Spoiled) ?? sideKb.FirstOrDefault())?.Key : null);
+        var movable = d.Items.Any(i => i.ReservedBy == null);
+        <div class="card-col @(isSel ? "open" : "")" data-deck="@d.DeckKey" @key="@("g:" + id + ":" + side + ":" + (batchKey ?? "front"))">
+        <div id="@(isSel ? "card-sel" : null)" data-peek="@Peek.Sel(SelectionKind.ItemGroup, id, Owner, null, peekBatch)" data-tip="@($"{title} ×{stacks.Sum(i => i.Count)}{(dr ? "（本实例战利品，可封存）" : "")} · {infoLine}")"
+             data-pt="@($"card-{id}")" data-card="@key" data-drag="@($"card:{key}")" data-drag-from="@($"{FromText} ×{d.Total}")" data-drag-title="@title" data-drop="@($"card:{key}")" data-drop-level="card" data-member="@batchKey"
+             class="card item k2i has-deck @(leadSpoiled && !rot ? "st-danger spoiled" : "") @(reservedN > 0 ? "reserved" : "") @(isSel ? "selected" : "") @(G.Highlights.Contains(id) ? "fresh" : "") @(G.HeldHighlight(id) ? "held" : "")"
+             role="button" tabindex="0" @onclick="() => PickDeckCard(d, batchKey, split ? sideKb : null)" @onkeydown="ev => OnCardKey(ev, () => PickDeckCard(d, batchKey, split ? sideKb : null))"
+             title="@(dr ? "本实例战利品：这次地牢里领到的奖励，可以封存；成功离开地牢后并回同名物品。" + e.Item(id).Desc : e.Item(id).Desc)">
+            <div class="k2-art @(side != null ? "has-loot" : "")">@Icons.Markup(id)@if (dr) { <span class="loot-badge" title="本实例战利品（可封存；离开地牢后并回同名物品）" aria-label="本实例战利品">战</span> }@if (side == GameEngine.IdentifiedCardSuffix) { <span class="loot-badge apr-badge" title="已鉴定（普通白色，融合无属性）" aria-label="已鉴定">鉴</span> }@if (side == GameEngine.TutorialCardSuffix) { <span class="loot-badge apr-badge" title="首战教学样本（未鉴定；不能交易，单独成卡）" aria-label="首战教学">教</span> }@if (side == GameEngine.TutorialIdentifiedCardSuffix) { <span class="loot-badge apr-badge" title="首战教学样本·已鉴定（看过免费说明；不能交易，单独成卡）" aria-label="首战教学，已鉴定">教鉴</span> }@corner</div>
+            <div class="k2-info">
+                <div class="k2-name-row"><b class="k2-name" title="@(dr ? title + "（本实例战利品，可封存）" : title)">@title</b>@if (e.PatchGradeTag(id) is string pg) { <i class="qtag @e.PatchGradeClass(id)" title="@($"{title}：{pg}色品阶")">@pg</i> }</div>
+                <div class="k2-sub is-qty" title="@infoLine">@qty</div>
+                @if (line2 != null) { <div class="k2-l2 @(line2 is "已腐败" or "已损坏" ? "danger" : "")" title="@infoLine">@line2</div> }
+            </div>
+            <TransferArrow Owner="@Owner" ItemId="@id" InstanceId="@(side != null ? head.InstanceId : (int?)null)" Enabled="@(movable && !Busy)" />
+        </div>
+        </div>
+    };
+
+    /// <summary>点牌组卡：收叠正面同原地面卡（选中整组、默认批）；展开成员＝明确手选这一批（Q1199）。</summary>
+    private void PickDeckCard(ListDeck d, string? batchKey, List<ItemBatch>? side)
+    {
+        if (batchKey == null) SelectSide(d.ItemId, null, side);
+        else G.PickDeckBatch(Owner, d.ItemId, batchKey);
+    }
+
+    private sealed record Snap(string Key, bool Toggle, int Members);
+    private List<Snap> _now = new();
+    private List<Snap> _prev = new();
+
+    private static string DeckSel(string key) => $"[data-deck=\"{key}\"]";
+
+    /// <summary>
+    /// B50b2 焦点（S14 Q717、Q717-A05）：收展后回同组相应开关；本轮里某组成员变少、开关没了或组没了且焦点已丢时，回同组（仍展开有开关回「堆叠」，否则同组正面卡）、
+    /// 原顺序下一个仍在的卡、上一个，再无回行首区标题；只回焦不执行。组消失清本地视图键。
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Carried) return;
+        var now = _now;
+        var prev = _prev;
+        _prev = now;
+        if (G.DeckFocus is { } f && f.Host == DeckHost.Ground && now.Any(x => x.Key == f.DeckKey))
+        {
+            G.DeckFocus = null;
+            try { await JS.InvokeVoidAsync("survival.focusQuery", f.Selector); } catch (Exception) { /* 只影响焦点 */ }
+            return;
+        }
+        var cands = new List<string>();
+        for (var i = 0; i < prev.Count; i++)
+        {
+            var p = prev[i];
+            var n = now.FirstOrDefault(x => x.Key == p.Key);
+            if (n != null && !(p.Toggle && !n.Toggle) && n.Members >= p.Members) continue;
+            if (n == null) G.ForgetDeck(p.Key);
+            else cands.Add(n.Toggle && G.DeckOpen(n.Key) ? DeckSel(n.Key) + " [data-pt=deck-collapse]" : DeckSel(n.Key) + " [tabindex=\"0\"]");
+            cands.AddRange(prev.Skip(i + 1).Where(q => now.Any(x => x.Key == q.Key)).Select(q => DeckSel(q.Key) + " [tabindex=\"0\"]"));
+            cands.AddRange(prev.Take(i).Reverse().Where(q => now.Any(x => x.Key == q.Key)).Select(q => DeckSel(q.Key) + " [tabindex=\"0\"]"));
+            cands.Add("[data-pt=shelf-ground] .row-tag");
+            break;
+        }
+        if (cands.Count == 0) return;
+        try { await JS.InvokeVoidAsync("survival.focusIfLost", cands); } catch (Exception) { /* 只影响焦点 */ }
+    }
 }

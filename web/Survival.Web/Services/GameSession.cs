@@ -1796,7 +1796,7 @@ public sealed partial class GameSession
 
     public void Select(Selection sel)
     {
-        if (sel.Key != Selected.Key) { SelectedBatchKey = null; FeedPending = null; }
+        if (sel.Key != Selected.Key) { SelectedBatchKey = null; FeedPending = null; _handBatch = null; }
         if (sel.Key != Selected.Key) DropDiscard();   // B53a：换卡清丢弃草稿
         Selected = sel;
         CardPopCovered = false;   // B32d（Q378）：玩家重新点来源，操作盘照原条件再打开
@@ -1852,6 +1852,7 @@ public sealed partial class GameSession
         if (sel.Key != Selected.Key) Select(sel);
         CardPopCovered = false;   // B32d（Q378）：点同一张叠卡也算重新打开
         SelectedBatchKey = batchKey;
+        _handBatch = null;   // B50b2（Q1199）：叠卡后层、分卡、前卡都是默认批，不算明确手选；手选只经 PickDeckBatch
         Notify();
     }
 
@@ -2323,6 +2324,7 @@ public sealed partial class GameSession
         // B61a2a（S07／S10 Q1109）：拖放倒水不读拖动数量，按提交时最大可转量（内核 Count 0）
         if (r.Kind == InstantKind.PourWater) r.Count = 0;
         r.RequestId = requestId;
+        if (r.Kind == InstantKind.Reorder) r = GroundDeckReorder(r);   // B50b2（Q1200）：地面按牌组整组改手排位置
         var res = Instant(r);
         if (res.Ok) ReconcileSelection();
         return res;

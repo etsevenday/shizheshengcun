@@ -24,19 +24,27 @@
                 <div class="exp-sec" data-store="usable">本人可用物资（全队随身）</div>
                 @if (v.Usable.Count == 0) { <div class="exp-row muted"><span>没有</span></div> }
                 @foreach (var r in v.Usable) { @SealRow(r) }
-                <div class="exp-sec" data-store="ground">当前节点地面（@v.NodeName）</div>
+                <div class="exp-sec" data-store="ground" tabindex="-1">当前节点地面（@v.NodeName）</div>
                 @if (v.Ground.Count == 0) { <div class="exp-row muted"><span>没有</span></div> }
-                @foreach (var r in v.Ground) { @SealRow(r) }
-                <div class="exp-sec" data-store="sealed">本次已封存战利品</div>
+                @* B50b2（S14 Q1201 A）：当前节点地面按此节点真实地面归组，同地面牌组可展开／收起；收叠正面的「封存」只作用于正面那一堆（Q849），展开后各堆各带原按钮 *@
+                <ListDeckRows Items="@Instances(v.Ground)" Host="DeckHost.Seal" Fallback="[data-store=ground]" Text="@((it, q) => RowText(v.Ground, it, q))">
+                    <Row Context="c">@SealRow(v.Ground.First(r => r.InstanceId == c.Item.InstanceId), c)</Row>
+                </ListDeckRows>
+                <div class="exp-sec" data-store="sealed" tabindex="-1">本次已封存战利品</div>
                 @if (v.Sealed.Count == 0) { <div class="exp-row muted"><span>还没有封存的物品</span></div> }
-                @foreach (var r in v.Sealed)
-                {
+                @* B50b2（S14／S06 Q758、Q849 A）：封存栏同物品排成牌组，默认收叠；收叠正面「取到随身」「放地面」「丢弃」只作用于正面那一堆，展开后各堆各带原按钮 *@
+                <ListDeckRows Items="@Instances(v.Sealed)" Host="DeckHost.Seal" Fallback="[data-store=sealed]" Text="@((it, q) => RowText(v.Sealed, it, q))">
+                    <Row Context="c">
+                    @{
+                    var r = v.Sealed.First(x => x.InstanceId == c.Item.InstanceId);
                     var iid = r.InstanceId;
                     var whyCarry = e.UnsealBlocked(s, iid, false);
                     var whyGround = e.UnsealBlocked(s, iid, true);
                     var dt = e.DiscardRowTarget(s, iid);
-                    <div class="exp-row remains-row" data-sealed="@iid">
-                        <span>@r.Text</span>
+                    }
+                    <div class="exp-row remains-row @(c.Member ? "deck-member-row" : "")" data-sealed="@iid">
+                        <span>@c.Label</span>
+                        @c.Deck
                         <button type="button" class="eq-btn @(whyCarry != null ? "btn-off" : "")" disabled="@(whyCarry != null)" title="@(whyCarry ?? "取到你的随身（五张卡与30公斤校验）")" @onclick="() => G.UnsealItem(iid, false)">取到随身</button>
                         <button type="button" class="eq-btn @(whyGround != null ? "btn-off" : "")" disabled="@(whyGround != null)" title="@(whyGround ?? "放到当前地面")" @onclick="() => G.UnsealItem(iid, true)">放地面</button>
                         @* B53b（§Q857 B）：封存栏行末「丢弃」，子区画在本行下方，确认或取消后回到本窗清单 *@
@@ -51,7 +59,8 @@
                     {
                         <div class="exp-row warn-text tiny seal-why"><span>取到随身：@whyCarry（可以先“放地面”，再逐件拾取）</span></div>
                     }
-                }
+                    </Row>
+                </ListDeckRows>
                 @if (v.Elsewhere.Count > 0)
                 {
                     <div class="exp-sec" data-store="elsewhere">仍在旧实例（别的房间，不随队）</div>
@@ -68,11 +77,26 @@
 </div>
 
 @code {
-    private RenderFragment SealRow(ExpeditionStoreRow r) => __builder =>
+    /// <summary>B50b2：清单行对应的真实实物（原顺序）。</summary>
+    private List<ItemInstance> Instances(List<ExpeditionStoreRow> rows) =>
+        rows.Select(r => G.E.FindItem(G.S, r.InstanceId)).Where(i => i != null).Select(i => i!).ToList();
+
+    /// <summary>B50b2：行文字；牌组正面／成员换数量（{物名}{数量}{其余}），其余沿原行文字。</summary>
+    private static string RowText(List<ExpeditionStoreRow> rows, ItemInstance it, string? qty)
+    {
+        var r = rows.FirstOrDefault(x => x.InstanceId == it.InstanceId);
+        if (r == null) return "";
+        return qty == null ? r.Text : r.Name + qty + r.Tail;
+    }
+
+    private RenderFragment SealRow(ExpeditionStoreRow r) => SealRow(r, null);
+
+    private RenderFragment SealRow(ExpeditionStoreRow r, DeckRow? c) => __builder =>
     {
         var iid = r.InstanceId;
-        <div class="exp-row remains-row @(r.Reward ? "reward" : "")" data-seal="@(r.CanSeal ? iid.ToString() : null)">
-            <span>@r.Text</span>
+        <div class="exp-row remains-row @(r.Reward ? "reward" : "") @(c?.Member == true ? "deck-member-row" : "")" data-seal="@(r.CanSeal ? iid.ToString() : null)">
+            <span>@(c?.Label ?? r.Text)</span>
+            @c?.Deck
             @if (r.CanSeal)
             {
                 <button type="button" class="eq-btn" title="移进封存：不占卡位，暂时不能用" @onclick="() => G.SealItem(iid)">封存</button>

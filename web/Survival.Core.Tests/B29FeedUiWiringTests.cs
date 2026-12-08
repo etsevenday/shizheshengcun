@@ -51,7 +51,8 @@ public class B29FeedUiWiringTests
     {
         var g = Web("Services/GameSession.cs");
         Assert.That(g, Does.Contain("ReconcileFeed();"));
-        Assert.That(g, Does.Contain("if (sel.Key != Selected.Key) { SelectedBatchKey = null; FeedPending = null; }"), "切对象清");
+        // B50b2 改期望（S06 Q1199 A：展开地面牌组明确点选的批次随换选中对象一并清掉）：原「{ SelectedBatchKey = null; FeedPending = null; }」
+        Assert.That(g, Does.Contain("if (sel.Key != Selected.Key) { SelectedBatchKey = null; FeedPending = null; _handBatch = null; }"), "切对象清");
         Assert.That(g, Does.Contain("if (FeedPending?.PartyActor != null) FeedPending = null;"), "切成员、收起清");
         Assert.That(g, Does.Contain("if (InBattleUi || DialogueLocked || targets.Count == 0 || left) FeedPending = null;"), "战斗、对白、离队打断");
     }

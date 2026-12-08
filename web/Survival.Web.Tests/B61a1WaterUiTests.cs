@@ -49,6 +49,9 @@ public class B61a1WaterUiTests : WebTestBase
         var bottles = S.Items.Where(i => i.ItemId == "water_bottle" && i.Owner == "camp").OrderBy(i => i.InstanceId).ToList();
         Assert.That(bottles.Count, Is.EqualTo(2), "起点：开局两瓶在营地地面");
         var cut = Ctx.RenderComponent<ItemShelf>(p => p.Add(x => x.Owner, "camp"));
+        // B50b2（S14 Q717「默认收叠」、Q759 独立件一实例一成员）：两瓶在地面默认收成一个牌组，先点「展开」再逐张看
+        Assert.That(cut.FindAll("[data-pt=card-water_bottle]").Count, Is.EqualTo(1), "B50b2：默认收叠只露正面一张");
+        cut.Find("[data-pt=ground-deck] [data-pt=deck-expand]").Click();
         var cards = cut.FindAll("[data-pt=card-water_bottle]");
         Assert.That(cards.Count, Is.EqualTo(2));
         foreach (var c in cards)

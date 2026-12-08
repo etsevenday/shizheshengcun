@@ -492,9 +492,8 @@ public class B53bTests : BattleTestBase
     public void Web_Q857_01_RowEnds_InAllLists()
     {
         var party = Web("Components", "PartyPanel.razor");
-        var remains = Section(party, "@foreach (var it in items)", "</section>");
-        Assert.That(remains, Does.Contain("@if (!G.CityBrowsing) { @DiscardEnd(dt) }"));
-        Assert.That(remains, Does.Contain("<DiscardPanel Target=\"@dt\" Host=\"@DiscardHost.Party\" HideButton=\"true\" />"));
+        // B50b2 改（测试规则第 8 条；S14／S06 Q758、Q849 箱栏改按牌组 ListDeckRows）：遗物／认领箱／回收箱行末「丢弃」与行下子区
+        // 改由 bUnit B50b2DeckUiTests.Q857_RemainsRows_DiscardAtRowEnd 断渲染结果，这里不再读该段源码
         var mate = Section(party, "var rows = e.CompanionCarried(s, id);", "};");
         Assert.That(mate, Does.Contain("@if (!G.CityBrowsing) { @DiscardEnd(dt) }"));
         Assert.That(mate, Does.Contain("<DiscardPanel Target=\"@dt\" Host=\"@DiscardHost.Party\" HideButton=\"true\" />"));
@@ -503,11 +502,8 @@ public class B53bTests : BattleTestBase
         // B50b1 改（测试规则第 8 条；S06 文首 2026-12-08 B50b1 节、Q670／Q757 柜子改按组）：柜子面板重写为组行（CabinetGroupRow），柜内组行与展开独立件行末「丢弃」、
         // 随身与屋内地面无「丢弃」改由 bUnit B50b1CabinetUiTests.Q857_CabinetGroupDiscard_RowEnd_OnlyInCabinet 断言渲染结果，这里不再读 SafehouseOverlay 源码
 
-        var seal = Web("Components", "ExpeditionSeal.razor");
-        var sealedRows = Section(seal, "@foreach (var r in v.Sealed)", "@if (v.Elsewhere.Count > 0)");
-        Assert.That(sealedRows, Does.Contain("G.OpenListDiscard(dt, DiscardHost.Sealed)"));
-        Assert.That(sealedRows, Does.Contain("<DiscardPanel Target=\"@dt\" Host=\"@DiscardHost.Sealed\" HideButton=\"true\" />"));
-        Assert.That(Section(seal, "private RenderFragment SealRow", "};"), Does.Not.Contain("Discard"));
+        // B50b2 改（测试规则第 8 条；封存栏、当前节点地面改按牌组 ListDeckRows）：封存行行末「丢弃」、前两栏不加改由 bUnit
+        // B50b2DeckUiTests.Q857_SealedRows_DiscardAtRowEnd_GroundRowsNone 断渲染结果，这里不再读 ExpeditionSeal 源码
     }
 
     /// <summary>B53-Q862-01／Q863-01（网页）：子区顶部标题（物品「丢弃 · {物名}」、水「丢弃水」不叠加），主层与数量层都写总数行，原因逐条。</summary>
