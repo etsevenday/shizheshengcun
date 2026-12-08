@@ -1,0 +1,219 @@
+@inherits GameComponent
+@inject IJSRuntime JS
+
+@*
+    B50b1 安全屋柜子的一个组行（S06 文首 2026-12-08 B50b1 节 Q1195—Q1198，S06／S09／S14 Q670、Q716—Q719、Q757—Q762、Q848—Q855；逐字稿 B50b 键表）：
+    主行「{组名} ×{总数}（预留n）」与「×{总数} · 可移{可移动数} · {总重量}公斤」，可移集合「最近到期：…」；「数量」−／输入／＋（默认 1，仅剩 1 也保留），
+    去向按钮各自判可用与原因（柜内「取到随身」「取到屋内地面」，来源区「放进柜子」）；数量合法时「本次：{组名}×{数量}」；
+    「批次明细」默认收起，展开后逐真实批次只读列数量／单重、可用／预留／占用、腐败物来源，独立件的「当前：」，其下小标题「存取明细」列本次实选（Q854 随父区收展）。
+    柜内与屋内地面有牌组「展开／堆叠」（只改视图）；展开后独立件成员各带单件按钮（只移该 ID 一件）；随身区无收展键，独立件逐件平铺带「放进柜子」（Q848 B、Q1198 A）。
+    柜内组行与展开的独立件行末有「丢弃」（B53b 子区画在行下方；组行按整组，Q858 未手选）。
+*@
+@{
+    var s = G.S;
+    var e = G.E;
+    var g = Group;
+    var panelBlocked = e.CabinetBlocked(s);
+    var qty = G.CabinetQtyText(g);
+    var plan = int.TryParse(qty, out var qn) ? e.CabinetPlan(s, g, qn) : null;
+    var targets = g.Source == CabinetSource.Cabinet ? new[] { CabinetTarget.TakeCarried, CabinetTarget.TakeFloor } : new[] { CabinetTarget.Store };
+    var whys = targets.Select(t => (t, why: e.CabinetButtonBlocked(s, g, t, qty))).ToList();
+    var deckable = g.Source != CabinetSource.Carried && GameEngine.DeckToggleShown(g.Members);
+    var deckOpen = deckable && G.DeckOpen(g.DeckKey);
+    var detailsOpen = G.CabinetDetailsOpen(g);
+    var gdt = DiscardTarget.CabinetGroup(g.Owner, g.ItemId, g.Side);
+    var cards = g.Members.Count;
+}
+<div class="cab-group" data-pt="cab-group" data-cab-key="@g.Key" data-deck-key="@g.DeckKey" data-item="@g.ItemId" @key="g.Key">
+    <ItemRow Icon="@g.ItemId" Name="@g.Name" Qty="@GameEngine.DeckFrontQty(g.Items)" Status="@CabinetCopy.GroupRow(g.Total, g.Movable, g.Grams)">
+        @if (deckable && !deckOpen)
+        {
+            <button type="button" class="linkish deck-toggle" data-pt="deck-expand" aria-label="@CabinetCopy.ExpandAria(g.Name, cards)" @onclick="() => G.ToggleDeck(g.DeckKey)">@CabinetCopy.Expand</button>
+        }
+        @if (g.Source == CabinetSource.Cabinet && !G.DiscardOpenFor(gdt, DiscardHost.Cabinet))
+        {
+            <button type="button" class="linkish discard-row-btn" data-discard-row data-pt="cab-discard" @onclick="() => G.OpenListDiscard(gdt, DiscardHost.Cabinet)">@DiscardCopy.Discard</button>
+        }
+    </ItemRow>
+    @if (deckable || g.NearestFreshness is int)
+    {
+        <div class="cab-meta tiny muted">
+            @if (deckable) { <span data-pt="cab-deck">@CabinetCopy.Deck(cards)</span> }
+            @if (g.NearestFreshness is int nf) { <span data-pt="cab-nearest">@CabinetCopy.Nearest(nf)</span> }
+        </div>
+    }
+    <div class="cab-ops" data-pt="cab-ops">
+        <span class="cab-qlabel">@CabinetCopy.Quantity</span>
+        <div class="tbar-row cab-qty">
+            <button type="button" class="tbar-step" data-pt="cab-minus" aria-label="减少" disabled="@(panelBlocked != null)" @onclick="() => G.StepCabinetQty(g, -1)">−</button>
+            <input type="text" inputmode="numeric" data-pt="cab-qty" value="@qty" aria-label="@($"{CabinetCopy.Quantity}：{g.Name}")" disabled="@(panelBlocked != null)"
+                   @oninput="ev => G.SetCabinetQty(g, ev.Value?.ToString() ?? string.Empty)" />
+            <button type="button" class="tbar-step" data-pt="cab-plus" aria-label="增加" disabled="@(panelBlocked != null)" @onclick="() => G.StepCabinetQty(g, 1)">＋</button>
+        </div>
+        @foreach (var (t, why) in whys)
+        {
+            var target = t;
+            <button type="button" class="cab-go" data-pt="@TargetHook(t)" disabled="@(why != null)" title="@why" @onclick="() => G.CabinetGroupDo(g, target, plan?.Stamp)">@TargetText(t)</button>
+        }
+    </div>
+    @if (plan != null && g.Held == null)
+    {
+        <div class="cab-plan" data-pt="cab-plan">@plan.PlanText</div>
+    }
+    @foreach (var why in whys.Select(x => x.why).Where(w => w != null && w != panelBlocked).Distinct())
+    {
+        <div class="risk cab-why" data-pt="cab-why">@why</div>
+    }
+    <button type="button" class="linkish cab-details-toggle" data-pt="cab-details-toggle" aria-expanded="@(detailsOpen ? "true" : "false")" @onclick="() => G.ToggleCabinetDetails(g)">@(detailsOpen ? CabinetCopy.BatchHide : CabinetCopy.BatchExpand)</button>
+    @if (detailsOpen)
+    {
+        <div class="cab-details" data-pt="cab-details">
+            @foreach (var m in g.Members)
+            {
+                <div class="cab-batch" data-pt="cab-batch">
+                    @foreach (var line in BatchLines(m))
+                    {
+                        <div>@line</div>
+                    }
+                </div>
+            }
+            @if (plan != null && g.Held == null)
+            {
+                <h5 class="cab-plan-head" data-pt="cab-plan-head">@CabinetCopy.PlanDetails</h5>
+                @foreach (var line in plan.Details)
+                {
+                    <div class="cab-plan-line" data-pt="cab-plan-line">@line</div>
+                }
+            }
+        </div>
+    }
+    @if (g.Source == CabinetSource.Cabinet)
+    {
+        <DiscardPanel Target="@gdt" Host="@DiscardHost.Cabinet" HideButton="true" />
+    }
+    @if (deckOpen)
+    {
+        <div class="cab-members" data-pt="deck-members">
+            @foreach (var m in g.Members)
+            {
+                <div class="cab-member" data-pt="deck-member" data-inst="@m.Head.InstanceId">
+                    <ItemRow Icon="@m.Head.ItemId" Name="@e.InstanceName(m.Head)" Qty="@GameEngine.DeckFrontQty(m.Stacks)" Status="@MemberStatus(m)">
+                        <button type="button" class="linkish deck-toggle" data-pt="deck-collapse" aria-label="@CabinetCopy.CollapseAria(g.Name, cards)" @onclick="() => G.ToggleDeck(g.DeckKey)">@CabinetCopy.Collapse</button>
+                        @if (g.Pieces) { @PieceButtons(m.Head) }
+                    </ItemRow>
+                    @if (g.Pieces) { <div class="cab-current tiny" data-pt="cab-current">@e.CurrentLine(s, m.Head)</div> }
+                    @if (g.Pieces && g.Source == CabinetSource.Cabinet)
+                    {
+                        <DiscardPanel Target="@DiscardTarget.Instance(m.Head.InstanceId)" Host="@DiscardHost.Cabinet" HideButton="true" />
+                    }
+                </div>
+            }
+        </div>
+    }
+    @if (g.Source == CabinetSource.Carried && g.Pieces)
+    {
+        @* Q848 B：随身独立件逐件平铺，每件「放进柜子」绑定该实例；只有一件也与组行同时显示（Q1198 A） *@
+        <div class="cab-members flat" data-pt="cab-flat">
+            @foreach (var it in g.Items)
+            {
+                <div class="cab-member" data-pt="cab-piece" data-inst="@it.InstanceId">
+                    <ItemRow Icon="@it.ItemId" Name="@e.InstanceName(it)" Qty="@GameEngine.DeckFrontQty(new[] { it })">
+                        @PieceButtons(it)
+                    </ItemRow>
+                    <div class="cab-current tiny" data-pt="cab-current">@e.CurrentLine(s, it)</div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CabinetGroupView Group { get; set; } = null!;
+
+    private static string TargetText(CabinetTarget t) => t switch
+    {
+        CabinetTarget.Store => CabinetCopy.Store,
+        CabinetTarget.TakeCarried => CabinetCopy.TakeCarried,
+        _ => CabinetCopy.TakeGround,
+    };
+
+    private static string TargetHook(CabinetTarget t) => t switch
+    {
+        CabinetTarget.Store => "cab-store",
+        CabinetTarget.TakeCarried => "cab-take-carried",
+        _ => "cab-take-ground",
+    };
+
+    /// <summary>展开成员的状态行：可用／预留／占用份数（Q761），按份物有期限再接本批新鲜度（暂用，Q1024）。</summary>
+    private string MemberStatus(DeckMember m)
+    {
+        var lines = StatusParts(m);
+        return string.Join(" · ", lines);
+    }
+
+    private List<string> StatusParts(DeckMember m)
+    {
+        var s = G.S;
+        var e = G.E;
+        var reserved = m.Reserved;
+        var occupied = m.Stacks.Where(i => i.ReservedBy == null && e.IsLocked(s, i)).Sum(i => i.Count);
+        var avail = m.Count - reserved - occupied;
+        var parts = new List<string>();
+        if (avail > 0) parts.Add(CabinetCopy.BatchAvailable(avail));
+        if (reserved > 0) parts.Add(CabinetCopy.BatchReserved(reserved));
+        if (occupied > 0) parts.Add(CabinetCopy.BatchOccupied(occupied));
+        if (!Group.Pieces && GameEngine.FreshnessLine(s, m.Head) is string fresh) parts.Add(fresh);
+        return parts;
+    }
+
+    /// <summary>
+    /// 批次明细一项（Q761／Q852／逐字稿 batchPhysical、batchPhysicalPiece、source）：「×{总数} · {单重}公斤/份」或独立件「×{总数} · {单件重量}公斤/件」（含内容）；
+    /// 可用／预留／占用另行；腐败物已知来源另行「来源：…」（未知不显示）；独立件接「当前：…」。
+    /// </summary>
+    private IEnumerable<string> BatchLines(DeckMember m)
+    {
+        var s = G.S;
+        var e = G.E;
+        var head = m.Head;
+        if (Group.Pieces) yield return CabinetCopy.BatchPhysicalPiece(m.Count, head.Count > 1 ? e.UnitGrams(head) : e.ItemGrams(s, head));
+        else yield return CabinetCopy.BatchPhysical(m.Count, e.UnitGrams(head));
+        var status = StatusParts(m);
+        if (status.Count > 0) yield return string.Join(" · ", status);
+        if (GameEngine.IsSpoiledMatter(head) && e.OriginListText(m.Stacks) is string src) yield return src;
+        if (Group.Pieces) yield return e.CurrentLine(s, head);
+    }
+
+    /// <summary>单件按钮（只移这一实例一件，S06 Q757「展开指定单件只移该ID」、Q848「直接点具体件是这件、数量1」）。</summary>
+    private RenderFragment PieceButtons(ItemInstance it) => __builder =>
+    {
+        var s = G.S;
+        var e = G.E;
+        var id = it.InstanceId;
+        if (Group.Source == CabinetSource.Cabinet)
+        {
+            var maxC = e.MaxTakeFromCabinet(s, it, ItemInstance.Carried, out var whyC);
+            var maxG = e.MaxTakeFromCabinet(s, it, s.Ground, out var whyG);
+            <button type="button" class="linkish" data-pt="piece-take-carried" disabled="@(maxC < 1)" title="@whyC" @onclick="() => G.Instant(InstantRequest.TakeCabinet(id, 1, ItemInstance.Carried))">@CabinetCopy.TakeCarried</button>
+            <button type="button" class="linkish" data-pt="piece-take-ground" disabled="@(maxG < 1)" title="@whyG" @onclick="() => G.Instant(InstantRequest.TakeCabinet(id, 1, G.S.Ground))">@CabinetCopy.TakeGround</button>
+            var dt = DiscardTarget.Instance(id);
+            if (!G.DiscardOpenFor(dt, DiscardHost.Cabinet))
+            {
+                <button type="button" class="linkish discard-row-btn" data-discard-row data-pt="piece-discard" @onclick="() => G.OpenListDiscard(dt, DiscardHost.Cabinet)">@DiscardCopy.Discard</button>
+            }
+        }
+        else
+        {
+            var max = e.MaxStoreInCabinet(s, it, out var why);
+            <button type="button" class="linkish" data-pt="piece-store" disabled="@(max < 1)" title="@why" @onclick="() => G.Instant(InstantRequest.StoreCabinet(id, 1))">@CabinetCopy.Store</button>
+        }
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (G.CabinetFocus is string sel && sel.Contains($"\"{Group.DeckKey}\""))
+        {
+            G.CabinetFocus = null;
+            try { await JS.InvokeVoidAsync("survival.focusQuery", sel); } catch (Exception) { /* 只影响焦点 */ }
+        }
+    }
+}

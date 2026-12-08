@@ -1781,6 +1781,7 @@ public sealed partial class GameSession
         HelpEntry = null;
         DialogLogPick = null;
         DropDiscard();   // B53a：读档、新局、回标题清丢弃草稿
+        ResetCabinetUi();   // B50b1（S06 Q757 兼容「读档不执行旧数量草稿」、S14 Q717「新会话默认收叠」）：清柜子数量草稿、明细与牌组收展
         ResetPeek();   // B42：读档、新局、回标题清依附旧界面的悬停上下文
         _uiLocation.Reset();
         _skip = false;
