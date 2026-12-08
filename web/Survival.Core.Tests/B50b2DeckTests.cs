@@ -167,6 +167,25 @@ public class B50b2DeckTests : BattleTestBase
         Assert.That(E.OrderedCards(s, s.Ground), Is.EqualTo(before));
     }
 
+    /// <summary>
+    /// Q717／Q759（变异补测）：地面按份物的卡片键只收同物品同卡侧的实物——野果两批（2＋3）一组、木材 4 一组，各组只含自己的物品；
+    /// 组总数＝成员份数之和（Q759「×{总数}」：野果 5、木材 4）。
+    /// </summary>
+    [Test]
+    public void Q759_GroundStackDeck_OnlyOwnItem_Total()
+    {
+        var s = Camp();
+        E.CreateItems(s, "berry", 2, s.Ground).Single().ExpiresAt = s.GameMinute + 60;   // 起点：临期批
+        E.CreateItems(s, "berry", 3, s.Ground).Single().ExpiresAt = s.GameMinute + 900;  // 起点：新鲜批
+        E.CreateItems(s, "wood", 4, s.Ground);
+        s.Layout[s.Ground] = new List<string> { Key(s, "berry"), Key(s, "wood") };
+        var decks = E.GroundDecks(s, s.Ground);
+        Assert.That(decks.Count, Is.EqualTo(2));
+        Assert.That(decks.Select(d => (d.ItemId, d.Items.Count, d.Members.Count, d.Total, d.Toggle)),
+            Is.EqualTo(new[] { ("berry", 2, 2, 5, true), ("wood", 1, 1, 4, false) }));
+        Assert.That(decks[0].Items.Select(i => i.ItemId).Distinct(), Is.EqualTo(new[] { "berry" }), "野果组不混入木材");
+    }
+
     // ───────────── Q758／Q1201：清单容器 ─────────────
 
     /// <summary>
@@ -203,7 +222,11 @@ public class B50b2DeckTests : BattleTestBase
         var cloth = E.CreateItems(s, "cloth", 2, s.Ground, rewardOrigin: s.Expedition!.InstanceId).Single();
         Assert.That(E.SealReward(s, cloth.InstanceId).Ok, Is.True);
         var wood = E.CreateItems(s, "wood", 3, s.Ground).Single();
+        var mine = E.CreateItems(s, "wood", 1, ItemInstance.Carried).Single();
         var v = E.ExpeditionStores(s)!;
+        // 可直接使用（随身）行沿原写法「{物名}×{数}（你）」（B23 M481 远征物资三栏原行文字），拆开后尾注是「（你）」
+        var u = v.Usable.Single(r => r.InstanceId == mine.InstanceId);
+        Assert.That((u.Name, u.Tail, u.Text), Is.EqualTo(("木材", "（你）", "木材×1（你）")));
         var g = v.Ground.Single(r => r.InstanceId == wood.InstanceId);
         Assert.That((g.Name, g.Tail, g.Text), Is.EqualTo(("木材", "", "木材×3")));
         var sealedRow = v.Sealed.Single(r => r.InstanceId == cloth.InstanceId);
