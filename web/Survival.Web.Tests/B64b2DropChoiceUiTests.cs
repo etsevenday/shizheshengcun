@@ -108,6 +108,31 @@ public class B64b2DropChoiceUiTests : WebTestBase
     }
 
     /// <summary>
+    /// 试玩修复 B1（S07 D14「Esc 关闭回原来源上下文」）：层打开后焦点在窗本身，app.js 对焦点在 .modal 里的 Esc 不交给 Esc 栈（数量框等弹窗自己处理），
+    /// 所以 Esc 必须由窗自己接——在窗上按 Esc（组件按键事件，与浏览器里焦点在窗内时同一路）：层关闭、什么都不执行、焦点排回原生肉卡。
+    /// 配对：按别的键（Tab）不关。上一条测试直调 GameScreen.OnKey，绕过了这一层。
+    /// </summary>
+    [Test]
+    public void D14_EscKeyOnDialog_Closes_PairOtherKeyKeeps()
+    {
+        Clean();
+        E.CreateItems(S, "raw_meat", 2, Here);
+        RegisterPickupOnFire();
+        var dc = new DragController(G);
+        var before = SaveSerializer.Serialize(S);
+        var cut = Ctx.RenderComponent<DropChoice>();
+        cut.InvokeAsync(() => dc.DragDrop(MeatKey, FireKey, 0, false));
+        cut.Find("[data-pt=drop-choice]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Tab" });
+        Assert.That(cut.FindAll("[data-pt=drop-choice]"), Has.Count.EqualTo(1), "配对：别的键不关");
+        cut.Find("[data-pt=drop-choice]").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
+        Assert.That(cut.FindAll("[data-pt=drop-choice]"), Is.Empty);
+        Assert.That(G.PendingChoice, Is.Null);
+        Assert.That(SaveSerializer.Serialize(S), Is.EqualTo(before), "Esc 不执行任何一项");
+        var head = E.CardHead(S, DropSource.Parse(MeatKey)!)!;
+        Assert.That(G.DropFocusPending, Is.EqualTo(GameSession.ShelfCardKeySelector(Here, E.CardKey(head))), "焦点回原来源卡");
+    }
+
+    /// <summary>
     /// S07 D14「选择一项后只进入该动作原步骤」：点「移动」＝原拾取（随身 1 份生肉、地面余 1），火堆不变；另一局点「投入加工」＝原投入火堆加工位（1 份进火堆）。
     /// </summary>
     [Test]

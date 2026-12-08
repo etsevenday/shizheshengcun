@@ -3,19 +3,22 @@
 
 @* B64b2（S07 D14、S14 D14-01／D14-02）：同一配对两条及以上可执行动作时的「选择操作」层。
    在当前最高可交互层（与拖放数量框同层的遮罩窗）；每项一行按钮写原动作名（短动作），同名时另写原落点整句作区分；默认无选中项（焦点在窗本身，不预选任何一项）。
-   点一项即进入该动作原步骤（提交前重验，失效不改做另一项）；「取消」、点遮罩或 Esc（模态层的 Esc 由 app.js 交给 Esc 栈，EscOwner.DropChoice）关闭回原来源卡。打开与关闭不耗时、不扣物。 *@
+   点一项即进入该动作原步骤（提交前重验，失效不改做另一项）；「取消」、点遮罩或 Esc（焦点在窗里由窗自己接，焦点在窗外由 Esc 栈 EscOwner.DropChoice 接）关闭回原来源卡。打开与关闭不耗时、不扣物。 *@
 @if (G.PendingChoice is DropChoiceLayer layer)
 {
     <div class="modal-back" @onclick="Cancel">
-        <div @ref="box" class="modal drop-choice" data-pt="drop-choice" tabindex="-1" role="dialog" aria-label="@DropChoiceCopy.Title" @onclick:stopPropagation="true">
+        <div @ref="box" class="modal drop-choice" data-pt="drop-choice" tabindex="-1" role="dialog" aria-label="@DropChoiceCopy.Title" @onclick:stopPropagation="true" @onkeydown="OnKey">
             <h3 class="dq-head">@DropChoiceCopy.Title</h3>
             <div class="dc-list" role="group">
                 @foreach (var o in layer.Options)
                 {
                     var tag = GameSession.DropChoiceTag(layer, o);
-                    <button type="button" class="dc-opt" data-pt="drop-choice-opt" data-key="@o.ChoiceKey" @onclick="() => Pick(o.ChoiceKey)">
-                        <span class="dc-name">@o.Short</span>
-                        @if (tag != null) { <span class="dc-tag small muted">@tag</span> }
+                    @* B64b2 试玩修复 B2：选项沿「选择点火工具」盘的 im-item／im-text 样式（深底、描边、悬停与键盘焦点高亮） *@
+                    <button type="button" class="dc-opt im-item" data-pt="drop-choice-opt" data-key="@o.ChoiceKey" @onclick="() => Pick(o.ChoiceKey)">
+                        <span class="im-text">
+                            <b class="dc-name">@o.Short</b>
+                            @if (tag != null) { <small class="dc-tag">@tag</small> }
+                        </span>
                     </button>
                 }
             </div>
@@ -38,6 +41,15 @@
             await JS.InvokeVoidAsync("survival.focusSelect", box);   // 只聚焦窗本身：默认无选中项
         }
         else if (G.PendingChoice == null) shown = null;
+    }
+
+    /// <summary>
+    /// B64b2 试玩修复 B1（S07 D14「Esc 关闭回原来源上下文」）：焦点在 .modal 里时 app.js 不把 Esc 交给 Esc 栈（数量框等弹窗自己处理），
+    /// 层开着焦点又在窗本身——沿拖放数量框（DropQuantity）在窗上自己接 Esc。焦点不在窗里时仍由 Esc 栈（EscOwner.DropChoice）关。
+    /// </summary>
+    private void OnKey(KeyboardEventArgs ev)
+    {
+        if (ev.Key == "Escape") Cancel();
     }
 
     private void Pick(string key) => G.PickDropChoice(key);
