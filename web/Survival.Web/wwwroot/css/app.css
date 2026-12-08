@@ -2095,3 +2095,21 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
 .slot-hidden { border-radius: 4px; background: #0000004d; border: 1px solid #00000066; pointer-events: none; }
 .section.carried:has(> .shelf-nomatch) { position: relative; }
 .shelf-nomatch { position: absolute; left: 50%; top: 2px; transform: translateX(-50%); z-index: 5; padding: 1px 10px; font-size: var(--fs-aux); color: var(--muted); background: var(--surface); border: 1px dashed #56604f; border-radius: 3px; pointer-events: none; white-space: nowrap; }
+/* ───────────── B63b 地图书签（S14 D9） ───────────── */
+/* 右栏详情「设为书签」「移除书签」与数字层（02 Q1065 A：只列 1—9 键，已占的号键写对象名） */
+.bm-tools { margin: 6px 0 8px; }
+.bm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bm-tag { font-size: var(--fs-aux); color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; padding: 0 6px; }
+.bm-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.bm-key { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.bm-key.taken { border-color: var(--muted); }
+.bm-key.mine { border-color: var(--accent); }
+.bm-key .bm-name { font-size: var(--fs-aux); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+/* 原位灰卡（B63b Q1064）：原物件图片灰化，只表示书签位置；定位时高亮 */
+.bm-ghost { position: relative; filter: grayscale(1); opacity: .62; border-style: dashed; cursor: default; }
+.bm-ghost.bm-located, .bm-ghost:focus-visible { opacity: .9; outline: 2px solid var(--accent); outline-offset: 1px; }
+.bm-ghost .bm-ghost-remove { position: absolute; right: 4px; bottom: 4px; font-size: var(--fs-aux); padding: 0 4px; min-height: 22px; filter: none; }
+/* 底栏书签按钮（键帽＝号码） */
+.bm-bar { display: flex; align-items: center; gap: 4px; }
+.bm-go { min-width: 28px; min-height: 24px; padding: 0 2px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.bm-go:disabled { opacity: .45; cursor: default; }

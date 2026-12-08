@@ -177,6 +177,8 @@
         @{ var last = G.Recent.LastOrDefault(); }
         <div class="event" title="@last?.Text">@if (last != null) {<b>@Clock.HHmm(last.Minute)</b>@last.Text}</div>
         <div>@(G.Running ? "时间流逝中…" : "浏览与整理不推进时间")</div>
+        @* B63b（S14 D9）：当前地图已设的书签按钮（键帽＝号码），点按与数字键同一定位入口 *@
+        <BookmarkBar />
         @* B40（S01 Q335 / Q387 / Q406 / Q408）：底栏保存状态——写权限提示与「在此页面继续保存」最先；自动档失败按槽各一行失败句加「重试」
            （没有写权限时重试禁用、悬停给原因）；否则写「已保存 {时:分}」（最近一次任何存档成功写入的浏览器本地时刻）；还没写过时留空。 *@
         @{ var sv = G.Saves; var autoFails = sv?.AutoFailures ?? (IReadOnlyList<Survival.Core.Save.SaveFailure>)Array.Empty<Survival.Core.Save.SaveFailure>(); }
@@ -318,6 +320,13 @@
                 await JS.InvokeVoidAsync("survivalFx.sceneSync", G.SceneSerial);
             }
             catch (JSException) { /* 旧缓存 app.js：只少了表现，结果照常 */ }
+        }
+        // B63b（S14 D9「在真实本地图将卡滚动到可见并选中该卡」）：书签定位后把卡（或原位灰卡、火堆卡）滚到可见并给焦点，不点它
+        if (G.BookmarkReveal is string bmSel)
+        {
+            G.BookmarkReveal = null;
+            try { await JS.InvokeVoidAsync("survival.revealBookmark", bmSel); }
+            catch (JSException) { /* 旧缓存 app.js：只是不滚动聚焦，选中照常 */ }
         }
         // B32g（逐字稿 §1.5 Q401 选 C）：新开的一级浏览／工具面板已收起原物品操作盘；盘卸下、遮罩解除后焦点交给新面板第一个可用控件
         // B67（S14 D22）：来源定位层——滚到当前场景的真实资源卡并给它焦点（不点它、不开操作窗）
@@ -492,6 +501,9 @@
         // B60（S01／S14 Q1038 选 C、S11／S14 Q1030）：中央行动进度浮窗在最上层时，能向背景派发业务操作的快捷键（顶栏字母）一律不受理；
         // Esc 照上面原路由（只开游戏菜单），浮窗自己的空格「跳过动画」由 app.js 交给浮窗里的同一按钮
         if (G.ProgressLock) return;
+        // B63b（S14 D9、02 Q1066 A）：顶排与小键盘 1—9——数字层开着时选号，否则在普通主界面（无任何接管层，BookmarkInputOpen）按书签定位；
+        // 数量框、加工菜单「数量」、战斗、对白、菜单、进度遮罩等更高层已在 app.js 与上面先拦下
+        if (key.Length == 1 && key[0] >= '1' && key[0] <= '9') { G.BookmarkKey(key[0] - '0'); return; }
         // B43：顶栏 11 个字母键（M C R L P G K J T D H）各触发同一按钮一次；F 不绑定
         var top = ShellKeys.TopIndexOf(key);
         if (top >= 0) ActivateTop(top);
@@ -568,6 +580,7 @@
             // B32d（Q378）：选卡盘已因来源被面板盖住收起时，Esc 直接退面板（焦点已交给面板），不先清选中
             case EscOwner.PanelSelection: G.ClearSelection(); break;
             case EscOwner.Discard: G.DiscardBack(); break;
+            case EscOwner.BookmarkPick: G.CloseBookmarkPick(); break;
             case EscOwner.HelpBack: G.HelpBack(); break;
             case EscOwner.FacBack: G.FireMenuBack(); break;
             // BM4a（Q554）：成长页练习盘开着时 ESC 与盘内「返回」同效，只收盘、丢草稿，焦点回「练习潜行」入口；下一次 ESC 才关成长页

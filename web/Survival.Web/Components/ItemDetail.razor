@@ -140,6 +140,12 @@ else
             </Corner>
         </RailHead>
 
+        @* B63b（S14 D9、Q1063 B）：正式点选的地面／随身物品卡详情里「设为书签」（悬停只读、加工菜单只读、鸟瞰浏览不放；锅里与设施里的东西没有） *@
+        @if (canDiscard && sel.Key == G.Selected.Key && G.BookmarkTargetOf(sel, out var bmWhy) is { } bmTarget)
+        {
+            <BookmarkTools Target="bmTarget" PickKey="@sel.Key" Blocked="@bmWhy" />
+        }
+
         <div class="lines rail-main">
             @if (p != null)
             {

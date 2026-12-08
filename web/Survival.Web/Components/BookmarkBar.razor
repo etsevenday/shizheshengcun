@@ -1,0 +1,21 @@
+@inherits GameComponent
+
+@* B63b 书签按钮（S14 D9「按对应的顶排或等值数字小键盘 1—9，或点有数字标识的书签按钮，在真实本地图将卡滚动到可见并选中该卡」；
+   「界面键帽、读屏「书签{n}，{对象名}」……同次交付」）。只列当前实际活动地图已设的号（02 本批次要问题 A：放在底栏，不占四行），
+   键帽即号码，读屏与悬停「书签{n}，{对象名}」；与数字键同一入口 LocateBookmark，普通主界面以外（面板、局部盘、遮罩等接管时）禁用（02 Q1066 A）。 *@
+@{
+    var marks = G.S.Bookmarks == null ? new List<MapBookmark>() : G.E.BookmarksHere(G.S);
+    var on = G.BookmarkInputOpen;
+}
+@if (marks.Count > 0)
+{
+    <div class="bm-bar" data-pt="bookmark-bar" role="group" aria-label="书签">
+        @foreach (var b in marks)
+        {
+            var n = b.Slot;
+            var aria = BookmarkCopy.Aria(n, G.E.BookmarkName(G.S, b));
+            <button type="button" class="bm-go" data-pt="bookmark-go" data-n="@n" disabled="@(!on)" aria-label="@aria" title="@aria"
+                    aria-keyshortcuts="@n.ToString()" @onclick="() => G.LocateBookmark(n)"><kbd class="kc">@n</kbd></button>
+        }
+    </div>
+}

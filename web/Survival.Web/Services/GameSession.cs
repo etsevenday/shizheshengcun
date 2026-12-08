@@ -1783,6 +1783,7 @@ public sealed partial class GameSession
         DropDiscard();   // B53a：读档、新局、回标题清丢弃草稿
         ResetCabinetUi();   // B50b1（S06 Q757 兼容「读档不执行旧数量草稿」、S14 Q717「新会话默认收叠」）：清柜子数量草稿、明细与牌组收展
         ResetShelfView();   // B63a2（S14 D10、S06 D19）：读档、新局、回标题共享筛选回「全部」、两行排序回「原顺序」
+        ResetBookmarkUi();   // B63b（S14 D9）：读档、新局、回标题收起书签数字层与灰卡定位高亮（书签本身在存档里）
         ResetPeek();   // B42：读档、新局、回标题清依附旧界面的悬停上下文
         _uiLocation.Reset();
         _skip = false;
@@ -1799,6 +1800,8 @@ public sealed partial class GameSession
     {
         if (sel.Key != Selected.Key) { SelectedBatchKey = null; FeedPending = null; _handBatch = null; }
         if (sel.Key != Selected.Key) DropDiscard();   // B53a：换卡清丢弃草稿
+        if (sel.Key != Selected.Key) { _bmPickKey = null; _bmPickTarget = null; }   // B63b：换卡收起书签数字层
+        BookmarkGhostLocated = null;
         Selected = sel;
         CardPopCovered = false;   // B32d（Q378）：玩家重新点来源，操作盘照原条件再打开
         Pop = null;
@@ -1877,6 +1880,9 @@ public sealed partial class GameSession
         CardPopCovered = false;
         DetailTab = DetailTab.Character;
         DropDiscard();
+        _bmPickKey = null;   // B63b：清选中收起书签数字层与灰卡定位高亮
+        _bmPickTarget = null;
+        BookmarkGhostLocated = null;
     }
 
     /// <summary>Esc 或收起操作条：清空选中，右栏回到默认的人物页。</summary>
@@ -1888,6 +1894,9 @@ public sealed partial class GameSession
         CardPopCovered = false;
         Pop = null;
         DetailTab = DetailTab.Character;
+        _bmPickKey = null;   // B63b：清选中收起书签数字层与灰卡定位高亮
+        _bmPickTarget = null;
+        BookmarkGhostLocated = null;
         Notify();
     }
 

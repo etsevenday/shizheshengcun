@@ -32,6 +32,11 @@
         <Thumb>@Icons.Markup(ArtCatalog.FireKey(fac.FireLit, fac.StoveInstanceId.HasValue))</Thumb>
         <Name>@CardStates.FireName(fac) <small class="muted">@state</small></Name>
     </RailHead>
+    @* B63b（S14 D9、Q1063 B、B63b 验收「点开已建成火堆可设置书签」）：正式点选的火堆／柴炉详情里「设为书签」（悬停只读不放） *@
+    @if (!ReadOnly && !G.CityBrowsing && e.FireAt(s, here) is { } bmFire && G.Selected.Kind == SelectionKind.Facility && e.FireAt(s, G.Selected.Id)?.Id == bmFire.Id)
+    {
+        <BookmarkTools Target="@BookmarkTarget.Fire(bmFire.Id)" PickKey="@("fire:" + bmFire.Id)" />
+    }
     <div class="lines rail-main">
         <div><span>剩余燃料</span><b>@(fac.FuelMinutes)/@(e.FuelCapOf(fac))分钟</b></div>
         <div><span>本段受热</span><b class="@(hot ? "" : "warn-text")">@(hot ? "可以" : "火堆未燃烧，加工暂停")</b></div>
@@ -93,6 +98,8 @@
 @code {
     /// <summary>B57a（Q981）：要显示的那一座火堆的设施 ID（选中或悬停的设施卡）；null 为右栏选中的那一座。</summary>
     [Parameter] public string? FireId { get; set; }
+    /// <summary>B63b：悬停只读查看（不放「设为书签」）。</summary>
+    [Parameter] public bool ReadOnly { get; set; }
 
     /// <summary>加工位行的状态短句（内核 FireSlotStatus：锅为水量、食材数与加工状态，其余为加工状态；煅烧批写「煅烧木炭 · 」，Q343）。</summary>
     private string SlotState(ItemInstance it) => G.E.FireSlotStatus(G.S, it);

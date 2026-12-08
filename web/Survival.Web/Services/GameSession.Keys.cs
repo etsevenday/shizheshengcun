@@ -28,6 +28,8 @@ public enum EscOwner
     Feed,
     /// <summary>整备交接盘或比较／来源工作区：「返回」。</summary>
     GearSub,
+    /// <summary>B63b（S14 D9）：右栏「设为书签」的数字层（只收数字层，卡与详情留着）。</summary>
+    BookmarkPick,
     /// <summary>面板开着时选中卡的操作（先清选中）。</summary>
     PanelSelection,
     /// <summary>BM4a（Q554）：成长页练习盘开着——盘内「返回」承接（只收盘、丢草稿），下一次 ESC 才关成长页。</summary>
@@ -114,6 +116,7 @@ public sealed partial class GameSession
         // B60（S01／S14 Q1038 C、S11／S14 Q1030）：中央行动进度浮窗在最上层时，背景（面板、选中、局部盘）不承接 Esc——Esc 只打开游戏菜单（S14 Q322
         // 行动推进和暂停均可），不收被遮住的层；浮窗退出后按届时状态恢复原逐层顺序（B60a Q1100 起没有例外开放行）
         if (ProgressLock) return EscOwner.OpenMenu;
+        if (BookmarkPicking) return EscOwner.BookmarkPick;   // B63b：数字层是刚打开的一层，先收它（卡下操作窗等其余层留着）
         if (Discarding != null && ShelfSelectionKind) return EscOwner.Discard;   // B53a：右栏丢弃子区是最近打开的一层——先逐层退，再收选卡盘／清选中
         if (Discarding is { ListHost: not null }) return EscOwner.Discard;   // B53b：清单行末开的子区同样先逐层退，再关所在窗口
         if (DiskMaskShown) return EscOwner.Disk;

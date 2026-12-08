@@ -207,6 +207,13 @@ window.survival = {
     if (el) window.survival.revealNearest(el);
   },
   // B59a 试玩修复 M1137：把焦点放到选择器找到的第一个元素上（不滚动），找不到不动
+  // B63b（S14 D9「在真实本地图将卡滚动到可见并选中该卡」）：书签定位后把卡（或原位灰卡、火堆卡）滚到最近的可见位置并给焦点；不点它、不开操作窗
+  revealBookmark: function (sel) {
+    var el = sel ? document.querySelector(sel) : null;
+    if (!el) return;
+    try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* 只影响滚动 */ }
+    if (el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+  },
   focusQuery: function (sel) {
     var el = sel ? document.querySelector(sel) : null;
     if (!el || !el.focus) return;
@@ -644,6 +651,16 @@ window.survival = {
           return;
         }
       }
+      // B63b（02 Q1065 A、Q1066 A）：右栏「设为书签」的数字层开着时它是最近打开的一层——顶排／小键盘 1—9 选号（先于卡下操作窗的数量框）；
+      // 数量框等模态层、编辑框（上面已挡）在它之上时照它们自己的规则
+      if (/^[1-9]$/.test(k)) {
+        var bmp = document.querySelector('[data-pt=bookmark-pick]');
+        if (bmp && shown(bmp) && !(bmp.closest && bmp.closest('[inert]')) && !Array.prototype.some.call(document.querySelectorAll('.modal-back, .overflow-layer'), shown)) {
+          ev.preventDefault();
+          if (!ev.repeat) dotnet.invokeMethodAsync('OnKey', k);
+          return;
+        }
+      }
       var modal = topModal();
       var mapPanel = document.querySelector('.map-panel');
       var inMap = !!(mapPanel && tgt && tgt.closest && tgt.closest('.map-panel'));
@@ -672,6 +689,13 @@ window.survival = {
         var mb = mapPanel.querySelector('[data-map-cmd="' + which + '"]');
         ev.preventDefault();
         if (mb && !mb.disabled && !(ev.repeat && which === 'here')) mb.click();
+        return;
+      }
+      // B63b（S14 D9「书签只在普通主界面且无这些接管时接受」、02 Q1066 A）：顶排与小键盘 1—9 交给 C#（GameSession.BookmarkKey：普通主界面才定位，
+      // 面板、局部盘等接管时不做事）；数量框、加工菜单「数量」、战斗技能位、地图键已在上面先处理。按住不重复
+      if (/^[1-9]$/.test(k)) {
+        ev.preventDefault();
+        if (!ev.repeat) dotnet.invokeMethodAsync('OnKey', k);
         return;
       }
       // 顶栏字母（B43：M C R L P G K J T D H，不区分大小写、不要求 Shift）：按一次触发同一按钮一次，按住不重复开关；F 不直达反馈（B31b Q322）

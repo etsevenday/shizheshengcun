@@ -1,0 +1,44 @@
+@inherits GameComponent
+
+@* B63b 地图书签的设置入口（S14 D9「设置入口在一个可合法查看且能精确绑定的卡片详情，选「设为书签」再点数字，允许显式覆盖同号或「移除书签」」；
+   B63b Q1063 B 只对地面／随身合法物品与已建成火堆开放）。02 Q1065 A（暂用 A 句）：一张卡只占一个号；已设的写「书签{n}」并出「移除书签」；
+   数字层只列 1—9 键、不另加标题，已占的号键上写对象名，点它即覆盖。数字层开着时数字键选号、Esc 收起（GameSession.NormalEscOwner）。 *@
+@{
+    var slot = G.E.BookmarkSlotOf(G.S, Target);
+    var open = G.BookmarkPickOpen(PickKey);
+    var here = open ? G.E.BookmarksHere(G.S).ToDictionary(b => b.Slot) : null;
+}
+<div class="bm-tools" data-pt="bookmark-tools">
+    <div class="bm-row">
+        @if (slot is int tagN) { <span class="bm-tag" data-pt="bookmark-tag">@BookmarkCopy.Tag(tagN)</span> }
+        <button type="button" class="tbar-go alt bm-set" data-pt="bookmark-set" disabled="@(Blocked != null)" title="@Blocked" aria-expanded="@(open ? "true" : "false")"
+                @onclick="() => G.ToggleBookmarkPick(PickKey, Target)">@BookmarkCopy.Set</button>
+        @if (slot is int r)
+        {
+            <button type="button" class="tbar-go alt bm-remove" data-pt="bookmark-remove" @onclick="() => G.RemoveBookmark(r)">@BookmarkCopy.Remove</button>
+        }
+    </div>
+    @if (Blocked != null) { <div class="ca-note muted" data-pt="bookmark-blocked">@Blocked</div> }
+    @if (open)
+    {
+        <div class="bm-pick" data-pt="bookmark-pick" role="group" aria-label="@BookmarkCopy.Set">
+            @for (var k = 1; k <= GameEngine.BookmarkSlots; k++)
+            {
+                var n = k;
+                var taken = here!.TryGetValue(n, out var b) ? G.E.BookmarkName(G.S, b) : null;
+                <button type="button" class="bm-key @(taken != null ? "taken" : "") @(slot == n ? "mine" : "")" data-pt="bookmark-pick-key" data-n="@n"
+                        aria-label="@(taken != null ? BookmarkCopy.Aria(n, taken) : BookmarkCopy.Tag(n))" title="@(taken != null ? BookmarkCopy.Aria(n, taken) : null)"
+                        @onclick="() => G.SetBookmark(n)"><kbd class="kc">@n</kbd>@if (taken != null) { <span class="bm-name">@taken</span> }</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>要设书签的对象（右栏详情正在看的那张卡）。</summary>
+    [Parameter, EditorRequired] public BookmarkTarget Target { get; set; } = null!;
+    /// <summary>数字层的会话键（详情的选择键；火堆为「fire:{设施ID}」）。</summary>
+    [Parameter, EditorRequired] public string PickKey { get; set; } = "";
+    /// <summary>此刻不能设的原因（地面多批合组未选具体一批）；能设为 null。</summary>
+    [Parameter] public string? Blocked { get; set; }
+}

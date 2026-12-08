@@ -29,6 +29,12 @@
     var decks = carried ? null : e.GroundDecks(s, Owner);
     var deckOf = decks?.SelectMany(d => d.Keys.Select(k => (k, d))).ToDictionary(x => x.k, x => x.d);
     _now = decks?.Select(d => new Snap(d.DeckKey, d.Toggle, d.Members.Count)).ToList() ?? new List<Snap>();
+    // B63b（S14 D9 B63b Q1064）：地面单件被拾入随身后在设签原位留的灰卡——只在地面行；原顺序时插回原位（排在原来跟在它后面的那张卡前），
+    // 排序中排在行尾；灰卡不是物品，不受共享筛选影响（02 本批次要问题 A）
+    var ghosts = carried ? new List<MapBookmark>() : e.BookmarksHere(s).Where(b => b.Ghost && b.Zone == Owner).OrderBy(b => b.At).ThenBy(b => b.Slot).ToList();
+    var ghostInline = ghosts.Count > 0 && G.ShelfSortOf(Owner) == ShelfSort.Manual;
+    var fullOrder = ghostInline ? e.OrderedCards(s, Owner) : null;
+    var gi = 0;
 }
 
 @{
@@ -57,6 +63,15 @@
          style="@(carried ? $"--slots:{slots}" : null)">
         @foreach (var key in order)
         {
+            if (fullOrder != null)
+            {
+                var ki = fullOrder.IndexOf(key);
+                while (gi < ghosts.Count && ghosts[gi].At <= ki)
+                {
+                    @GhostCard(ghosts[gi])
+                    gi++;
+                }
+            }
             var deck = deckOf != null && deckOf.TryGetValue(key, out var dk) ? dk : null;
             if (deck != null && deck.Toggle)
             {
@@ -179,6 +194,11 @@
                 @ToolCard(t, key, deck?.DeckKey, null)
             }
         }
+        @while (gi < ghosts.Count)
+        {
+            @GhostCard(ghosts[gi])
+            gi++;
+        }
         @if (carried)
         {
             @* B63a2（02 Q1062 A、Q1210 A）：被筛掉的卡占的卡位画无字暗格，接在命中的卡后面；无悬停、读屏忽略 *@
@@ -287,6 +307,29 @@
             @* B60a（Q1100）：撤 B41c2 Q523 原工具例外拾取 *@
             <TransferArrow Owner="@Owner" ItemId="@toolId" InstanceId="@inst" Enabled="@(t.ReservedBy == null && !locked && !busy && !deployed)" Title="@(deployed ? "已部署 · 先收起才能拾取" : null)" />
         </div>
+        </div>
+    };
+
+    /// <summary>
+    /// B63b 原位灰卡（S14 D9 B63b Q1064「保留其原物件图片的灰卡……灰卡只表示书签位置，无拾取、拖动或使用操作，与实际物品库存和负重无关」）：
+    /// 原物件图片、名称与「书签{n}」（02 Q1065 暂用 A 句），读屏「书签{n}，{对象名}」；不是选择、拖动或落点对象。卡上「移除书签」撤下这一号与灰卡（02 本批次要问题 A）。
+    /// 按该号定位时滚到可见、给焦点并高亮（bm-located）。
+    /// </summary>
+    private RenderFragment GhostCard(MapBookmark b) => __builder =>
+    {
+        var name = G.E.BookmarkName(G.S, b);
+        var slot = b.Slot;
+        var aria = BookmarkCopy.Aria(slot, name);
+        <div class="card-col bm-ghost-col" @key="@("bm:" + slot)">
+            <div class="card item k2i bm-ghost @(G.BookmarkGhostLocated == slot ? "bm-located" : "")" data-pt="bookmark-ghost" data-bm="@slot" tabindex="0" role="group"
+                 aria-label="@aria" title="@aria">
+                <div class="k2-art" aria-hidden="true">@Icons.Markup(b.ItemId)</div>
+                <div class="k2-info">
+                    <div class="k2-name-row"><b class="k2-name">@name</b></div>
+                    <div class="k2-sub" data-pt="bookmark-ghost-tag">@BookmarkCopy.Tag(slot)</div>
+                </div>
+                <button type="button" class="bm-ghost-remove" data-pt="bookmark-ghost-remove" @onclick="() => G.RemoveBookmark(slot)" @onclick:stopPropagation="true">@BookmarkCopy.Remove</button>
+            </div>
         </div>
     };
 
