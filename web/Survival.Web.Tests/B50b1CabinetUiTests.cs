@@ -220,6 +220,121 @@ public class B50b1CabinetUiTests : WebTestBase
         Assert.That(R().QuerySelectorAll("[data-pt=deck-expand]"), Has.Length.EqualTo(1));
     }
 
+    // ───────────── 试玩修复 M1323：行消失后的焦点（S06 Q670、Q719-A01；S14 Q717） ─────────────
+
+    /// <summary>最近一次焦点调用的选择器（survival.focusQuery 的参数）。</summary>
+    private string? LastFocus()
+    {
+        var calls = Ctx.JSInterop.Invocations["survival.focusQuery"];
+        return calls.Count == 0 ? null : calls[^1].Arguments[0] as string;
+    }
+
+    /// <summary>
+    /// S06 Q670「行消失按原合法焦点修复」、Q719-A01、S14 Q717「再无则原相邻合法卡／区域标题，只回焦不执行」：柜内野果、石刀、金属锅三组，石刀组取空后焦点到原顺序下一个组行（金属锅）；
+    /// 再把最后的金属锅取空，下一个没有了回上一个（野果）；最后野果也取空，回「柜内（0组）」小标题。落点都是组行根／小标题（tabindex -1，不执行操作）。
+    /// 配对：组还在时（野果取 1 份）不移焦点。
+    /// </summary>
+    [Test]
+    public void Focus_GroupEmptied_NextThenPreviousThenTitle()
+    {
+        Inside();
+        E.CreateItems(S, "berry", 2, Cab);
+        E.CreateItems(S, "stone_knife", 1, Cab);
+        E.CreateItems(S, "pot", 1, Cab);
+        G.Notify();
+        var cut = Panel();
+        Assert.That(Col(cut, "cabinet").QuerySelectorAll("[data-pt=cab-group]").Select(g => g.GetAttribute("data-item")), Is.EqualTo(new[] { "berry", "stone_knife", "pot" }), "起点核对：配置表顺序");
+
+        Row(cut, "cabinet", "berry").QuerySelector("[data-pt=cab-take-ground]")!.Click();
+        Assert.That(LastFocus(), Is.Null, "配对：组还在，焦点留在原按钮");
+
+        Row(cut, "cabinet", "stone_knife").QuerySelector("[data-pt=cab-take-ground]")!.Click();
+        Assert.That(LastFocus(), Is.EqualTo($"[data-cab-key=\"Cabinet|{Cab}|pot|\"]"));
+        var pot = cut.Find(LastFocus()!);
+        Assert.That((pot.GetAttribute("data-item"), pot.GetAttribute("tabindex")), Is.EqualTo(("pot", "-1")));
+
+        Row(cut, "cabinet", "pot").QuerySelector("[data-pt=cab-take-ground]")!.Click();
+        Assert.That(LastFocus(), Is.EqualTo($"[data-cab-key=\"Cabinet|{Cab}|berry|\"]"), "没有下一个回上一个");
+
+        Row(cut, "cabinet", "berry").QuerySelector("[data-pt=cab-take-ground]")!.Click();
+        Assert.That(LastFocus(), Is.EqualTo("[data-pt=cab-col-cabinet] [data-pt=cab-title]"));
+        var title = cut.Find(LastFocus()!);
+        Assert.That((Text(title), title.GetAttribute("tabindex")), Is.EqualTo(("柜内（0组）", "-1")));
+        Assert.That(S.Items.Count(i => i.Owner == Cab), Is.EqualTo(0), "起点核对：柜子空了");
+    }
+
+    /// <summary>
+    /// S14 Q717／Q717-A05：柜内三只水瓶牌组展开，点第一件单件「取到屋内地面」后那一件移走，焦点回同组「堆叠」（还有 2 个成员）；
+    /// 再点一件，只剩 1 个成员、收展键消失，焦点回同组正面（组行根）。每次只移被点那一件（Q757）。
+    /// </summary>
+    [Test]
+    public void Focus_PieceTaken_ToCollapse_ThenGroupFront()
+    {
+        Inside();
+        var empty = E.CreateItems(S, "water_bottle", 1, Cab).Single();
+        var dirty = E.CreateBottles(S, "dirty_water", 5, Cab).Single();
+        var clean = E.CreateBottles(S, "clean_water", 5, Cab).Single();
+        G.Notify();
+        var cut = Panel();
+        Row(cut, "cabinet", "water_bottle").QuerySelector("[data-pt=deck-expand]")!.Click();
+        var key = $"Cabinet|{Cab}|water_bottle|";
+        cut.Find($"[data-pt=deck-member][data-inst='{empty.InstanceId}'] [data-pt=piece-take-ground]").Click();
+        Assert.That((empty.Owner, dirty.Owner, clean.Owner), Is.EqualTo((S.Ground, Cab, Cab)));
+        Assert.That(LastFocus(), Is.EqualTo($"[data-cab-key=\"{key}\"] [data-pt=deck-collapse]"));
+        Assert.That(cut.FindAll(LastFocus()!), Has.Count.EqualTo(2), "落点存在（两个成员各一个「堆叠」，取第一个）");
+
+        cut.Find($"[data-pt=deck-member][data-inst='{dirty.InstanceId}'] [data-pt=piece-take-ground]").Click();
+        Assert.That((dirty.Owner, clean.Owner), Is.EqualTo((S.Ground, Cab)));
+        Assert.That(Row(cut, "cabinet", "water_bottle").QuerySelectorAll("[data-pt=deck-collapse],[data-pt=deck-expand]"), Has.Length.EqualTo(0), "只剩 1 个成员，收展键消失");
+        Assert.That(LastFocus(), Is.EqualTo($"[data-cab-key=\"{key}\"]"));
+        Assert.That(cut.Find(LastFocus()!).GetAttribute("data-item"), Is.EqualTo("water_bottle"));
+    }
+
+    /// <summary>Q848／Q1198：随身平铺行「放进柜子」把随身最后一件简易斧放走后，随身区组行消失，焦点回下一个随身组行（木材）；配对：柜内出现简易斧组。</summary>
+    [Test]
+    public void Focus_CarriedFlatLastPiece_NextCarriedGroup()
+    {
+        Inside();
+        E.CreateItems(S, "hatchet", 1, ItemInstance.Carried);
+        E.CreateItems(S, "wood", 2, ItemInstance.Carried);
+        G.Notify();
+        var cut = Panel();
+        Assert.That(Col(cut, "carried").QuerySelectorAll("[data-pt=cab-group]").Select(g => g.GetAttribute("data-item")), Is.EqualTo(new[] { "wood", "hatchet" }), "起点核对：配置表顺序（木材第 7、简易斧第 16）");
+        Row(cut, "carried", "hatchet").QuerySelector("[data-pt=piece-store]")!.Click();
+        Assert.That(LastFocus(), Is.EqualTo($"[data-cab-key=\"Carried|{ItemInstance.Carried}|wood|\"]"), "下一个没有，回上一个随身组");
+        Assert.That(Row(cut, "cabinet", "hatchet"), Is.Not.Null);
+    }
+
+    /// <summary>柜内组行「丢弃」→「全部丢弃」→「确认丢弃」删光该组后，焦点回相邻组行（Q670 行消失焦点修复）。</summary>
+    [Test]
+    public void Focus_CabinetGroupDiscarded_NextGroup()
+    {
+        Inside();
+        E.CreateItems(S, "berry", 2, Cab);
+        E.CreateItems(S, "wood", 1, Cab);
+        G.Notify();
+        var cut = Panel();
+        Row(cut, "cabinet", "berry").QuerySelector("[data-pt=cab-discard]")!.Click();
+        Row(cut, "cabinet", "berry").QuerySelector("[data-pt=discard-all]")!.Click();
+        Row(cut, "cabinet", "berry").QuerySelector("[data-pt=discard-confirm]")!.Click();
+        Assert.That(S.Items.Count(i => i.Owner == Cab && i.ItemId == "berry"), Is.EqualTo(0));
+        Assert.That(LastFocus(), Is.EqualTo($"[data-cab-key=\"Cabinet|{Cab}|wood|\"]"));
+    }
+
+    /// <summary>试玩修复 4（纯样式）：去向按钮套面板现有按钮样式 secondary（可用时有主题框与底色，禁用时灰字），不再是无主题平灰底。</summary>
+    [Test]
+    public void GoButtons_UsePanelButtonStyle()
+    {
+        Inside();
+        E.CreateItems(S, "berry", 2, Cab);
+        E.CreateItems(S, "wood", 1, ItemInstance.Carried);
+        G.Notify();
+        var cut = Panel();
+        var go = cut.FindAll(".cab-go");
+        Assert.That(go, Has.Count.EqualTo(3), "柜内两个去向＋随身放进柜子");
+        Assert.That(go.Select(b => b.ClassList.Contains("secondary")), Is.All.True);
+    }
+
     // ───────────── Q757／Q848／Q1198：独立件 ─────────────
 
     /// <summary>

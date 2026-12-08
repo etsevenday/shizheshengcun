@@ -356,6 +356,9 @@ namespace Survival.Core.Engine
             var name = InstanceName(i);
             if (IsSpoiledMatter(i)) return ($"{name}×{{n}} · {Fmt.KgValue(UnitGrams(i))}公斤/份", false);
             if (_items.TryGetValue(i.ItemId, out var cfg) && !cfg.IsStackable) return (name + "×1" + DiscardPieceNote(s, i), true);
+            // B50b1 试玩修复（S06 永久丢弃「不用第一件代表全组」、Q1195「使用过的包仍为独立实例」）：修补包按真实状态列——用过的包逐包「{物名}×1（耐久…）」，
+            // 满包堆同一批合并真实包数「{物名}×{n}（耐久…）」；括注沿独立件同一摘要（同丢石刀的现行写法）
+            if (cfg?.FieldPatch != null) return (name + "×{n}" + DiscardPieceNote(s, i), i.IsUsedFieldPatch);   // 用过的包每个实例只有 1 包，{n} 即 1
             return (name + "×{n}" + FreshnessSuffixOf(s, i), false);
         }
 

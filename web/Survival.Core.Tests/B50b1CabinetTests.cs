@@ -189,6 +189,44 @@ public class B50b1CabinetTests : TestBase
         Assert.That(E.DiscardViewOf(s, DiscardTarget.Group(cab, "field_patch", null)).Total, Is.EqualTo(3), "配对：原卡片侧整组不含用过的包");
     }
 
+    /// <summary>
+    /// 试玩修复 M1323（S06 永久丢弃「不用第一件代表全组」、Q1195「使用过的包仍为独立实例」、Q1196 丢弃清单复用同一摘要）：柜内修补包组「全部丢弃」
+    /// 确认清单与成功日志按真实状态列——用过的包逐包「野外修补包（白）×1（耐久30.00/100.00）」，满包堆同批合并「×3（耐久100.00/100.00）」（每包耐久 100，data/config field_patch.fieldPatch.maxDurability）；
+    /// 两包同为 50 耐久的用过的包仍各列一项（配对：不按写法合并独立实例）。
+    /// </summary>
+    [Test]
+    public void Q1195_PatchDiscardList_PerPackState()
+    {
+        var (s, cab) = Inside();
+        E.CreateItems(s, "field_patch", 1, cab).Single().Durability = 30;
+        E.CreateItems(s, "field_patch", 1, cab).Single().Durability = 65;
+        E.CreateItems(s, "field_patch", 3, cab);
+        var t = DiscardTarget.CabinetGroup(cab, "field_patch", null);
+        var p = E.DiscardPreview(s, t, 0, true, out _)!;
+        const string list = "野外修补包（白）×1（耐久30.00/100.00）、野外修补包（白）×1（耐久65.00/100.00）、野外修补包（白）×3（耐久100.00/100.00）";
+        Assert.That(p.Lines, Is.EqualTo(new[] { $"永久丢弃：{list}。", "丢弃后无法找回。" }));
+        Ok(E.Discard(s, new DiscardRequest { Target = t, All = true, Stamp = p.Stamp }));
+        Assert.That(s.Log.Last().Text, Is.EqualTo($"已永久丢弃：{list}。"));
+
+        var (u, cab2) = Inside();
+        E.CreateItems(u, "field_patch", 1, cab2).Single().Durability = 50;
+        E.CreateItems(u, "field_patch", 1, cab2).Single().Durability = 50;
+        var q = E.DiscardPreview(u, DiscardTarget.CabinetGroup(cab2, "field_patch", null), 0, true, out _)!;
+        Assert.That(q.Lines[0], Is.EqualTo("永久丢弃：野外修补包（白）×1（耐久50.00/100.00）、野外修补包（白）×1（耐久50.00/100.00）。"));
+    }
+
+    /// <summary>
+    /// 试玩修复 M1323（S14 Q717-A05「原草稿目标ID…前卡重排不偷换工具」、Q848「列表重排不换另一把刀」）：展开成员与随身平铺行按真实键 @key，
+    /// 一件移走后不把同位置按钮复用给下一件（浏览器里焦点会留在复用按钮上再按就移走另一件）。bUnit 看不出 DOM 复用，这里读组件源码（去注释）。
+    /// </summary>
+    [Test]
+    public void Web_MemberRows_KeyedByRealId()
+    {
+        var row = SourceText.Web(Path.Combine("Components", "CabinetGroupRow.razor"));
+        Assert.That(row, Does.Contain("<div class=\"cab-member\" data-pt=\"deck-member\" data-inst=\"@m.Head.InstanceId\" @key=\"m.Key\">"));
+        Assert.That(row, Does.Contain("<div class=\"cab-member\" data-pt=\"cab-piece\" data-inst=\"@it.InstanceId\" @key=\"it.InstanceId\">"));
+    }
+
     // ───────────── Q716／Q719：总数、可移、最近到期、具体原因 ─────────────
 
     /// <summary>

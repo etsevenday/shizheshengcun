@@ -1,5 +1,4 @@
 @inherits GameComponent
-@inject IJSRuntime JS
 
 @*
     B50b1 安全屋柜子的一个组行（S06 文首 2026-12-08 B50b1 节 Q1195—Q1198，S06／S09／S14 Q670、Q716—Q719、Q757—Q762、Q848—Q855；逐字稿 B50b 键表）：
@@ -24,7 +23,8 @@
     var gdt = DiscardTarget.CabinetGroup(g.Owner, g.ItemId, g.Side);
     var cards = g.Members.Count;
 }
-<div class="cab-group" data-pt="cab-group" data-cab-key="@g.Key" data-deck-key="@g.DeckKey" data-item="@g.ItemId" @key="g.Key">
+@* B50b1 试玩修复（S14 Q717「已无开关回存活正面卡，再无则原相邻合法卡」）：组行根可被程序聚焦（tabindex -1，不进 Tab 序、空格不执行） *@
+<div class="cab-group" data-pt="cab-group" data-cab-key="@g.Key" data-deck-key="@g.DeckKey" data-item="@g.ItemId" tabindex="-1" @key="g.Key">
     <ItemRow Icon="@g.ItemId" Name="@g.Name" Qty="@GameEngine.DeckFrontQty(g.Items)" Status="@CabinetCopy.GroupRow(g.Total, g.Movable, g.Grams)">
         @if (deckable && !deckOpen)
         {
@@ -53,7 +53,7 @@
         @foreach (var (t, why) in whys)
         {
             var target = t;
-            <button type="button" class="cab-go" data-pt="@TargetHook(t)" disabled="@(why != null)" title="@why" @onclick="() => G.CabinetGroupDo(g, target, plan?.Stamp)">@TargetText(t)</button>
+            <button type="button" class="secondary cab-go" data-pt="@TargetHook(t)" disabled="@(why != null)" title="@why" @onclick="() => G.CabinetGroupDo(g, target, plan?.Stamp)">@TargetText(t)</button>
         }
     </div>
     @if (plan != null && g.Held == null)
@@ -96,7 +96,8 @@
         <div class="cab-members" data-pt="deck-members">
             @foreach (var m in g.Members)
             {
-                <div class="cab-member" data-pt="deck-member" data-inst="@m.Head.InstanceId">
+                @* B50b1 试玩修复（S14 Q717-A05、Q670、Q848）：成员按真实实例／批次键 @key，件移走后不把焦点所在按钮复用给下一件 *@
+                <div class="cab-member" data-pt="deck-member" data-inst="@m.Head.InstanceId" @key="m.Key">
                     <ItemRow Icon="@m.Head.ItemId" Name="@e.InstanceName(m.Head)" Qty="@GameEngine.DeckFrontQty(m.Stacks)" Status="@MemberStatus(m)">
                         <button type="button" class="linkish deck-toggle" data-pt="deck-collapse" aria-label="@CabinetCopy.CollapseAria(g.Name, cards)" @onclick="() => G.ToggleDeck(g.DeckKey)">@CabinetCopy.Collapse</button>
                         @if (g.Pieces) { @PieceButtons(m.Head) }
@@ -116,7 +117,7 @@
         <div class="cab-members flat" data-pt="cab-flat">
             @foreach (var it in g.Items)
             {
-                <div class="cab-member" data-pt="cab-piece" data-inst="@it.InstanceId">
+                <div class="cab-member" data-pt="cab-piece" data-inst="@it.InstanceId" @key="it.InstanceId">
                     <ItemRow Icon="@it.ItemId" Name="@e.InstanceName(it)" Qty="@GameEngine.DeckFrontQty(new[] { it })">
                         @PieceButtons(it)
                     </ItemRow>
@@ -193,8 +194,8 @@
         {
             var maxC = e.MaxTakeFromCabinet(s, it, ItemInstance.Carried, out var whyC);
             var maxG = e.MaxTakeFromCabinet(s, it, s.Ground, out var whyG);
-            <button type="button" class="linkish" data-pt="piece-take-carried" disabled="@(maxC < 1)" title="@whyC" @onclick="() => G.Instant(InstantRequest.TakeCabinet(id, 1, ItemInstance.Carried))">@CabinetCopy.TakeCarried</button>
-            <button type="button" class="linkish" data-pt="piece-take-ground" disabled="@(maxG < 1)" title="@whyG" @onclick="() => G.Instant(InstantRequest.TakeCabinet(id, 1, G.S.Ground))">@CabinetCopy.TakeGround</button>
+            <button type="button" class="linkish" data-pt="piece-take-carried" disabled="@(maxC < 1)" title="@whyC" @onclick="() => G.CabinetPieceDo(Group, InstantRequest.TakeCabinet(id, 1, ItemInstance.Carried))">@CabinetCopy.TakeCarried</button>
+            <button type="button" class="linkish" data-pt="piece-take-ground" disabled="@(maxG < 1)" title="@whyG" @onclick="() => G.CabinetPieceDo(Group, InstantRequest.TakeCabinet(id, 1, G.S.Ground))">@CabinetCopy.TakeGround</button>
             var dt = DiscardTarget.Instance(id);
             if (!G.DiscardOpenFor(dt, DiscardHost.Cabinet))
             {
@@ -204,16 +205,7 @@
         else
         {
             var max = e.MaxStoreInCabinet(s, it, out var why);
-            <button type="button" class="linkish" data-pt="piece-store" disabled="@(max < 1)" title="@why" @onclick="() => G.Instant(InstantRequest.StoreCabinet(id, 1))">@CabinetCopy.Store</button>
+            <button type="button" class="linkish" data-pt="piece-store" disabled="@(max < 1)" title="@why" @onclick="() => G.CabinetPieceDo(Group, InstantRequest.StoreCabinet(id, 1))">@CabinetCopy.Store</button>
         }
     };
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (G.CabinetFocus is string sel && sel.Contains($"\"{Group.DeckKey}\""))
-        {
-            G.CabinetFocus = null;
-            try { await JS.InvokeVoidAsync("survival.focusQuery", sel); } catch (Exception) { /* 只影响焦点 */ }
-        }
-    }
 }

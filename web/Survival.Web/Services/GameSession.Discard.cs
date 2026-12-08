@@ -159,9 +159,12 @@ public sealed partial class GameSession
         if (Discarding is not DiscardDraft d || d.Plan == null) return ActionResult.Fail(DiscardCopy.Changed);
         if (CityBrowsing) return CityReadOnlyFail();
         if (FormationOpen) return Commit(ActionResult.Fail(FormationOpenText));
+        var cab = d.ListHost == DiscardHost.Cabinet ? CabinetDiscardGroup(d.Target) : null;   // B50b1 试玩修复：柜内行末丢弃后按 S14 Q717 修焦点
+        var cabBefore = cab != null ? CabinetKeys(CabinetSource.Cabinet) : null;
         var res = E.Discard(S, new DiscardRequest { Target = d.Target, Count = d.All ? 0 : d.Plan.Count, All = d.All, Stamp = d.Plan.Stamp, RequestId = d.RequestId });
         if (res.Ok)
         {
+            if (cab != null) RepairCabinetFocus(cab, cabBefore!, piece: true);
             _discard = null;
             Notice = null;
             Drain();

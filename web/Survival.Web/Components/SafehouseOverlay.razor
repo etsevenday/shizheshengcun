@@ -1,4 +1,5 @@
 @inherits GameComponent
+@inject IJSRuntime JS
 
 @* 安全屋面板（S09 X2.5、X2.6、X2.9；开发计划 v0.9 B17 R54/R55）：
    ① 在某屋屋内时：这间屋的柜子（容量条、柜内每堆“取到随身/取到屋内地面”，随身与屋内地面每堆“放进柜子”；0 分钟，超容量/五卡/30kg 整次拒绝）；
@@ -53,17 +54,17 @@
                 @if (blocked != null) { <div class="risk">@blocked</div> }
                 <div class="sh-cols">
                     <div data-pt="cab-col-cabinet">
-                        <div class="tiny muted" data-pt="cab-title">@CabinetCopy.CabinetTitle(inCab.Count)</div>
+                        <div class="tiny muted" data-pt="cab-title" tabindex="-1">@CabinetCopy.CabinetTitle(inCab.Count)</div>
                         @foreach (var g in inCab) { <CabinetGroupRow @key="g.Key" Group="@g" /> }
                         @if (inCab.Count == 0) { <div class="risk none">柜子是空的。</div> }
                     </div>
                     <div>
                         <div data-pt="cab-col-carried">
-                            <div class="tiny muted" data-pt="cab-title">@CabinetCopy.Carried</div>
+                            <div class="tiny muted" data-pt="cab-title" tabindex="-1">@CabinetCopy.Carried</div>
                             @foreach (var g in carried) { <CabinetGroupRow @key="g.Key" Group="@g" /> }
                         </div>
                         <div data-pt="cab-col-floor">
-                            <div class="tiny muted" data-pt="cab-title">@CabinetCopy.Ground</div>
+                            <div class="tiny muted" data-pt="cab-title" tabindex="-1">@CabinetCopy.Ground</div>
                             @foreach (var g in floor) { <CabinetGroupRow @key="g.Key" Group="@g" /> }
                         </div>
                         @if (carried.Count == 0 && floor.Count == 0) { <div class="risk none">随身与屋内地面没有物品。</div> }
@@ -100,6 +101,17 @@
     private readonly Dictionary<string, string> _names = new Dictionary<string, string>();
 
     private void Close() => G.OpenPanel(null);
+
+    /// <summary>
+    /// 柜子焦点（S14 Q717）：牌组收展后回同组相应开关；单件／组级操作或行末丢弃使行消失后回同组「堆叠」、同组正面、相邻组行或区域小标题（GameSession.RepairCabinetFocus 定目标）。
+    /// 渲染完成后取走一次，只回焦不执行。
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (G.CabinetFocus is not string sel) return;
+        G.CabinetFocus = null;
+        try { await JS.InvokeVoidAsync("survival.focusQuery", sel); } catch (Exception) { /* 只影响焦点 */ }
+    }
 
     private void Door()
     {

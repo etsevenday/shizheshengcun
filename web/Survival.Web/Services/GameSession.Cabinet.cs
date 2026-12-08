@@ -60,7 +60,7 @@ public sealed partial class GameSession
     {
         var open = !_deckOpen.Remove(deckKey);
         if (open) _deckOpen.Add(deckKey);
-        CabinetFocus = $"[data-deck-key=\"{deckKey}\"] [data-pt={(open ? "deck-collapse" : "deck-expand")}]";
+        CabinetFocus = $"[data-deck-key=\"{deckKey}\"] [data-pt={(open ? "deck-collapse" : "deck-expand")}]";   // 柜内与屋内地面的 DeckKey 不同（owner 不同），不串区
         Notify();
     }
 
@@ -75,8 +75,70 @@ public sealed partial class GameSession
         var req = t == CabinetTarget.Store
             ? InstantRequest.StoreCabinetGroup(g.Owner, g.ItemId, g.Side, n, stamp)
             : InstantRequest.TakeCabinetGroup(g.Owner, g.ItemId, g.Side, n, t == CabinetTarget.TakeCarried ? ItemInstance.Carried : S.Ground, stamp);
+        var before = CabinetKeys(g.Source);
         var res = Instant(req);
-        if (res.Ok) _cabQty.Remove(g.Key);
+        if (res.Ok)
+        {
+            _cabQty.Remove(g.Key);
+            RepairCabinetFocus(g, before, piece: false);
+        }
         return res;
     }
+
+    /// <summary>
+    /// 展开成员或随身平铺行的单件按钮（只移这一实例 1 件，S06 Q757／Q848）；成功后按 S14 Q717 修焦点（这一件的按钮已随实例移走）。
+    /// </summary>
+    public ActionResult CabinetPieceDo(CabinetGroupView g, InstantRequest req)
+    {
+        var before = CabinetKeys(g.Source);
+        var res = Instant(req);
+        if (res.Ok) RepairCabinetFocus(g, before, piece: true);
+        return res;
+    }
+
+    /// <summary>柜内行末丢弃的目标所在柜内组（组行整组或展开的单件）；不在柜内为 null。</summary>
+    private CabinetGroupView? CabinetDiscardGroup(DiscardTarget t)
+    {
+        if (t.InstanceId is int id) return E.FindItem(S, id) is ItemInstance it ? E.CabinetGroupOf(S, CabinetSource.Cabinet, it.ItemId, E.CabinetSideOf(it)) : null;
+        return E.CabinetGroupOf(S, CabinetSource.Cabinet, t.ItemId, t.Side);
+    }
+
+    private List<string> CabinetKeys(CabinetSource src) => E.CabinetGroups(S, src).Select(x => x.Key).ToList();
+
+    /// <summary>
+    /// B50b1 试玩修复（S06 Q670「行消失按原合法焦点修复」、Q719-A01、S14 Q717「切换焦点回同组相应开关；已无开关回存活正面卡，再无则原相邻合法卡／区域标题，只回焦不执行」）：
+    /// 组级操作后组还在则焦点留在原按钮（组行按组键保留，不动）；单件操作后那一件的行已移走——同组牌组仍展开且有收展键回同组「堆叠」，否则回同组正面（组行根）；
+    /// 组已没了，回同一区原顺序里下一个仍在的组行（没有就上一个），一个都没有回该区小标题。组消失时清掉它的数量草稿、明细与收展视图键。
+    /// 目标都是不执行操作的元素（组行根与小标题 tabindex -1，「堆叠」只改视图）。
+    /// </summary>
+    private void RepairCabinetFocus(CabinetGroupView g, List<string> before, bool piece)
+    {
+        var now = E.CabinetGroupOf(S, g.Source, g.ItemId, g.Side);
+        if (now != null)
+        {
+            if (!piece) return;
+            var toggle = now.Source != CabinetSource.Carried && GameEngine.DeckToggleShown(now.Members);
+            CabinetFocus = toggle && DeckOpen(now.DeckKey)
+                ? $"[data-cab-key=\"{now.Key}\"] [data-pt=deck-collapse]"
+                : $"[data-cab-key=\"{now.Key}\"]";
+            return;
+        }
+        _cabQty.Remove(g.Key);
+        _cabDetails.Remove(g.Key);
+        _deckOpen.Remove(g.DeckKey);
+        var after = CabinetKeys(g.Source);
+        var at = before.IndexOf(g.Key);
+        var next = before.Skip(at + 1).FirstOrDefault(after.Contains) ?? before.Take(Math.Max(0, at)).LastOrDefault(after.Contains);
+        CabinetFocus = next != null
+            ? $"[data-cab-key=\"{next}\"]"
+            : $"[data-pt=cab-col-{CabinetColumn(g.Source)}] [data-pt=cab-title]";
+    }
+
+    /// <summary>柜子面板三区的 data-pt 后缀（cab-col-cabinet／carried／floor）。</summary>
+    public static string CabinetColumn(CabinetSource src) => src switch
+    {
+        CabinetSource.Cabinet => "cabinet",
+        CabinetSource.Carried => "carried",
+        _ => "floor",
+    };
 }
