@@ -179,9 +179,12 @@ else
                 }
             </div>
         }
+        @* B64b1（S11 D5「在能作为相应合法投料目标且当前层可操作时」、S14 D5-02）：空食材位只在锅可操作（随身、当前地面或当前火堆，未被行动占用，无行动进行／暂停）
+           且所在层是最高可操作层（加工菜单锅页按 FireMenuTop，选卡浮窗按通用遮罩）时写「拖入食材」；否则写原状态「空位」、不出指引（开发假设） *@
+        @{ var foodHint = act && G.SlotHintLayer(!OnPick.HasDelegate || G.FireMenuTop) && e.PotFoodHintOpen(s, Pot); }
         @for (var slot = foods.Count; slot < c.FoodSlots; slot++)
         {
-            <div @key="@("empty" + slot)" class="pc-slot pc-slot-empty" data-pt="pot-food-empty" title="空位可拖入生块根、生肉、烤肉或水煮肉">拖入食材</div>
+            <div @key="@("empty" + slot)" class="pc-slot pc-slot-empty" data-pt="pot-food-empty" data-hint="@(foodHint ? "on" : null)" title="@(foodHint ? "空位可拖入生块根、生肉、烤肉或水煮肉" : null)">@(foodHint ? SlotHintCopy.PotFood : "空位")</div>
         }
         </div>
     </div>

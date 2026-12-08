@@ -9,6 +9,8 @@ window.survivalDrag = (function () {
   var NO_SELF = '选中物品后在卡片下方使用';
   // 与内核 ShellKeys.DragQty、ShellKeys.Shift 同字（B43）
   var DRAG_QTY = '选数量', SHIFT = 'Shift';
+  // B64b1（02 Q1069 A）：原拖影整句后缀「· 按住 Shift 松手可选数量」改为拖影第二行（原句不变）
+  var SHIFT_HINT = '按住 Shift 松手可选数量';
 
   function init(ref, px) {
     net = ref;
@@ -140,7 +142,8 @@ window.survivalDrag = (function () {
     ghost.className = 'drag-ghost';
     var title = st.el.getAttribute('data-drag-title') || (st.el.querySelector('.ctitle') || st.el).innerText;
     // B43（S14「可选数量的拖拽落点预览 选数量 Shift」）：合法多份落点上常驻键帽，原「按住 Shift 松手可选数量」解释保留在落点说明里
-    ghost.innerHTML = '<div class="dg-title"></div><div class="dg-from"></div><div class="dg-label"></div><div class="dg-key" hidden>' + DRAG_QTY + ' <kbd class="kc">' + SHIFT + '</kbd></div>';
+    // B64b1（S07 D11、02 Q1069 A）：dg-label 只写实际将执行的短动作；「按住 Shift 松手可选数量」作第二行 dg-shift 保留
+    ghost.innerHTML = '<div class="dg-title"></div><div class="dg-from"></div><div class="dg-label"></div><div class="dg-shift" hidden>' + SHIFT_HINT + '</div><div class="dg-key" hidden>' + DRAG_QTY + ' <kbd class="kc">' + SHIFT + '</kbd></div>';
     ghost.querySelector('.dg-title').textContent = title.replace(/\s+/g, ' ').trim();
     ghost.querySelector('.dg-from').textContent = st.el.getAttribute('data-drag-from') || '';
     document.body.appendChild(ghost);
@@ -219,9 +222,10 @@ window.survivalDrag = (function () {
     return i;
   }
 
-  // 落点变化时通知 .NET：打火器悬停在合法火堆落点（kind=start）右栏显示点火预测，离开清空（v0.7 第 4.1 节）
+  // 落点变化时通知 .NET：打火器悬停在合法火堆落点（kind=start）右栏显示点火预测，离开清空（v0.7 第 4.1 节）；
+  // B64b1（02 Q1069 A）：每个合法落点都通知——右栏原样显示原落点整句（数值从拖影移到这里）
   function notifyHover(h) {
-    var key = h && h.r && h.r.ok && h.r.kind === 'start' ? h.key : null;
+    var key = h && h.r && h.r.ok ? h.key : null;
     if (key === st.hoverKey) return;
     st.hoverKey = key;
     try { net.invokeMethodAsync('DragHover', st.src, key); } catch (e) { }
@@ -243,6 +247,8 @@ window.survivalDrag = (function () {
     var label = ghost.querySelector('.dg-label');
     var qkey = ghost.querySelector('.dg-key');
     if (qkey) qkey.hidden = !(h && h.r && h.r.ok && h.r.qty);
+    var shiftLine = ghost.querySelector('.dg-shift');
+    if (shiftLine) shiftLine.hidden = !(h && h.r && h.r.ok && h.r.qty);
     st.hit = h;
     // B59a（S11／S07 §Q1028／§Q1029）：静默拒绝的落点（满位、不接受该物、无操作资格）不高亮、不写禁止原因
     if (!h || !h.r || (!h.r.ok && h.r.kind === 'quiet')) {
@@ -262,7 +268,8 @@ window.survivalDrag = (function () {
       ghost.classList.remove('no');
       ghost.classList.toggle('preview', h.r.kind === 'preview');
       ghost.classList.toggle('ok', h.r.kind !== 'preview');
-      label.textContent = h.r.label + (h.r.qty ? ' · 按住 Shift 松手可选数量' : '');
+      // B64b1（S07 D11）：拖动卡面只写短动作（旧缓存的 .NET 没有 act 时退回原整句）
+      label.textContent = h.r.act != null ? h.r.act : h.r.label;
     } else {
       h.el.classList.add('drop-hover-no');
       ghost.classList.remove('ok', 'preview');

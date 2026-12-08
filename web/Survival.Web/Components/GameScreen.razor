@@ -336,6 +336,15 @@
             try { await JS.InvokeVoidAsync("survivalPop.locateId", lid); }
             catch (JSException) { /* 旧缓存 app.js：只是不滚动聚焦，高亮照常 */ }
         }
+        // B64b1（S07 D17）：普通拖拽移动成功后焦点落到实际落地卡；找不到或不可见回来源区原卡；落地卡在遮罩下（inert）就不给（不抢更高层的焦点）；不开详情、不激活
+        if (G.DropFocusPending is string dsel)
+        {
+            var dfb = G.DropFocusFallback;
+            G.DropFocusPending = null;
+            G.DropFocusFallback = null;
+            try { await JS.InvokeVoidAsync("survivalPop.focusDrop", dsel, dfb); }
+            catch (JSException) { /* 旧缓存 app.js：焦点留在原处 */ }
+        }
         // B45：关闭火堆加工菜单后焦点回原火堆卡（卡已失效则不动）
         if (G.FocusIdPending is string fid)
         {

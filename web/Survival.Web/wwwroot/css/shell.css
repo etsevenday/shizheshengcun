@@ -446,6 +446,9 @@ button:is(:disabled, .gate-off, .off) .kc, button[aria-disabled="true"] .kc { co
 .tbar-qlabel .kc { margin-left: 4px; }
 .drag-ghost .dg-key { margin-top: 2px; font-size: var(--fs-aux); white-space: nowrap; }
 .drag-ghost .dg-key[hidden] { display: none; }
+/* B64b1（02 Q1069 A）：「按住 Shift 松手可选数量」是拖影第二行（短动作下） */
+.drag-ghost .dg-shift { font-size: var(--fs-aux); color: var(--muted); white-space: nowrap; }
+.drag-ghost .dg-shift[hidden] { display: none; }
 :is(.tbar-go, .apop-go, .primary, .secondary, .dlg-next) .kc { margin-left: 6px; }
 /* 战斗：技能卡位键帽 1—5（卡顶中间，不压左上等级与右上 AP／锁）、武器页签键帽 Q／E、目标预测区「上一目标 ←」「下一目标 →」、地图工具键帽 */
 /* B43 试玩修复：卡位键帽放在左上等级角标正下方（不与右上 AP／锁横向相挤；图标居中，左侧有空） */

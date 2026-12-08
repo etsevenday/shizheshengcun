@@ -113,8 +113,13 @@ namespace Survival.Core.Engine
     {
         public bool Ok { get; set; }
         public DropVerb Verb { get; set; }
-        /// <summary>落点上显示的动词与结果，如“投放1木材，燃料+60分钟”。</summary>
+        /// <summary>落点原整句（动词与结果），如“投放1木材，燃料+60分钟”；B64b1（02 Q1069 A）起拖影改写 <see cref="Short"/>，整句在右栏悬停预估原样显示。</summary>
         public string Label { get; set; } = "";
+        /// <summary>
+        /// B64b1（S07 D11、Q1068）：拖动卡面写的短动作。构造时只给需要区分的（合堆、锅放上火堆、配方候选、材料槽）；
+        /// <see cref="GameEngine.ResolveDrop"/> 返回前对合法落点按 <see cref="GameEngine.DropShortOf"/> 补齐，不合法为空串。
+        /// </summary>
+        public string Short { get; set; } = "";
         public string Reason { get; set; } = "";
         public InstantRequest? Instant { get; set; }
         public ActionRequest? Action { get; set; }
@@ -159,9 +164,13 @@ namespace Survival.Core.Engine
         /// <summary>某物品是否是任一配方的材料。</summary>
         public bool IsRecipeMaterial(string itemId) => Config.Recipes.Any(r => r.Inputs.ContainsKey(itemId));
 
-        /// <summary>候选预览：明细与配方 Id 一起给壳（没有候选为 null）。</summary>
+        /// <summary>候选预览：明细与配方 Id 一起给壳（没有候选为 null）。B64b1（Q1070 A）：两条及以上候选拖动卡面写「选择操作」（松手仍开原候选面板），一条写「查看可制作的配方」（Q1068 A）。</summary>
         private static DropIntent? CandidatePreview(List<RecipeCandidate> list, string label) => list.Count == 0 ? null
-            : new DropIntent { Ok = true, Verb = DropVerb.PreviewRecipe, Label = label, Recipes = list.Select(c => c.RecipeId).ToList(), Candidates = list };
+            : new DropIntent
+            {
+                Ok = true, Verb = DropVerb.PreviewRecipe, Label = label, Recipes = list.Select(c => c.RecipeId).ToList(), Candidates = list,
+                Short = list.Count >= 2 ? DropShortCopy.Choose : DropShortCopy.Recipes,
+            };
 
         /// <summary>卡片代表的实例：工具/锅就是该实例；堆叠组取最早到期、未预留的一堆（与点击转移同一顺序）。</summary>
         public ItemInstance? CardHead(GameState s, DropSource src)
@@ -200,7 +209,10 @@ namespace Survival.Core.Engine
             if (dst.Kind == DropTargetKind.SiteSlot && CardHead(s, src) is ItemInstance slotHead && SiteSlotQuiet(s, src, slotHead, dst)) return DropIntent.Quiet();
             var intent = ResolveDropCore(s, src, dst);
             // B57b（S09 Q987）：拖到灰工地卡的任何拒绝也一律静默（不高亮、不提示、物品留原处）
-            return (dst.Kind == DropTargetKind.DryingSlot || dst.Kind == DropTargetKind.Site) && !intent.Ok ? DropIntent.Quiet() : intent;
+            if ((dst.Kind == DropTargetKind.DryingSlot || dst.Kind == DropTargetKind.Site) && !intent.Ok) return DropIntent.Quiet();
+            // B64b1（S07 D11）：合法落点补上拖动卡面的短动作
+            intent.Short = DropShortOf(intent);
+            return intent;
         }
 
         private DropIntent ResolveDropCore(GameState s, DropSource src, DropTarget dst)
@@ -343,6 +355,7 @@ namespace Survival.Core.Engine
             {
                 var z = DropOnZone(s, src, head, zone, 0);
                 if (z.Ok) z.Label = z.Label.Replace("到随身", "，与随身同类合堆").Replace("到地面", "，与地面同类合堆");
+                if (z.Ok && z.Verb == DropVerb.Transfer) z.Short = DropShortCopy.Merge;   // B64b1（S07 D11「合法合堆用「合堆」」）
                 return z;
             }
             return DropIntent.No(Unsupported, fallThrough: true);
@@ -406,7 +419,9 @@ namespace Survival.Core.Engine
                 var dirty = PotLiquid(s, head.InstanceId) == "dirty_water";
                 var food = PotFood(s, head.InstanceId).Count;
                 var hint = dirty ? "，燃烧时自动烧水" : food > 0 ? $"，锅内食材{food}份{(PotLiquid(s, head.InstanceId) == null ? "（缺水，不加工）" : "")}" : "";
-                return Instant(DropVerb.PutInFire, $"把{name}放进火堆加工位{hint}", req);
+                var potIn = Instant(DropVerb.PutInFire, $"把{name}放进火堆加工位{hint}", req);
+                potIn.Short = DropShortCopy.PotOnFire;   // B64b1（Q1068 后来补充：锅拖火堆「放上火堆」）
+                return potIn;
             }
             var p = FireFoodProcess(head.ItemId)!;
             if (Groupable(head))
@@ -521,7 +536,8 @@ namespace Survival.Core.Engine
             return new DropIntent
             {
                 Ok = true, Verb = DropVerb.PreviewRecipe, Label = $"指定这批{ItemName(itemId)}", Recipes = new List<string> { recipeId },
-                Action = ActionRequest.Craft(recipeId),
+                Action = ActionRequest.Craft(recipeId), Short = DropShortCopy.RecipeSlot,   // B64b1（Q1068 A）
+
             };
         }
     }

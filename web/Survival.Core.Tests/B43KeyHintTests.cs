@@ -204,7 +204,9 @@ public class B43KeyHintTests : TestBase
         var drag = Web("wwwroot/js/drag.js");
         Assert.That(drag, Does.Contain($"var DRAG_QTY = '{ShellKeys.DragQty}', SHIFT = '{ShellKeys.Shift}';"));
         Assert.That(drag, Does.Contain("qkey.hidden = !(h && h.r && h.r.ok && h.r.qty);"), "只在合法多份落点显示");
-        Assert.That(drag, Does.Contain("' · 按住 Shift 松手可选数量'"), "原解释保留");
+        // B64b1 改期望（02 Q1069 A「“按住 Shift 松手可选数量”作为拖影第二行保留」）：原解释从拖影整句后缀「 · …」改为第二行 dg-shift，原句不变
+        Assert.That(drag, Does.Contain("var SHIFT_HINT = '按住 Shift 松手可选数量';"), "原解释保留（拖影第二行）");
+        Assert.That(drag, Does.Contain("<div class=\"dg-shift\" hidden>' + SHIFT_HINT + '</div>"), "第二行在短动作 dg-label 之后");
     }
 
     // ───────────── 地图与战斗（KEYHINT-A04） ─────────────

@@ -31,8 +31,10 @@
     // 只认带进程的单项等待请求，主层「等待加工」等其他面板内悬停仍按原规则不接管右栏
     var cookOneHover = hover is { Type: ActionType.WaitCook, CookProcessId: not null } && G.Panel == GameSession.FireMenuPanel;
     var hoverShown = hover != null && (G.Panel == null || cookOneHover);
-    var peekShown = peekKey != null && !dragPreview && !hoverShown;
-    var shownTab = gearPeek != null || peekShown || (!battlePanel && hoverShown) ? DetailTab.Object : tab;
+    // B64b1（02 Q1069 A）：拖动经过合法落点时，原落点整句（含数值）在右栏悬停预估原样显示；松手、离开或取消即清
+    var dragLabelShown = !hoverShown && !battlePanel && G.DragHoverLabel != null;
+    var peekShown = peekKey != null && !dragPreview && !hoverShown && !dragLabelShown;
+    var shownTab = gearPeek != null || peekShown || dragLabelShown || (!battlePanel && hoverShown) ? DetailTab.Object : tab;
 }
 
 @* B60（Q1038 C、Q1030）：中央行动进度浮窗在最上层时整栏 inert（遮罩外背景不取得焦点、不作读取提示的入口） *@
@@ -65,6 +67,15 @@
     {
         @* 指向或聚焦动作按钮、拖拽悬停时的临时预测；离开后回到原页签（统一卡片案第 3 节、v0.7 第 4.1 节） *@
         <PreviewView Request="G.HoverPreview" Eyebrow="@($"预测 · {e.LocName(s.CurrentLocation)}")" Title="@G.HoverTitle" Confirmable="false" />
+    }
+    else if (dragLabelShown)
+    {
+        @* B64b1（02 Q1069 A）：拖影改写短动作后，原落点整句（如「投放1木材，燃料+60分钟」）放在这里，表头沿悬停预测「预测 · {地点}」 *@
+        <div class="detail-scroll rail-page" data-rail-type="drag" data-pt="drag-hover-label">
+            <RailHead Source="@($"预测 · {e.LocName(s.CurrentLocation)}")">
+                <Name>@G.DragHoverLabel</Name>
+            </RailHead>
+        </div>
     }
     else if (peekShown)
     {

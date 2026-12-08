@@ -131,7 +131,12 @@ public class B32gTests : TestBase
         E.CreateItems(s, "wood", 1, Camp);
         Assert.That(E.ResolveDrop(s, DropSource.Parse("card:camp|wood")!, DropTarget.Parse("fire:camp")!).Quantifiable, Is.False, "只有1份不带后缀");
 
-        Assert.That(Web("wwwroot", "js", "drag.js"), Does.Contain("label.textContent = h.r.label + (h.r.qty ? ' · 按住 Shift 松手可选数量' : '');"));
+        // B64b1 改期望（02 Q1069 A「拖影里整句换成短动作；“按住 Shift 松手可选数量”作为拖影第二行保留」，S07 D11）：
+        // 原断言拖影写「{整句} · 按住 Shift 松手可选数量」；现拖影写短动作 act，Shift 句在第二行 dg-shift、按 Quantifiable（qty）显示
+        var dragJs = Web("wwwroot", "js", "drag.js");
+        Assert.That(dragJs, Does.Contain("label.textContent = h.r.act != null ? h.r.act : h.r.label;"));
+        Assert.That(dragJs, Does.Contain("var SHIFT_HINT = '按住 Shift 松手可选数量';"));
+        Assert.That(dragJs, Does.Contain("if (shiftLine) shiftLine.hidden = !(h && h.r && h.r.ok && h.r.qty);"));
 
         var help = Web("Services", "HelpCatalog.cs");
         var drag = help.Substring(help.IndexOf("Id = \"drag\", Title = \"拖拽与落点\""));

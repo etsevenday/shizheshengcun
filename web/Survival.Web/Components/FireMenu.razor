@@ -114,7 +114,16 @@
                                     <div @key="@("empty" + si)" id="@GameSession.FireMenuSlotId(si)" class="fire-slot empty fm-slot @(on ? "on" : "") @(lit ? "fresh" : "")" data-drop="@($"fslot:{si}:{fk}")" data-drop-level="hot"
                                          role="button" tabindex="0" aria-pressed="@on" title="@($"{slotName}：空位。点击选为放入目标；可拖入锅（最多1口）或可直烤的食材（只放这一位、1份）")"
                                          @onclick="() => G.FireMenuPickSlot(si)" @onkeydown="ev => Key(ev, () => G.FireMenuPickSlot(si))">
-                                        <div class="fs-head"><b>@slotName</b><span class="muted">空位</span></div>
+                                        @* B64b1（S11 D5、S14 D5-01／D5-02）：能作合法放入目标且本菜单是可操作的最高层时，空加工位写用途短句「拖入可加工物品」取代「空位」；
+                                           行动进行或暂停、对白、中央进度、数量框等盖着时不出指引，仍写原「空位」 *@
+                                        @if (G.SlotHintLayer(G.FireMenuTop) && e.FireSlotHintOpen(s, fk, si))
+                                        {
+                                            <div class="fs-head"><b>@slotName</b><span class="muted slot-hint" data-pt="slot-hint">@SlotHintCopy.Fire</span></div>
+                                        }
+                                        else
+                                        {
+                                            <div class="fs-head"><b>@slotName</b><span class="muted">空位</span></div>
+                                        }
                                         @if (si == firstEmpty && charcoal.InputCount > 0)
                                         {
                                             @* Q111／Q339：只在第一处可用空位出现（投料进的就是这一位）；点开原居中投料盘确认，按钮本身不投料 *@

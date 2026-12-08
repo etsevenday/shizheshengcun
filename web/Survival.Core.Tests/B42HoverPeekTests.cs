@@ -167,12 +167,16 @@ public class B42HoverPeekTests
         var d = Web("Components/DetailPanel.razor");
         // B66 试玩修复（S11 D7）：原 !(hover != null && G.Panel == null) 收进 hoverShown（无面板时，外加火堆菜单里单项「等这一项」悬停），优先级顺序不变
         Assert.That(d, Does.Contain("var hoverShown = hover != null && (G.Panel == null || cookOneHover);"));
-        Assert.That(d, Does.Contain("var peekShown = peekKey != null && !dragPreview && !hoverShown;"));
+        // B64b1 改期望（02 Q1069 A「原整句里的数值移到右栏悬停预估」）：拖动经过合法落点时右栏的原落点整句（dragLabelShown）排在操作预测之后、悬停对象之前；
+        // 原「peekShown = … && !hoverShown;」多了「&& !dragLabelShown」。行为由 Survival.Web.Tests B64b1DropFeedbackUiTests.DragLabel_RightRail_* 渲染验证
+        Assert.That(d, Does.Contain("var peekShown = peekKey != null && !dragPreview && !hoverShown && !dragLabelShown;"));
         Assert.That(d, Does.Contain("gearPeek != null || peekShown ||"));
         var iHover = d.IndexOf("else if (hoverShown)", StringComparison.Ordinal);
+        var iDrag = d.IndexOf("else if (dragLabelShown)", StringComparison.Ordinal);
         var iPeek = d.IndexOf("else if (peekShown)", StringComparison.Ordinal);
         var iGear = d.IndexOf("else if (gearPeek != null)", StringComparison.Ordinal);
-        Assert.That(iHover, Is.LessThan(iPeek));
+        Assert.That(iHover, Is.LessThan(iDrag));
+        Assert.That(iDrag, Is.LessThan(iPeek));
         Assert.That(iPeek, Is.LessThan(iGear));
         Assert.That(d, Does.Contain("<PeekDetail Key=\"@peekKey\" />"));
         Assert.That(d, Does.Contain("G.PeekFactsChanged += OnPeekChanged;"));

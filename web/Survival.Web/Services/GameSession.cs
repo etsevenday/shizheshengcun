@@ -2329,9 +2329,15 @@ public sealed partial class GameSession
             return ActionResult.Success();
         }
         var r = intent.Instant!;
+        // B64b1（S07 D17）：普通拖拽移动、调整位置成功后焦点落到实际落地卡——执行前记下落点与来源
+        var focus = DropFocusPlan(intent, r);
         // BM5b2（Q606）：可堆叠物品拖放／Shift 数量按同组（来源、物品、卡侧，含战利品等原分侧）自动配批，与卡下按钮同一提交
         if (intent.Verb == DropVerb.Transfer && r.Group && r.GroupOwner != null && r.GroupItemId != null)
-            return TransferGroup(r.GroupOwner, r.GroupItemId, r.GroupSide, Math.Max(1, count), r.Kind == InstantKind.Pickup, requestId, r.InstanceId);
+        {
+            var moved = TransferGroup(r.GroupOwner, r.GroupItemId, r.GroupSide, Math.Max(1, count), r.Kind == InstantKind.Pickup, requestId, r.InstanceId);
+            QueueDropFocus(focus, moved);
+            return moved;
+        }
         // BM5b1（Q601）：拖工位食材到同火源锅与主层「移入锅」同一提交（只移这一份，不读拖动数量）
         if (r.Kind == InstantKind.MoveToPot) { r.RequestId = requestId; return FireMenuMove(r); }
         r.Count = Math.Max(1, count);
@@ -2344,6 +2350,7 @@ public sealed partial class GameSession
         if (r.Kind == InstantKind.Reorder) r = CarriedFilteredReorder(GroundDeckReorder(r));   // B50b2（Q1200）：地面按牌组整组改手排位置；B63a2：随身筛选中按可见卡换算
         var res = Instant(r);
         if (res.Ok) ReconcileSelection();
+        QueueDropFocus(focus, res);
         return res;
     }
 

@@ -1256,6 +1256,33 @@ window.survivalPop = (function () {
       }
       setTimeout(go, 0);
     },
+    // B64b1（S07 D17、S14 D17-01）：普通拖拽移动成功后，焦点给本次实际落地的物品卡（卡本身不可聚焦时给卡里第一个可聚焦的把手，如锅卡标题行）。
+    // 落地卡被筛掉、在收起的牌组里或尚未画出（等约 20 帧）时回来源区原卡（fb；来源已空为 null 不动）；落地卡在 inert（更高层遮罩）下不给也不回退。
+    // 程序给的焦点不触发悬停只读查看（同书签定位的 __survivalPeekMute），不开详情、不激活
+    focusDrop: function (sel, fb) {
+      var tries = 0;
+      function pick(s) {
+        var el = s ? document.querySelector(s) : null;
+        if (!el) return null;
+        if (!el.hasAttribute('tabindex')) el = el.querySelector('[tabindex]') || el;
+        return el;
+      }
+      function shown(el) { return !!(el && (el.offsetWidth || el.offsetHeight)); }
+      function give(el) {
+        window.__survivalPeekMute = true;
+        try { try { el.focus({ preventScroll: false }); } catch (e) { el.focus(); } }
+        finally { window.__survivalPeekMute = false; }
+      }
+      function go() {
+        var el = pick(sel);
+        if (el && el.closest && el.closest('[inert]')) return;
+        if (shown(el)) { give(el); return; }
+        if (++tries < 20) { requestAnimationFrame(go); return; }
+        var f = pick(fb);
+        if (f && !(f.closest && f.closest('[inert]')) && shown(f)) give(f);
+      }
+      setTimeout(go, 0);
+    },
     // BM5b1（S14 Q604）：自动内容变化后的焦点修复——只在焦点已失效（落在页面本身或原元素已卸下）时才交给目标；仍有效的输入／阅读焦点不动
     focusIdIfLost: function (id) {
       var tries = 0;
