@@ -1,0 +1,9 @@
+@inherits GameComponent
+
+@* B63a1（02 Q1231 A；S14 文首「2026-12-08 B63a1、B63b」节「已建成设施从面板标题设书签」）：遮蔽棚、床垫、工坊（工作台、锻炉、陶窑、固定净水台等）、公共设施、晾制架、安全屋
+   这些点卡就开自身面板的已建成设施，在原面板标题旁显示「设为书签」，绑定本次面板实际对应的那一座（GameSession.FacilityPanelMark；共用面板进入具体合法设施时才出）。
+   沿 D9 的 1—9 选择、覆盖、移除、当前实际地图归属与存档（BookmarkTools 同一套，数字层浮在按钮下方）。火堆／柴炉沿右栏入口（FireDetail）。 *@
+@if (G.FacilityPanelMark is string key)
+{
+    <BookmarkTools Target="@BookmarkTarget.Facility(key)" PickKey="@("facility:" + key)" Inline="true" />
+}

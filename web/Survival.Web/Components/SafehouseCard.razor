@@ -41,7 +41,8 @@
         : "建安全屋还差：" + string.Join("；", reasons);
 }
 @* B32b（逐字稿 §1.5 Q372）：重墨 V2 卡模板，副标沿当前屋内／屋外／施工／未建摘要，角标沿现行状态；进出与面板入口仍在卡上（Q347） *@
-<ObjectCard Ink2="true" PeekId="@Peek.Card("safehouse")" CssClass="k2-fac k2-sh sh-card" Title="@title" Badge="@badge" BadgeClass="@(built ? "built" : "unbuilt")" Dashed="@(!built)"
+@* B63a1（02 Q1231 A）：卡 id 供书签定位滚到并给焦点；定位到时加原定位高亮 *@
+<ObjectCard Ink2="true" Id="safehouse-card" PeekId="@Peek.Card("safehouse")" CssClass="@("k2-fac k2-sh sh-card" + (G.BookmarkFacilityLocated == GameEngine.SafehouseMarkKey(here) ? " bm-located" : ""))" Title="@title" Badge="@badge" BadgeClass="@(built ? "built" : "unbuilt")" Dashed="@(!built)"
             Tooltip="@tip" OnClick="Open" AriaLabel="@($"{title}，{badge}：{line}")" SubTitle="@tip"
             PeekSubText="@(cab != null ? lead + cab : line + (!built && reasons.Count > 1 ? $"（另{reasons.Count - 1}条）" : ""))">
     <Art>@Icons.Markup("facility:safehouse")</Art>

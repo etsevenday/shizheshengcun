@@ -44,6 +44,9 @@ public sealed class HelpEntry
 /// </summary>
 public static class HelpCatalog
 {
+        /// <summary>B63a1：卡牌转移的系统说明（S07「2026-11-19 交互融合 D1 右键与卡缘长按」逐字；位置按 02 Q1060 A）。</summary>
+        public const string QuickTransferHelp = "右键转移一份。按住卡片上边或下边，可连续转移同一堆。";
+
         /// <summary>B22e（Q173 按 B）：普通野外外部区可铺野营布、建野外固定火堆；柴炉仍限原 8 处；区域火源唯一。数值读配置。</summary>
         private static string WildCampingText(GameEngine e)
         {
@@ -151,6 +154,8 @@ public static class HelpCatalog
                     {
                         "点一张卡选中它：卡片下方弹出它的小操作窗（拾取/放下数量、食用、取出等），右栏显示它的详情。操作窗浮在卡旁，不会把这一行撑高；下方放不下时会翻到上方。点“×”、再点别处或按 ESC 收起，不执行任何东西。",
                         "物品卡右下角的三角箭头是“转移1份”：▼ 从当前地面取到随身，▲ 从随身放到当前地面，按住不放会连续转移。锅里的水和食材、火堆里的锅和食物，箭头都是“取到随身”。要改数量或目的地，点卡片本身在操作窗里明确执行。",
+                        // B63a1（S07 D1「卡牌转移的系统说明逐字为……」；位置按 02 Q1060 A：顶栏「说明」物品卡转移条目、接在三角箭头那句后，行首悬停说明不动）
+                        QuickTransferHelp,
                         // BM9（逐字稿 Q704—Q710「卡片、选择与转移帮助的数量操作段全文」cardQuantityHelp）：数量框 Enter 只在键盘快捷键主题说明
                         "选中物品后，按数字键进入数量框；点确认执行，ESC退出。",
                         // B63b（S14 D9「帮助『在当前地图按 1—9，可选中对应书签里的卡片。』同次交付」）

@@ -260,7 +260,8 @@ public class B32aCardTests : TestBase
         // B61a2b 改期望（S10 B61a2 Q1128 B；02 12-02 次要按 A：滤水器卡面「净水{毫升}毫升」，排在水瓶行之后）：原行尾「?? e.BottleCardLine(t);」
         Assert.That(shelf, Does.Contain("var tLine2 = deployed ? tLine : CardStates.ToolOrderState(e, s, t) ?? Ui.CardLine2(e, s, t) ?? e.BottleCardLine(t) ?? e.FilterCardLine(t);"), "自身阻断（已部署）排在第二行最前");
         Assert.That(shelf, Does.Contain("var line2 = spoiledFront ? \"已腐败\" : pausedLine ?? Ui.CardLine2(e, s, stacked ? head : whole);"), "B51a Q724：全保护卡先写保护短句");
-        Assert.That(shelf, Does.Contain("<PotCard @key=\"@(\"t:\" + inst)\" Pot=\"t\" />"), "复合锅卡仍走锅卡（水量与食材）");
+        // B63a1 改（测试规则第 8 条，出处 Q356「复合锅卡仍走锅卡」；本批给 ItemShelf 的 PotCard 加了快速转移键参数）：原源码断言
+        // 「<PotCard @key="@("t:" + inst)" Pot="t" />」改由 bUnit B63a1QuickTransferUiTests.Q356_PotOnShelf_StillPotCard 断渲染结果（锅卡、水量条、食材区）
         var ui = Web("Services", "Ui.cs");
         var at = ui.IndexOf("public static string? CardLine2(", StringComparison.Ordinal);
         var body = ui.Substring(at, ui.IndexOf("public static string ItemLine(", at, StringComparison.Ordinal) - at);

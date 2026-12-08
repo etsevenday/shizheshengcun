@@ -82,7 +82,7 @@
         <div class="sub-head">
             @* 试玩修复 M77-B7（Q21）：材料来源等教学短文移进悬浮说明。B35a1：工作区标题写该座真实设施名 *@
             @* B35b（Q593 A，逐字稿 B35 表“制作副标题”“副标题悬停”）：副标题“{配方／工坊作业／公共设施} · 完整预估在右栏 ⓘ”，悬停“在‘本次制作’区点‘{按钮名}’；右栏显示完整预估。” *@
-            <div><h2>@siteTitle</h2>@if (helpTarget != null) {<HelpBadge Target="@helpTarget" UnderDisk="true" />}<span class="sub" data-pt="craft-sub" title="@GameEngine.CraftAreaHint(runLabel)">@(site != null ? (site.Public ? "公共设施" : "工坊作业") : "配方")@GameEngine.CraftSubtitleTail</span></div>
+            <div><h2>@siteTitle</h2><FacilityBookmark />@if (helpTarget != null) {<HelpBadge Target="@helpTarget" UnderDisk="true" />}<span class="sub" data-pt="craft-sub" title="@GameEngine.CraftAreaHint(runLabel)">@(site != null ? (site.Public ? "公共设施" : "工坊作业") : "配方")@GameEngine.CraftSubtitleTail</span></div>
             @* B35a1（Q934）：从拖拽候选进入设施工作区时为「返回 ESC」（回保留的候选列表），其余入口照原。B35b：来源侧页开着时 ESC 归侧页「返回配方」 *@
             <button class="secondary" data-craft-close @onclick="CloseWhole">@(G.CraftFromCandidates && !G.PanelHasUnder ? "返回" : G.PanelCloseLabel)<EscCap On="@(G.EscOwner == EscOwner.Panel && !sourcesOpen)" /></button>
         </div>

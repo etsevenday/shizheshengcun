@@ -47,7 +47,7 @@
     @* B42：锅卡各区是悬停热区，按指针所在最内层显示锅、锅里的水或食材 *@
     <div data-peek="@PotPeek" class="pot-card compact @(Pot.InFacility ? "in-fire" : "in-shelf") @(potSelected || childSel ? "selected" : "") @(locked ? "reserved" : "")"
          data-pt="card-pot" data-card="@key" data-drop="@(act ? $"card:{key}" : null)" data-drop-level="@(act ? "card" : null)" @onclick:stopPropagation="true">
-        <div class="pc-head" data-peek="@PotPeek" id="@(selId && (potSelected || childSel) ? "card-sel" : null)" role="button" tabindex="0" data-drag="@(act ? $"card:{key}" : null)" data-drag-title="@name" data-drag-from="@where"
+        <div class="pc-head" data-peek="@PotPeek" id="@(selId && (potSelected || childSel) ? "card-sel" : null)" role="button" tabindex="0" data-quick="@(act && !Pot.InFacility ? QuickKey : null)" data-drag="@(act ? $"card:{key}" : null)" data-drag-title="@name" data-drag-from="@where"
              title="@(act ? $"{potTip}：点击展开锅里的水与食材并操作；按住标题拖动整锅（水与食材随行）" : $"{potTip}：点击查看这口锅（只读）")" data-tip="@potTip"
              @onclick="SelectPot" @onclick:stopPropagation="true" @onkeydown="ev => Key(ev, SelectPot)" @onkeydown:stopPropagation="true">
             <span class="pc-icon">@Icons.Markup(Pot.ItemId)</span>
@@ -195,6 +195,11 @@ else
     [Parameter] public bool ReadOnly { get; set; }
     /// <summary>B45：中央火堆加工菜单里的锅卡——点击锅、水或食材改为菜单内明确选择。</summary>
     [Parameter] public EventCallback<Selection> OnPick { get; set; }
+    /// <summary>
+    /// B63a1（S07 D1「独立装备或整件容器走实际实例」）：地面／随身行里锅卡的右键与卡缘长按绑定键（GameSession.QuickPieceKey／QuickDeckKey），挂在标题行（整锅的选中与拖动把手）；
+    /// 水量条、食材区、按钮是子控件，沿各自原输入。火堆里、只读、加工菜单里的锅卡不挂。
+    /// </summary>
+    [Parameter] public string? QuickKey { get; set; }
 
     // B42：悬停键与点击选择同一身份（锅＝真实实例；锅里的水＝锅＋液体种类；食材＝真实实例）
     private string PotPeek => Peek.Sel(SelectionKind.Tool, Pot.ItemId, Pot.Owner, Pot.InstanceId);

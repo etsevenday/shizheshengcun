@@ -19,6 +19,9 @@ public sealed partial class GameSession
     /// <summary>按书签定位到的原位灰卡号（高亮用；换选中、换地图即清）。</summary>
     public int? BookmarkGhostLocated { get; private set; }
 
+    /// <summary>B63a1（02 Q1231 A）：按书签定位到的设施卡（设施实例键；高亮用，换选中、开面板、换地图即清）。</summary>
+    public string? BookmarkFacilityLocated { get; private set; }
+
     /// <summary>定位后要滚到可见并给焦点的元素选择器（GameScreen 渲染后取走一次）。</summary>
     public string? BookmarkReveal { get; set; }
 
@@ -30,6 +33,7 @@ public sealed partial class GameSession
         _bmPickKey = null;
         _bmPickTarget = null;
         BookmarkGhostLocated = null;
+        BookmarkFacilityLocated = null;
         BookmarkReveal = null;
         _bmMap = State == null ? null : S.Ground;
     }
@@ -37,8 +41,49 @@ public sealed partial class GameSession
     /// <summary>换了实际地图（换地点、进出屋内）：数字层与灰卡高亮属于旧图，收起。</summary>
     private void SyncBookmarkMap()
     {
-        if (State == null || _bmMap == S.Ground) return;
-        ResetBookmarkUi();
+        if (State == null) return;
+        if (_bmMap != S.Ground) { ResetBookmarkUi(); return; }
+        // B63a1：设施面板标题旁的数字层属于那一层面板——面板关了或换成别的设施即收起
+        if (_bmPickTarget is { Kind: BookmarkKinds.Facility } t && FacilityPanelMark != t.FacilityKey) { _bmPickKey = null; _bmPickTarget = null; }
+    }
+
+    /// <summary>
+    /// B63a1（02 Q1231 A；S14 B63a1「已建成设施从面板标题设书签」）：当前打开的一级面板实际对应的已建成设施（设施书签键），面板标题旁据此出「设为书签」；
+    /// 不是设施面板、或共用面板没有进入具体合法设施时为 null。
+    /// 工坊与公共设施＝制作面板的设施工作区（<see cref="CraftSite"/>）；遮蔽棚＝顶栏手工制作里选着已建成遮蔽棚的建造条目（遮蔽棚卡点开的就是它）；
+    /// 床垫＝床垫检查层（休息页不算）；晾制架＝晾制架面板；安全屋＝安全屋面板（当前地点已建成）。都按当前地图重验仍在（<see cref="GameEngine.FacilityMarkHere"/>）。
+    /// </summary>
+    public string? FacilityPanelMark
+    {
+        get
+        {
+            if (State == null || Panel == null || CraftLocating) return null;
+            var key = Panel switch
+            {
+                "craft" when CraftSite is { } w => w.Key,
+                "craft" when CraftCandidates == null && CraftRecipe == "shelter" => GameEngine.ShelterMarkKey(S.Ground),
+                BedPanel => GameEngine.BedMarkKey(S.Ground),
+                "drying" => GameEngine.DryingMarkKey(S.Ground),
+                "safehouse" => GameEngine.SafehouseMarkKey(S.CurrentLocation),
+                _ => null,
+            };
+            return key != null && E.FacilityMarkHere(S, key) ? key : null;
+        }
+    }
+
+    /// <summary>设施卡的 DOM id（定位滚到并给焦点）：与 FacilityCard／DryingRackCard／SafehouseCard 的卡 id 一致。</summary>
+    public static string FacilityCardDomId(string key)
+    {
+        var parts = key.Split('|');
+        return parts[0] switch
+        {
+            "shelter" => "fac-shelter",
+            "bed" => "fac-bed",
+            "drying" => "drying-rack",
+            "safehouse" => "safehouse-card",
+            "pub" => "ps-" + parts[^1],
+            _ => "fac-" + parts[^1],
+        };
     }
 
     /// <summary>某张卡的数字层是否开着。</summary>
@@ -150,6 +195,13 @@ public sealed partial class GameSession
                 BookmarkGhostLocated = slot;
                 BookmarkReveal = BookmarkGhostSelector(slot);
                 break;
+            case BookmarkFind.Found when hit.FacilityKey != null:
+                // B63a1（02 Q1231 A）：只把真实设施卡滚到可见并高亮、给焦点——不开面板、不弹物品操作窗、不触发设施交互、0 分钟
+                ClearSelectionSilently();
+                Pop = null;
+                BookmarkFacilityLocated = hit.FacilityKey;
+                BookmarkReveal = "#" + FacilityCardDomId(hit.FacilityKey);
+                break;
             case BookmarkFind.Found when hit.FireId != null:
                 Select(new Selection { Kind = SelectionKind.Facility, Id = hit.FireId });
                 BookmarkReveal = "#" + FireCardDomId(hit.FireId);
@@ -185,6 +237,22 @@ public sealed partial class GameSession
         else PickBatch(owner, item.ItemId, GameEngine.BatchKeyOf(item));
         CardPopCovered = true;   // 02 本批次要问题 A：书签只选中、右栏显示详情，不弹卡下操作窗（再点卡才打开）
         BookmarkReveal = "#card-sel";
+    }
+
+    /// <summary>
+    /// 开发：B63a1 设施书签组（只造起点）：能建工坊的当前区直接记工作台、锻炉、晾制架已建成；营地外部区另记遮蔽棚与床垫已建成。不设书签、不推进时间。
+    /// </summary>
+    public string DebugFacilityMarkKit()
+    {
+        if (State == null) return "";
+        var fac = E.FacOf(S, S.Ground);
+        if (fac == null || !E.CanBuildWorkshopsHere(S)) return "开发：这里不能建工坊（到临时营地或已建成安全屋屋内再试）。";
+        var shelter = S.CurrentZone == GameState.ExteriorZone && E.Location(S.CurrentLocation).CanBuildShelter;
+        if (shelter) { fac.ShelterBuilt = true; fac.BedBuilt = true; }
+        foreach (var id in new[] { "workbench", "forge", GameEngine.DryingStationId })
+            if (!fac.Workshops.Contains(id)) fac.Workshops.Add(id);
+        E.UpdateFlags(S);
+        return $"开发：{E.ZoneName(S, S.Ground)}记工作台、锻炉、晾制架已建成{(shelter ? "，遮蔽棚、床垫已建成" : "")}";
     }
 
     /// <summary>书签的反馈句（空位、无法定位）走结果提示条（一般提示，约 8 秒自动收起；不写行动日志）。</summary>

@@ -30,7 +30,7 @@
 <div class="sub-panel safehouse-panel drying-panel" role="dialog" aria-label="晾制架">
     <div class="sub-head">
         @* B68（S14 Q1045「晾晒架、陶窑等自动加工工位 → 自动加工 camp / cook」）：方形「?」在标题旁 *@
-        <div><h2>晾制架</h2><HelpBadge Target="cook" UnderDisk="true" /><span class="sub" title="@GameEngine.DryingPassiveText">@(here ? $"{e.ZoneName(s, s.Ground)} · {e.DryingSummary(s)} · 每位一批" : "当前区没有晾制架") ⓘ</span></div>
+        <div><h2>晾制架</h2><FacilityBookmark /><HelpBadge Target="cook" UnderDisk="true" /><span class="sub" title="@GameEngine.DryingPassiveText">@(here ? $"{e.ZoneName(s, s.Ground)} · {e.DryingSummary(s)} · 每位一批" : "当前区没有晾制架") ⓘ</span></div>
         <button class="secondary" @onclick="Close">@G.PanelCloseLabel<EscCap On="@(G.EscOwner == EscOwner.Panel)" /></button>
     </div>
     <div class="sub-body sh-body" data-wheel="y">

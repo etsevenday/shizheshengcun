@@ -42,8 +42,11 @@
     var art = shelterLike ? ArtCatalog.FacilityCardKey(v.Kind) : "facility:" + v.StationId;
     // B35a2a（S14 Q995 A、Q941 A、Q945 A）：有燃料需求的锻炉／陶窑／公共锻炉卡接收燃料卡（提示「添加燃料 · {燃料名}」，松手先开数量窗）；卡面不加库存行
     var fuelKey = v.Workspace is { } fw && e.StationFuelItems(v.StationId).Count > 0 ? fw.PublicId ?? fw.StationId : null;
+    // B63a1（02 Q1231 A）：按书签定位到这一座时加原定位高亮（设施实例键同 GameEngine.FacilityMarksHere）
+    var markKey = v.Workspace?.Key ?? (v.Kind == "bed" ? GameEngine.BedMarkKey(s.Ground) : GameEngine.ShelterMarkKey(s.Ground));
+    var located = G.BookmarkFacilityLocated == markKey;
 }
-<ObjectCard Ink2="true" Id="@id" PeekId="@Peek.Card(id)" CssClass="@($"k2-fac{(v.Kind == "public" ? " public-station" : "")}")" Title="@title" Badge="@badge"
+<ObjectCard Ink2="true" Id="@id" PeekId="@Peek.Card(id)" CssClass="@($"k2-fac{(v.Kind == "public" ? " public-station" : "")}{(located ? " bm-located" : "")}")" Title="@title" Badge="@badge"
             BadgeClass="@(built && !blocked ? "built" : "unbuilt")" Dashed="@(!built || blocked)" Blocked="@blocked"
             Busy="@busy" Sub="@sub" SubClass="@(blocked ? "warn-line" : "")" Tooltip="@tip" OnClick="Open" DataDrop="@(fuelKey != null ? $"fac:{fuelKey}" : null)">
     <Art>@Icons.Markup(art)</Art>

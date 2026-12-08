@@ -921,6 +921,7 @@ public sealed partial class GameSession
         if (IsTopPanel(panel) && InBattleUi) return;
         // 对话读完锁（Q10）：不打开任何面板；关闭（null）仍允许，便于对话出现时收起菜单
         if (panel != null && DialogueLocked) return;
+        if (panel != null) BookmarkFacilityLocated = null;   // B63a1：点卡按原入口开面板后，书签定位高亮撤下
         var from = Panel;
         var next = panel;
         // BM4a（Q590）：restore = 恢复一层原有窗口（关上层后的下一层，或已在下层、被提到最上层的同类页），沿用它原来的未提交状态；
@@ -1802,6 +1803,7 @@ public sealed partial class GameSession
         if (sel.Key != Selected.Key) DropDiscard();   // B53a：换卡清丢弃草稿
         if (sel.Key != Selected.Key) { _bmPickKey = null; _bmPickTarget = null; }   // B63b：换卡收起书签数字层
         BookmarkGhostLocated = null;
+        BookmarkFacilityLocated = null;   // B63a1
         Selected = sel;
         CardPopCovered = false;   // B32d（Q378）：玩家重新点来源，操作盘照原条件再打开
         Pop = null;
@@ -1883,6 +1885,7 @@ public sealed partial class GameSession
         _bmPickKey = null;   // B63b：清选中收起书签数字层与灰卡定位高亮
         _bmPickTarget = null;
         BookmarkGhostLocated = null;
+        BookmarkFacilityLocated = null;   // B63a1
     }
 
     /// <summary>Esc 或收起操作条：清空选中，右栏回到默认的人物页。</summary>
@@ -1897,6 +1900,7 @@ public sealed partial class GameSession
         _bmPickKey = null;   // B63b：清选中收起书签数字层与灰卡定位高亮
         _bmPickTarget = null;
         BookmarkGhostLocated = null;
+        BookmarkFacilityLocated = null;   // B63a1
         Notify();
     }
 

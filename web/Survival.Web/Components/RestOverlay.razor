@@ -25,7 +25,7 @@
     <div class="sub-panel rest-panel" data-enter-scope data-lock-noreturn tabindex="-1" role="dialog" aria-label="@title" data-pt="@(Bed ? "bed-panel" : "rest-panel")">
         <div class="sub-head">
             @* B68（S14 Q1045「休息与睡眠页 → 休息与睡眠 time / rest」；床垫检查层是同一休息页骨架，同一条目）：方形「?」在标题旁 *@
-            <div><h2 data-pt="rest-title">@title</h2><HelpBadge Target="rest" UnderDisk="true" /><span class="sub">@e.ZoneName(s, here) · @(sheltered ? "遮蔽" : tarpOnly ? "露天（野营布：睡眠算遮蔽）" : "露天")@(fac.BedBuilt ? " · 有床垫" : "") · 选时长后在下方开始，详细预估在右侧</span></div>
+            <div><h2 data-pt="rest-title">@title</h2><FacilityBookmark /><HelpBadge Target="rest" UnderDisk="true" /><span class="sub">@e.ZoneName(s, here) · @(sheltered ? "遮蔽" : tarpOnly ? "露天（野营布：睡眠算遮蔽）" : "露天")@(fac.BedBuilt ? " · 有床垫" : "") · 选时长后在下方开始，详细预估在右侧</span></div>
             <button class="secondary" data-pt="rest-close" @onclick="Close">@G.PanelCloseLabel<EscCap On="@(G.EscOwner == EscOwner.Panel)" /></button>
         </div>
         <RestPlan Draft="draft" />

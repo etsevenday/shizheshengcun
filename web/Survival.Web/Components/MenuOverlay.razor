@@ -218,6 +218,8 @@
                     <button class="secondary" title="B53b：无右栏清单行末丢弃试用（同伴随身、当地遗物／认领箱／回收箱／旧实例遗物认领箱；在安全屋屋内另放柜子，在本次远征地牢里另放封存）" @onclick="() => DevDone(G.E.DebugDiscardListKit(G.S))">B53b 清单丢弃试用组（同伴随身、四种箱；屋内加柜子、地牢加封存）</button>
                     <button class="secondary" data-pt="dev-shelf-view-kit" title="B63a2：卡行筛选与排序试用（当前地面放齐八类：野果两批25%／100%、水瓶牌组、木材、石刀、护具、砍刀、9mm弹、草药、狼尸体50%；随身野果22占两格、烤肉50%、打火器）" @onclick="() => DevDone(G.E.DebugShelfViewKit(G.S))">B63a2 卡行整理组（地面八类、随身三张卡占四格）</button>
                     <button class="secondary" data-pt="dev-bookmark-kit" title="B63b：地图书签试用（当前地面放简易斧1、石刀2、野果两批25%／100%、木材3；随身打火器1；不预设书签）" @onclick="() => DevDone(G.E.DebugBookmarkKit(G.S))">B63b 书签组（地面斧、石刀两把、野果两批）</button>
+                    <button class="secondary" data-pt="dev-quick-kit" title="B63a1：右键与卡缘长按快速转移试用（当前地面放野果两批8%×3／100%×5、木材3；Q1208 的两只水瓶用开局营地地面原有的）" @onclick="() => DevDone(G.DebugQuickKit())">B63a1 快速转移组（地面野果两批、木材3）</button>
+                    <button class="secondary" data-pt="dev-facility-mark-kit" title="B63a1：设施书签试用（能建工坊的当前区记工作台、锻炉、晾制架已建成；营地外部区另记遮蔽棚、床垫已建成；不设书签）" @onclick="() => DevDone(G.DebugFacilityMarkKit())">B63a1 设施书签组（工作台、锻炉、晾制架；营地加遮蔽棚、床垫）</button>
                     <button class="secondary" data-pt="dev-cabinet-kit" title="B50b1：柜子按组存取试用（须在已建安全屋屋内）：柜内两批野果、修补包用过30／65＋满包3、锅（净水300＋生肉）、三态水瓶、石刀2；随身简易斧1；屋内地面木材3" @onclick="() => DevDone(G.E.DebugCabinetKit(G.S))">B50b1 柜子按组试用组（屋内用：野果两批、修补包、锅、水瓶、石刀；随身斧1）</button>
                     <button class="secondary" title="B22c（Q170）：建晾制架（设施建造）与 4 肉 4 果八批；肉干要烹饪5级" @onclick="() => DevDone(G.E.DebugDryingKit(G.S))">晾制架材料＋八批原料（木材4、绳索2、生肉4、盐4、野果8）</button>
                     <button class="secondary" @onclick='() => DevDone(G.E.DebugSetSkillLevel(G.S, "cooking", 5))'>烹饪熟练设为5级</button>

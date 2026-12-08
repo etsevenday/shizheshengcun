@@ -11,7 +11,7 @@
 }
 @* B32b（逐字稿 §1.5 Q372、Q362、Q368）：重墨 V2 卡模板，副标沿现行工位统计「晾制中／待取／腐败／空」，角标沿现行工位数；
    有晾制中的位时挂加工中；晾好的工位在面板外时亮本卡一次 *@
-<ObjectCard Ink2="true" CssClass="k2-fac dry-card" Id="drying-rack" Title="晾制架" Badge="@($"{e.DryingSlotCount}位")" BadgeClass="built"
+<ObjectCard Ink2="true" CssClass="@("k2-fac dry-card" + (G.BookmarkFacilityLocated == GameEngine.DryingMarkKey(s.Ground) ? " bm-located" : ""))" Id="drying-rack" Title="晾制架" Badge="@($"{e.DryingSlotCount}位")" BadgeClass="built"
             Busy="@e.DryingBusy(s)" Fresh="@(G.Panel != "drying" && G.Highlights.Any(h => h.StartsWith($"slot:dry:{s.Ground}:", StringComparison.Ordinal)))"
             Tooltip="@tip" OnClick="Open" AriaLabel="@($"晾制架：{line}")" SubTitle="@line">
     <Art>@Icons.Markup("facility:drying_rack")</Art>

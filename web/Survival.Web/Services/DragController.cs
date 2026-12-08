@@ -118,6 +118,23 @@ public sealed class DragController
         else G.Hover(null);
     }
 
+    // ───────────── B63a1（S07 D1、Q1208、Q1209）：右键与卡缘长按快速转移（手势在 drag.js，规则在 GameSession.QuickTransfer） ─────────────
+
+    /// <summary>右键点合格卡片本体：转 1 份／1 件（同三角箭头事务）。</summary>
+    [JSInvokable]
+    public void QuickOne(string key) => G.QuickOne(key);
+
+    /// <summary>卡缘按下：能接管长按时返回令牌，否则 0。</summary>
+    [JSInvokable]
+    public int QuickHoldBegin(string key) => G.QuickHoldBegin(key);
+
+    /// <summary>长按到点转 1 份；false＝本次长按到此为止。</summary>
+    [JSInvokable]
+    public bool QuickHoldStep(int token, int seq) => G.QuickHoldStep(token, seq);
+
+    [JSInvokable]
+    public void QuickHoldEnd(int token) => G.QuickHoldEnd(token);
+
     /// <summary>整备来源卡的拖拽键「gear:{实例号}」与七槽落点键「gearslot:{槽}」（B33）。</summary>
     public const string GearSrcKey = "gear:";
     public const string GearSlotKey = "gearslot:";

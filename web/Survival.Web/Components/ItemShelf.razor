@@ -123,7 +123,7 @@
                             var layer = GameEngine.SpoiledLayerText(k + 1, b.Count);
                             var layerTitle = layer + " · " + e.SpoiledUnitText(b.Stacks, e.NeedsStackCapNote(allKb, b)) + (b.Reserved ? " · 预留" : "") + (e.OriginListText(b.Stacks) is string org ? " · " + org : "");
                             @* B53a（Q766）：腐败物后层走普通后层样式，不因身份加灰化／危险 *@
-                            <button type="button" data-peek="@Peek.Sel(SelectionKind.ItemGroup, id, Owner, null, bk)" class="stack-layer @(b.Reserved ? "reserved" : "")" style="--i:@k"
+                            <button type="button" data-peek="@Peek.Sel(SelectionKind.ItemGroup, id, Owner, null, bk)" data-quick="@GameSession.QuickStackKey(Owner, id, side)" class="stack-layer @(b.Reserved ? "reserved" : "")" style="--i:@k"
                                     title="@layerTitle" aria-label="@layerTitle" @onclick="() => SelectSide(id, allKb, kb)">
                                 <span class="sl-art">@Icons.Markup(id)</span>
                                 <span class="sl-tag"><b>@layer</b></span>
@@ -131,7 +131,7 @@
                             continue;
                         }
                         var fresh = Ui.BatchFresh(e, s, b.Stacks, b.ExpiresAt, b.Spoiled);   // B51a Q724：保护批读本批 R
-                        <button type="button" data-peek="@Peek.Sel(SelectionKind.ItemGroup, id, Owner, null, bk)" class="stack-layer @(b.Spoiled ? "spoiled" : "") @(b.Reserved ? "reserved" : "")" style="--i:@k"
+                        <button type="button" data-peek="@Peek.Sel(SelectionKind.ItemGroup, id, Owner, null, bk)" data-quick="@GameSession.QuickStackKey(Owner, id, side)" class="stack-layer @(b.Spoiled ? "spoiled" : "") @(b.Reserved ? "reserved" : "")" style="--i:@k"
                                 title="@($"第{k + 1}批×{b.Count}{(fresh.Length > 0 ? "：" + fresh : "")}{e.PatchDurabilitySuffix(b.Stacks[0])}{(b.Reserved ? " · 预留" : "")}")" aria-label="@($"第{k + 1}批，{b.Count}份{(fresh.Length > 0 ? "，" + fresh : "")}")"
                                 @onclick="() => SelectSide(id, allKb, kb)">
                             <span class="sl-art">@Icons.Markup(id)</span>
@@ -160,7 +160,7 @@
                 }
                 @* Q35：长名一行省略时，键盘聚焦提示（data-tip）与名称悬停提示写全名、数量与效果行 *@
                 @* B42：卡片本体是悬停热区（与点击同一物品身份；分卡时带这一侧的批次） *@
-                <div id="@(gSel ? "card-sel" : null)" data-peek="@Peek.Sel(SelectionKind.ItemGroup, id, Owner, null, split ? (sideKb.FirstOrDefault(b => !b.Reserved && !b.Spoiled) ?? sideKb.FirstOrDefault())?.Key : null)" data-tip="@($"{title} ×{total}{(dr ? "（本实例战利品，可封存）" : "")} · {infoLine}{(span > 1 ? $" · 占{span}格" : "")}")" data-pt="@($"card-{id}")" data-card="@key" data-drag="@($"card:{key}")" data-drag-from="@($"{from} ×{total}")" data-drag-title="@title" data-drop="@($"card:{key}")" data-drop-level="card"
+                <div id="@(gSel ? "card-sel" : null)" data-peek="@Peek.Sel(SelectionKind.ItemGroup, id, Owner, null, split ? (sideKb.FirstOrDefault(b => !b.Reserved && !b.Spoiled) ?? sideKb.FirstOrDefault())?.Key : null)" data-tip="@($"{title} ×{total}{(dr ? "（本实例战利品，可封存）" : "")} · {infoLine}{(span > 1 ? $" · 占{span}格" : "")}")" data-pt="@($"card-{id}")" data-card="@key" data-quick="@GameSession.QuickStackKey(Owner, id, side)" data-drag="@($"card:{key}")" data-drag-from="@($"{from} ×{total}")" data-drag-title="@title" data-drop="@($"card:{key}")" data-drop-level="card"
                      class="card item k2i @(spoiledFront ? "st-danger" : "") @(allSpoiled && !rotGroup ? "spoiled" : "") @(anyReserved ? "reserved" : "") @(gSel ? "selected" : "") @(stacked ? "stack-front" : "") @(G.Highlights.Contains(id) ? "fresh" : "") @(!carried && G.HeldHighlight(id) ? "held" : "")"
                      role="button" tabindex="0" @onclick="() => SelectSide(id, kb, split ? sideKb : null)" @onkeydown="ev => OnCardKey(ev, () => SelectSide(id, kb, split ? sideKb : null))" title="@(dr ? "本实例战利品：这次地牢里领到的奖励，可以封存；成功离开地牢后并回同名物品。" + e.Item(id).Desc : e.Item(id).Desc)">
                     @{ var qtyTip = stacked ? $"共{total}份，最前这一批×{kb![0].Count}" : reservedN > 0 ? $"共{total}份，其中{reservedN}份已被预留（不能拾取或另用）" : null; }
@@ -188,7 +188,7 @@
                 if (isPot)
                 {
                     @* 锅卡与火堆加工位同一个 PotCard（v0.7 第 3.1 节）：水量条、液体行、食材行直接可见 *@
-                    <PotCard @key="@("t:" + inst)" Pot="t" />
+                    <PotCard @key="@("t:" + inst)" Pot="t" QuickKey="@GameSession.QuickPieceKey(inst)" />
                     continue;
                 }
                 @ToolCard(t, key, deck?.DeckKey, null)
@@ -284,8 +284,10 @@
         var spoiledT = e.IsSpoiled(s, t);
         // B61a1（S10 D6、Q1058 A）：水瓶按同一件的真实状态写「空水瓶」「瓶装脏水」「瓶装净水」，有水时下一行「{毫升}毫升」，空瓶不写
         var tName = e.BottleName(t) ?? e.ItemName(t.ItemId);
+        // B63a1（S07 D1、Q1208 B）：右键／卡缘长按的绑定键——地面收起的独立件牌组正面按整组（右键只转正面这一件，长按逐件），其余按这一件
+        var quick = corner != null && member == null ? GameSession.QuickDeckKey(inst) : GameSession.QuickPieceKey(inst);
         <div @key="@("t:" + inst)" class="card-col @(tSel ? "open" : "")" data-deck="@deckKey">
-        <div id="@(tSel ? "card-sel" : null)" data-peek="@Peek.Sel(SelectionKind.Tool, toolId, Owner, inst)" data-tip="@($"{tName} · {Ui.ItemLine(e, s, t)}")" data-pt="@($"card-{t.ItemId}")" data-card="@key" data-drag="@($"card:{key}")" data-drag-from="@from" data-drag-title="@tName" data-drop="@($"card:{key}")" data-drop-level="card" data-member="@member"
+        <div id="@(tSel ? "card-sel" : null)" data-peek="@Peek.Sel(SelectionKind.Tool, toolId, Owner, inst)" data-tip="@($"{tName} · {Ui.ItemLine(e, s, t)}")" data-pt="@($"card-{t.ItemId}")" data-card="@key" data-quick="@quick" data-drag="@($"card:{key}")" data-drag-from="@from" data-drag-title="@tName" data-drop="@($"card:{key}")" data-drop-level="card" data-member="@member"
              class="card item k2i @(t.Quality is "green" or "blue" ? "q-" + t.Quality : "") @(broken || CardStates.BrokenTool(t) ? "broken st-danger" : "") @(spoiledT ? "spoiled st-danger" : "") @(t.ReservedBy != null || locked ? "reserved" : "") @(tSel ? "selected" : "") @(G.Highlights.Contains(t.ItemId) ? "fresh" : "") @(corner != null ? "has-deck" : "")"
              role="button" tabindex="0" @onclick="() => SelectTool(inst, toolId)" @onkeydown="ev => OnCardKey(ev, () => SelectTool(inst, toolId))" title="@e.Item(t.ItemId).Desc">
             @* B32a（Q345、Q356）：独立工具/单件卡副标固定「×{数量}」（B32c Q361：被预留时写「×1（预留1）」）；第二行先写已部署（自身阻断）、已腐败、已损坏（后两者挂危险叠层），
@@ -399,7 +401,7 @@
         {
             @* 锅卡沿 PotCard（v0.7 第 3.1 节）；牌组角位放在锅卡下沿（锅卡标题行已排满名称、重量与箭头） *@
             <div class="deck-pot @(m == null ? "deck-front" : "deck-member")" data-deck="@d.DeckKey" data-member="@member" @key="@("t:" + t.InstanceId)">
-                <PotCard Pot="t" />
+                <PotCard Pot="t" QuickKey="@(m == null ? GameSession.QuickDeckKey(t.InstanceId) : GameSession.QuickPieceKey(t.InstanceId))" />
                 <div class="deck-pot-bar">
                     @if (m == null) { <span class="deck-pot-qty" data-pt="deck-qty">@d.FrontQty</span> }
                     @corner
@@ -471,7 +473,7 @@
         var movable = d.Items.Any(i => i.ReservedBy == null);
         <div class="card-col @(isSel ? "open" : "")" data-deck="@d.DeckKey" @key="@("g:" + id + ":" + side + ":" + (batchKey ?? "front"))">
         <div id="@(isSel ? "card-sel" : null)" data-peek="@Peek.Sel(SelectionKind.ItemGroup, id, Owner, null, peekBatch)" data-tip="@($"{title} ×{stacks.Sum(i => i.Count)}{(dr ? "（本实例战利品，可封存）" : "")} · {infoLine}")"
-             data-pt="@($"card-{id}")" data-card="@key" data-drag="@($"card:{key}")" data-drag-from="@($"{FromText} ×{d.Total}")" data-drag-title="@title" data-drop="@($"card:{key}")" data-drop-level="card" data-member="@batchKey"
+             data-pt="@($"card-{id}")" data-card="@key" data-quick="@GameSession.QuickStackKey(Owner, id, side)" data-drag="@($"card:{key}")" data-drag-from="@($"{FromText} ×{d.Total}")" data-drag-title="@title" data-drop="@($"card:{key}")" data-drop-level="card" data-member="@batchKey"
              class="card item k2i has-deck @(leadSpoiled && !rot ? "st-danger spoiled" : "") @(reservedN > 0 ? "reserved" : "") @(isSel ? "selected" : "") @(G.Highlights.Contains(id) ? "fresh" : "") @(G.HeldHighlight(id) ? "held" : "")"
              role="button" tabindex="0" @onclick="() => PickDeckCard(d, batchKey, split ? sideKb : null)" @onkeydown="ev => OnCardKey(ev, () => PickDeckCard(d, batchKey, split ? sideKb : null))"
              title="@(dr ? "本实例战利品：这次地牢里领到的奖励，可以封存；成功离开地牢后并回同名物品。" + e.Item(id).Desc : e.Item(id).Desc)">

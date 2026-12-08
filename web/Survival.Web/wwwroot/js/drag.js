@@ -15,18 +15,24 @@ window.survivalDrag = (function () {
     threshold = px || 6;
     if (window.__survivalDragHooked) return;
     window.__survivalDragHooked = true;
+    // B63a1：卡缘长按先于拖拽登记（起按时绑定；越过起拖距离前由拖拽接管，到阈值后不再起拖）
+    document.addEventListener('pointerdown', onQuickDown);
     document.addEventListener('pointerdown', onDown);
+    document.addEventListener('pointermove', onQuickMove);
     document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onQuickUp);
     document.addEventListener('pointerup', onUp);
-    document.addEventListener('pointercancel', function () { cancel(); });
+    document.addEventListener('pointercancel', function () { endQuick(); cancel(); });
+    document.addEventListener('contextmenu', onContext, true);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) endQuick(); });
     document.addEventListener('keydown', onKey, true);
     // 拖动中滚动目标栏（滚轮或滚动条）：按最后的指针坐标重算高亮与落点，不按滚动前坐标投放（v0.7 第 5 节 U719）
     // 滚轮由 wheel.js 先同步滚动（它的捕获监听先注册），这里紧接着重算；拖滚动条走 scroll 事件
     var rehover = function () { if (st && st.started && st.lastX != null) { hover(st.lastX, st.lastY); place(st.lastX, st.lastY); } };
     document.addEventListener('wheel', rehover, true);
     document.addEventListener('scroll', rehover, true);
-    window.addEventListener('blur', function () { cancel(); });
-    document.documentElement.addEventListener('mouseleave', function () { if (st && st.started) cancel(); });
+    window.addEventListener('blur', function () { endQuick(); cancel(); });
+    document.documentElement.addEventListener('mouseleave', function () { endQuick(); if (st && st.started) cancel(); });
   }
 
   // 数量框、危险弹窗、菜单打开时背后的卡片不接收拖拽；战斗与敌踪选择中锁定一切拖拽（人物与战斗 v0.5 §16）；
@@ -49,6 +55,8 @@ window.survivalDrag = (function () {
 
   function onMove(ev) {
     if (!st) return;
+    // B63a1（S07 D1「正在拖拽时，右键优先执行原取消拖拽，且这次右键不移物」）：按住左键时再按右键以 pointermove（button 2）送达
+    if (st.started && ev.button === 2) { swallowCtx = true; swallowClick = true; cancel(); return; }
     if (!st.started) {
       var dx = ev.clientX - st.x0, dy = ev.clientY - st.y0;
       if (dx * dx + dy * dy < threshold * threshold) return;
@@ -115,6 +123,8 @@ window.survivalDrag = (function () {
   function stopAuto() { if (auto) { cancelAnimationFrame(auto.raf); auto = null; } }
 
   function begin() {
+    // B63a1：长按阈值前越过起拖距离，由原拖拽接管（这次不再长按）
+    if (q) { if (q.armed) return false; endQuick(); }
     var keys = [];
     document.querySelectorAll('[data-drop]').forEach(function (d) {
       var k = d.getAttribute('data-drop');
@@ -262,6 +272,7 @@ window.survivalDrag = (function () {
   }
 
   function onUp(ev) {
+    if (swallowClick && !st) { swallowClick = false; swallowNextClick(); return; }
     if (!st) return;
     if (!st.started) { st = null; return; }
     // 起拖后本次松手不再触发卡片点击
@@ -307,6 +318,117 @@ window.survivalDrag = (function () {
   }
 
   function cancel() { if (st) cleanup(); }
+
+  function swallowNextClick() {
+    var swallow = function (e) { e.stopPropagation(); e.preventDefault(); document.removeEventListener('click', swallow, true); };
+    document.addEventListener('click', swallow, true);
+    setTimeout(function () { document.removeEventListener('click', swallow, true); }, 0);
+  }
+
+  // ───────────── B63a1 右键与卡缘长按快速转移（S07 D1、文首 B63a1 Q1208／Q1209；S14 D1-01—04） ─────────────
+  // 卡片本体 [data-quick]（地面与随身普通物品卡、随身叠卡后层、锅卡标题行）。规则与绑定在 .NET（GameSession.QuickTransfer），这里只管手势：
+  //   右键：本体（不是卡里的按钮等子控件）上的右键转 1 份并抑制系统菜单；子控件与未接管区域沿原右键行为；起拖后右键只取消拖拽。
+  //   长按：卡的上边或下边（非按钮区域）按下即绑定；满 HOLD_MS 首次转 1 份，之后每 REPEAT_MS 至多 1 份（上一份的结果回来才排下一份）；
+  //         阈值前越过起拖距离由拖拽接管，阈值后不再起拖；松手、离开起按卡缘、触摸取消、失焦、遮罩／更上层界面、.NET 回报停止即停，本次手势不再提交；
+  //         接管后松手不再触发点卡。
+  var HOLD_MS = 400, REPEAT_MS = 100;
+  var q = null, swallowCtx = false, swallowClick = false, lastPtype = 'mouse';
+
+  function quickEl(t) { return t && t.closest ? t.closest('[data-quick]') : null; }
+  // 卡里的子控件（三角箭头、展开／堆叠、移除书签、锅的水量条与食材区等）：走它自己的输入规则
+  function subControl(t, el) {
+    var c = t.closest('button, input, select, textarea, a[href], [role=button]');
+    return !!(c && c !== el && el.contains(c));
+  }
+  // 卡缘：卡上下各取卡高的 20%（不少于 12、不多于 24 像素）
+  function edgeAt(el, x, y) {
+    var r = el.getBoundingClientRect();
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
+    var band = Math.max(12, Math.min(24, Math.round(r.height * 0.2)));
+    return y - r.top <= band || r.bottom - y <= band;
+  }
+  function quickBlocked(el) { return blocked() || !el.isConnected || !!(el.closest && el.closest('[inert]')); }
+
+  function onQuickDown(ev) {
+    lastPtype = ev.pointerType || 'mouse';
+    if (q) endQuick();
+    if (ev.button !== 0 || !net) return;
+    var el = quickEl(ev.target);
+    if (!el || subControl(ev.target, el) || quickBlocked(el) || !edgeAt(el, ev.clientX, ev.clientY)) return;
+    var token = 0;
+    try { token = net.invokeMethod('QuickHoldBegin', el.getAttribute('data-quick')) || 0; } catch (e) { token = 0; }
+    if (!token) return;   // 单件、该批不足两份等：这次按压照原点卡／拖拽
+    q = { el: el, token: token, pid: ev.pointerId, ptype: lastPtype, armed: false, done: false, seq: 0, timer: setTimeout(arm, HOLD_MS) };
+  }
+
+  function arm() {
+    if (!q) return;
+    q.timer = 0;
+    if ((st && st.started) || quickBlocked(q.el)) { endQuick(); return; }
+    q.armed = true;
+    if (st && !st.started) st = null;   // 达到长按阈值以后不从该手势再起拖
+    tick();
+  }
+
+  function tick() {
+    var cur = q;
+    if (!cur || !cur.armed || cur.done) return;
+    cur.timer = 0;
+    if (quickBlocked(cur.el)) { stopQuick(); return; }
+    var t0 = performance.now(), seq = ++cur.seq;
+    net.invokeMethodAsync('QuickHoldStep', cur.token, seq).then(function (go) {
+      if (q !== cur || cur.done) return;
+      if (!go) { stopQuick(); return; }
+      cur.timer = setTimeout(tick, Math.max(0, REPEAT_MS - (performance.now() - t0)));
+    }, function () { if (q === cur) stopQuick(); });
+  }
+
+  // 停止连续转移；已接管的手势留到松手，吞掉这次点卡
+  function stopQuick() {
+    if (!q) return;
+    if (!q.armed) { endQuick(); return; }
+    if (q.timer) { clearTimeout(q.timer); q.timer = 0; }
+    if (!q.done) { q.done = true; try { net.invokeMethodAsync('QuickHoldEnd', q.token); } catch (e) { } }
+  }
+
+  function endQuick() {
+    if (!q) return;
+    if (q.timer) clearTimeout(q.timer);
+    if (!q.done) { try { net.invokeMethodAsync('QuickHoldEnd', q.token); } catch (e) { } }
+    q = null;
+  }
+
+  function onQuickMove(ev) {
+    if (!q || ev.pointerId !== q.pid) return;
+    // 按住中再按右键：停下，这次右键不移物
+    if (ev.button === 2) { swallowCtx = true; stopQuick(); return; }
+    if (edgeAt(q.el, ev.clientX, ev.clientY)) return;
+    // 离开起按卡缘：阈值前放弃长按（短按仍是点卡，越过起拖距离照原拖拽）；阈值后即停
+    if (q.armed) stopQuick(); else endQuick();
+  }
+
+  function onQuickUp(ev) {
+    if (!q || ev.pointerId !== q.pid) return;
+    var armed = q.armed;
+    endQuick();
+    if (armed) swallowNextClick();   // 已接管长按：松手不再点卡、不再走箭头
+  }
+
+  function onContext(ev) {
+    if (swallowCtx) { swallowCtx = false; ev.preventDefault(); return; }
+    if (st && st.started) { ev.preventDefault(); swallowClick = true; cancel(); return; }   // 起拖后右键只取消拖拽
+    var el = quickEl(ev.target);
+    if (q) {
+      // 触屏长按会冒出系统菜单事件：抑制，不打断；鼠标按住时的右键：停下，不移物
+      if (el || q.ptype !== 'mouse') ev.preventDefault();
+      if (q.ptype === 'mouse') stopQuick();
+      return;
+    }
+    if (!el || subControl(ev.target, el)) return;   // 未接管区域、子控件沿原右键行为
+    ev.preventDefault();
+    if (lastPtype !== 'mouse' || quickBlocked(el)) return;   // 触屏／笔长按不是右键
+    try { net.invokeMethodAsync('QuickOne', el.getAttribute('data-quick')); } catch (e) { }
+  }
 
   function cleanup() {
     stopAuto();
