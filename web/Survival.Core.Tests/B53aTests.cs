@@ -571,13 +571,15 @@ public class B53aTests : TestBase
         var t = DiscardTarget.Instance(pot.InstanceId);
         var p = E.DiscardPreview(s, t, 1, false, out _)!;
         // B53b：包含行内容按 §Q865 B「不同物名／品质／真实期限…依Q864仍区分」用 §Q864 写法，生肉带「（保质至…）」（开局第1日 08:00＋保质 720 分钟）
-        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1。", "包含：净水500毫升、生肉×1（新鲜度100%）。", "丢弃后无法找回。" }));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
+        // B50b1 改期望（02 Q1196 A；S06 文首 2026-12-08 B50b1 节「Q864 永久丢弃确认里的对应实物项复用同一水况／食材摘要，外层仍按原逐件清单格式」）：
+        // 锅的逐件括注接水况与食材槽「（净水500毫升 · 食材1/2）」（金属锅食材槽 2，data/config containers.pot.foodSlots），原「金属锅×1」无括注
+        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1（净水500毫升 · 食材1/2）。", "包含：净水500毫升、生肉×1（新鲜度100%）。", "丢弃后无法找回。" }));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
         var ground = s.Items.Count(i => i.Owner == s.Ground);
         Assert.That(E.Discard(s, new DiscardRequest { Target = t, Count = 1, Stamp = p.Stamp }).Ok, Is.True);
         Assert.That(s.Items.Any(i => i.InstanceId == pot.InstanceId || i.Owner == ItemInstance.ContainerOwner(pot.InstanceId)), Is.False, "父与内容都没了，无孤儿子物");
         Assert.That(E.CarriedGrams(s), Is.EqualTo(grams - potGrams), "只扣一次（锅含内容的重量）");
         Assert.That(s.Items.Count(i => i.Owner == s.Ground), Is.EqualTo(ground), "不落地");
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：金属锅×1。同时丢弃：净水500毫升、生肉×1（新鲜度100%）。"));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：金属锅×1（净水500毫升 · 食材1/2）。同时丢弃：净水500毫升、生肉×1（新鲜度100%）。"));   // B50b1 改期望：同上（Q1196 A）   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
     }
 
     /// <summary>PD-A04 对照：空锅不造「包含」行。</summary>
@@ -586,7 +588,8 @@ public class B53aTests : TestBase
     {
         var s = New();
         var pot = Give(s, "pot", ItemInstance.Carried);
-        Assert.That(E.DiscardPreview(s, DiscardTarget.Instance(pot.InstanceId), 1, false, out _)!.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1。", "丢弃后无法找回。" }));
+        // B50b1 改期望（02 Q1196 A 丢弃清单复用锅摘要）：原「金属锅×1」；空锅沿锅不在火上的原用语「空锅」（ContentStatus），食材槽 0/2（data/config containers.pot.foodSlots）；仍无「包含」行
+        Assert.That(E.DiscardPreview(s, DiscardTarget.Instance(pot.InstanceId), 1, false, out _)!.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1（空锅 · 食材0/2）。", "丢弃后无法找回。" }));
     }
 
     /// <summary>PD-A06：部分腐败物堆删除后剩余数量与已知来源账准确（账不超过剩余份数）。</summary>
@@ -1205,11 +1208,13 @@ public class B53aTests : TestBase
         var c = Canteen(s, 750);
         var t = DiscardTarget.Instance(c.InstanceId);
         var p = E.DiscardPreview(s, t, 1, false, out _)!;
-        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：分量水壶×1。", "包含：净水750毫升。", "丢弃后无法找回。" }));
+        // B50b1 改期望（02 Q1196 A「水壶用它的原水况摘要」，丢弃清单复用同一摘要）：壶的逐件括注接原水况「{水名} {毫升}/{容量}毫升」（分量水壶容量 2000，data/config），原无括注
+        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：分量水壶×1（净水 750/2000毫升）。", "包含：净水750毫升。", "丢弃后无法找回。" }));
         Assert.That(E.Discard(s, new DiscardRequest { Target = t, Count = 1, Stamp = p.Stamp }).Ok, Is.True);
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：分量水壶×1。同时丢弃：净水750毫升。"));
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：分量水壶×1（净水 750/2000毫升）。同时丢弃：净水750毫升。"));
         var empty = Canteen(s, 0);
-        Assert.That(E.DiscardPreview(s, DiscardTarget.Instance(empty.InstanceId), 1, false, out _)!.Lines, Is.EqualTo(new[] { "永久丢弃：分量水壶×1。", "丢弃后无法找回。" }));
+        // B50b1 改期望：同上，空壶沿原水况「空 0/{容量}毫升」；仍无「包含」行
+        Assert.That(E.DiscardPreview(s, DiscardTarget.Instance(empty.InstanceId), 1, false, out _)!.Lines, Is.EqualTo(new[] { "永久丢弃：分量水壶×1（空 0/2000毫升）。", "丢弃后无法找回。" }));
     }
 
     /// <summary>

@@ -66,14 +66,21 @@ namespace Survival.Core.Engine
         public string? BatchKey { get; set; }
         /// <summary>Instance：那一件；PotWater：锅；CanteenWater：水壶。</summary>
         public int? InstanceId { get; set; }
+        /// <summary>
+        /// B50b1（S06 Q1195）：柜子组行的整组范围——卡侧按 <see cref="GameEngine.CabinetSideOf"/> 认（同品阶修补包满包与用过的包同组），不按卡片的 pu&lt;实例号&gt; 侧。
+        /// </summary>
+        public bool CabinetSide { get; set; }
 
         public static DiscardTarget Group(string owner, string itemId, string? side, string? batchKey = null) =>
             new DiscardTarget { Kind = DiscardKind.Group, Owner = owner, ItemId = itemId, Side = side, BatchKey = batchKey };
+        /// <summary>B50b1：柜子组行「丢弃」的整组目标（Q858 未手选＝同 owner／物品／柜子归组卡侧整组）。</summary>
+        public static DiscardTarget CabinetGroup(string owner, string itemId, string? side) =>
+            new DiscardTarget { Kind = DiscardKind.Group, Owner = owner, ItemId = itemId, Side = side, CabinetSide = true };
         public static DiscardTarget Instance(int instanceId) => new DiscardTarget { Kind = DiscardKind.Instance, InstanceId = instanceId };
         public static DiscardTarget PotWater(int potInstanceId, string liquidId) => new DiscardTarget { Kind = DiscardKind.PotWater, InstanceId = potInstanceId, ItemId = liquidId };
         public static DiscardTarget CanteenWater(int canteenInstanceId) => new DiscardTarget { Kind = DiscardKind.CanteenWater, InstanceId = canteenInstanceId };
 
-        public string Key => $"{Kind}|{Owner}|{ItemId}|{Side}|{BatchKey}|{InstanceId}";
+        public string Key => $"{Kind}|{Owner}|{ItemId}|{Side}|{BatchKey}|{InstanceId}" + (CabinetSide ? "|cab" : "");
         public bool IsWater => Kind == DiscardKind.PotWater || Kind == DiscardKind.CanteenWater;
     }
 
@@ -239,7 +246,7 @@ namespace Survival.Core.Engine
                 q = t.InstanceId is int id && FindItem(s, id) is ItemInstance one ? new[] { one } : Array.Empty<ItemInstance>();
             else
             {
-                q = s.Items.Where(i => i.Owner == t.Owner && i.ItemId == t.ItemId && CardSideOf(i) == t.Side);
+                q = s.Items.Where(i => i.Owner == t.Owner && i.ItemId == t.ItemId && (t.CabinetSide ? CabinetSideOf(i) : CardSideOf(i)) == t.Side);
                 if (t.BatchKey != null) q = q.Where(i => DiscardBatchKeyOf(i) == t.BatchKey);
             }
             return q.OrderBy(i => i.ExpiresAt ?? int.MaxValue).ThenBy(QualityRank).ThenBy(i => i.InstanceId).ToList();
@@ -259,7 +266,9 @@ namespace Survival.Core.Engine
             var v = new DiscardView();
             var scope = DiscardScope(s, t);
             v.Total = scope.Sum(i => i.Count);
-            v.Name = scope.Count > 0 ? InstanceName(scope[0]) : t.Kind == DiscardKind.Group && _items.ContainsKey(t.ItemId) ? ItemName(t.ItemId) : "";
+            // B50b1（Q1197 A）：柜子组行按组名（水瓶组「水瓶」，不取首件三态名）
+            v.Name = t.CabinetSide && _items.ContainsKey(t.ItemId) ? CabinetGroupName(t.ItemId, t.Side)
+                : scope.Count > 0 ? InstanceName(scope[0]) : t.Kind == DiscardKind.Group && _items.ContainsKey(t.ItemId) ? ItemName(t.ItemId) : "";
             var lockWhy = DiscardInputLock(s);
             var legal = DiscardLegal(s, scope);
             if (lockWhy != null) v.Reasons.Add(lockWhy);
@@ -356,15 +365,15 @@ namespace Survival.Core.Engine
         /// </summary>
         private static string DiscardShelfKey(ItemInstance i) => $"{i.ExpiresAt}|{i.ShelfPausedMinutes}";
 
-        /// <summary>独立件的状态摘要（Q762 A：非白品质公开名＋原一行适用的耐久／弹仓／保质；白色省略）；没有可写的为空串。</summary>
+        /// <summary>
+        /// 独立件的状态摘要括注（Q762 A：非白品质公开名＋原一行适用状态；白色省略）；没有可写的为空串。
+        /// B50b1（S06 Q1196 A「Q864 永久丢弃确认里的对应实物项复用同一水况／食材摘要，外层仍按原逐件清单格式」）：括注里复用柜子「当前：」同一摘要
+        /// <see cref="InstanceSummary"/>，锅接水况与食材槽、水壶接原水况、水瓶接毫升（原只写品质、耐久、弹仓、新鲜度）。
+        /// </summary>
         private string DiscardPieceNote(GameState s, ItemInstance i)
         {
-            var parts = new List<string>();
-            if (_items.TryGetValue(i.ItemId, out var cfg) && cfg.IsEquipment && (i.Quality ?? "white") != "white") parts.Add(QualityName(i));
-            if (i.Durability.HasValue && i.MaxDurability.HasValue) parts.Add(i.Durability.Value <= 0 ? "已损坏" : $"耐久{DurabilityText(i)}");
-            if (i.LoadedAmmoId != null) parts.Add($"弹{i.LoadedAmmo}");
-            if (FreshnessPercent(s, i) is int fp) parts.Add(FreshnessText(fp));   // B58（Q1000）：取代「保质至{截止}」
-            return parts.Count == 0 ? "" : $"（{string.Join(" · ", parts)}）";
+            var sum = InstanceSummary(s, i);
+            return sum.Length == 0 ? "" : $"（{sum}）";
         }
 
         /// <summary>一项的显示文字（数量 n 为本次真实份数）。</summary>

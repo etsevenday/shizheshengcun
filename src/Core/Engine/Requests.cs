@@ -257,6 +257,11 @@ namespace Survival.Core.Engine
         public string? SupplyKey { get; set; }
         /// <summary>B61a2b 净水片：勾选的脏水容器实例（Q1136）。</summary>
         public List<int> ContainerIds { get; set; } = new List<int>();
+        /// <summary>
+        /// B50b1（S06 Q757「具体单件草稿绑定稳定ID……计划失效“物品已变，请重选。”」）：柜子组级存取时玩家看到的独立件计划快照（<see cref="CabinetPlanView.Stamp"/>）；
+        /// 提交重算不同整次拒绝。null 不比对（按份物沿 Q606 实时重配）。
+        /// </summary>
+        public string? PlanStamp { get; set; }
 
         /// <summary>B57b（S09 Q935、Q987）：材料卡拖到灰工地卡投 count 份（只取这一张卡；可堆叠卡另经 AsGroup 按同组配批）。</summary>
         public static InstantRequest SiteInvest(int headInstanceId, int siteId, int count) =>
@@ -321,6 +326,12 @@ namespace Survival.Core.Engine
         /// <summary>B17 安全屋柜子：柜子 → 随身（zone 为空或 carried）或屋内地面（zone = 屋内地面 owner）。</summary>
         public static InstantRequest TakeCabinet(int instanceId, int count = 1, string? zone = null) =>
             new InstantRequest { Kind = InstantKind.TakeCabinet, InstanceId = instanceId, Count = count, Zone = zone ?? "" };
+        /// <summary>B50b1（S06 Q670、Q757）：随身／屋内地面某组（owner＋物品＋柜子归组卡侧）取前 count 份／件放进柜子；stamp 为独立件计划快照。</summary>
+        public static InstantRequest StoreCabinetGroup(string owner, string itemId, string? side, int count, string? stamp = null) =>
+            new InstantRequest { Kind = InstantKind.StoreCabinet, Count = count, Group = true, GroupOwner = owner, GroupItemId = itemId, GroupSide = side, PlanStamp = stamp };
+        /// <summary>B50b1（S06 Q670、Q757、Q1195）：柜内某组取前 count 份／件到随身（zone 空或 carried）或屋内地面（zone＝屋内地面 owner）。</summary>
+        public static InstantRequest TakeCabinetGroup(string owner, string itemId, string? side, int count, string? zone, string? stamp = null) =>
+            new InstantRequest { Kind = InstantKind.TakeCabinet, Count = count, Zone = zone ?? "", Group = true, GroupOwner = owner, GroupItemId = itemId, GroupSide = side, PlanStamp = stamp };
         /// <summary>
         /// B51c2b（S11 §Q870 B、§Q925 B）：从晾制位／陶窑净水台批内取出这一张设施物品卡的 count 份到随身或当前地面（卡片箭头、数量取出、拖出同一事务）。
         /// stamp 为按下／打开数量窗时的 <see cref="GameEngine.FacilityItemStamp"/>（设施位／批与卡实例），放在 CardKey。

@@ -46,7 +46,8 @@ public class B17StorageTests : TestBase
         var extra = E.CreateItems(s, "wood", 1, ItemInstance.Carried).Single();
         var r = E.DoInstant(s, InstantRequest.StoreCabinet(extra.InstanceId, 1));
         Assert.That(r.Ok, Is.False);
-        Assert.That(r.Reason, Does.Contain("柜子已满"));
+        // B50b1 改期望（S06 Q718 定稿／逐字稿 Q711—Q719 表「柜子放不下一份」，取代原「柜子已满（…），放不下…」）：一份都放不下写「柜子放不下{物名}（{柜内重量}/{容量}公斤）。」
+        Assert.That(r.Reason, Is.EqualTo("柜子放不下木材（200.00/200.00公斤）。"));
         Assert.That(extra.Owner, Is.EqualTo(ItemInstance.Carried), "失败不改 owner");
 
         // 角色 29.9kg：取 1 份石块（0.5kg）超 30kg 整次拒绝，不自动塞给队友

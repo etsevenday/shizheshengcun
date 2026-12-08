@@ -320,10 +320,12 @@ public class B53bTests : BattleTestBase
         var t = DiscardTarget.Group(s.Ground, "pot", null);
         var p = E.DiscardPreview(s, t, 0, true, out _)!;
         // 水在前（按首次出现：净水、脏水），其余内容按 §Q864 逐批格式在后
-        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1、金属锅×1。", "包含：净水1000毫升、脏水1000毫升、生肉×1（新鲜度100%）。", Irreversible }));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
+        // B50b1 改期望（02 Q1196 A：丢弃清单逐件项复用锅摘要「{水况} · 食材{n}/{槽}」，外层逐件格式不变；金属锅食材槽 2，data/config）：原「金属锅×1、金属锅×1」。
+        // 第二口锅是本测试造的净水脏水同锅（正式流程同锅只一种水），水况沿原 PotLabel 口径取首个水种、合计毫升
+        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1（净水500毫升 · 食材1/2）、金属锅×1（脏水1500毫升 · 食材0/2）。", "包含：净水1000毫升、脏水1000毫升、生肉×1（新鲜度100%）。", Irreversible }));   // B58 改期望（S06 Q1000：确认清单与成功日志带期限项改显示当次新鲜度「（新鲜度{n}%）」，取代「（保质至{截止}）」；截止＝生成分钟＋完整保鲜（或更晚，按 0%～100% 封顶）→ 100%；两批同为 100% 仍按原精度分行，B53B-Q1000-04）
         Assert.That(p.Lines.Count(l => l.StartsWith("包含：")), Is.EqualTo(1), "不按第几口分行");
         Assert.That(E.Discard(s, new DiscardRequest { Target = t, All = true, Stamp = p.Stamp }).Ok, Is.True);
-        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：金属锅×1、金属锅×1。" + p.Lines[1].Replace("包含：", "同时丢弃：")));
+        Assert.That(s.Log.Last().Text, Is.EqualTo("已永久丢弃：金属锅×1（净水500毫升 · 食材1/2）、金属锅×1（脏水1500毫升 · 食材0/2）。" + p.Lines[1].Replace("包含：", "同时丢弃：")));   // B50b1 改期望：同上（Q1196 A）
         Assert.That(s.Items.Where(i => i.Owner == s.Ground).Sum(i => E.ItemGrams(s, i)), Is.EqualTo(grams - both), "只扣一次");
         Assert.That(s.Items.Any(i => i.Owner == ItemInstance.ContainerOwner(a.InstanceId) || i.Owner == ItemInstance.ContainerOwner(b.InstanceId)), Is.False);
     }
@@ -338,12 +340,13 @@ public class B53bTests : BattleTestBase
         Give(s, "pot", s.Ground);
         var t = DiscardTarget.Group(s.Ground, "pot", null);
         var p = E.DiscardPreview(s, t, 0, true, out _)!;
-        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1、金属锅×1。", Irreversible }));
-        Assert.That(p.ResultText, Is.EqualTo("已永久丢弃：金属锅×1、金属锅×1。"));
+        // B50b1 改期望（02 Q1196 A：丢弃清单逐件项复用锅摘要；空锅沿原「空锅」用语，金属锅食材槽 2，data/config）：原「金属锅×1、金属锅×1」；全空仍省「包含」
+        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1（空锅 · 食材0/2）、金属锅×1（空锅 · 食材0/2）。", Irreversible }));
+        Assert.That(p.ResultText, Is.EqualTo("已永久丢弃：金属锅×1（空锅 · 食材0/2）、金属锅×1（空锅 · 食材0/2）。"));
         var full = s.Items.Where(i => i.Owner == s.Ground && i.ItemId == "pot").OrderBy(i => i.InstanceId).Last();
         Give(s, "dirty_water", ItemInstance.ContainerOwner(full.InstanceId), 5);   // B56：每份100毫升，×5 保持原 500 毫升
         p = E.DiscardPreview(s, t, 0, true, out _)!;
-        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1、金属锅×1。", "包含：脏水500毫升。", Irreversible }));
+        Assert.That(p.Lines, Is.EqualTo(new[] { "永久丢弃：金属锅×1（空锅 · 食材0/2）、金属锅×1（脏水500毫升 · 食材0/2）。", "包含：脏水500毫升。", Irreversible }));   // B50b1 改期望：同上
     }
 
     // ───────────── §Q866 B：命中的真实原因全列 ─────────────
@@ -497,11 +500,8 @@ public class B53bTests : BattleTestBase
         Assert.That(mate, Does.Contain("<DiscardPanel Target=\"@dt\" Host=\"@DiscardHost.Party\" HideButton=\"true\" />"));
         Assert.That(party, Does.Contain("G.OpenListDiscard(t, DiscardHost.Party)"));
 
-        var sh = Web("Components", "SafehouseOverlay.razor");
-        var inCab = Section(sh, "@foreach (var it in items)", "@if (items.Count == 0)");
-        Assert.That(inCab, Does.Contain("G.OpenListDiscard(dt, DiscardHost.Cabinet)"));
-        Assert.That(inCab, Does.Contain("<DiscardPanel Target=\"@dt\" Host=\"@DiscardHost.Cabinet\" HideButton=\"true\" />"));
-        Assert.That(Section(sh, "@foreach (var it in mine)", "@if (mine.Count == 0)"), Does.Not.Contain("Discard"), "随身与屋内地面已有右栏入口");
+        // B50b1 改（测试规则第 8 条；S06 文首 2026-12-08 B50b1 节、Q670／Q757 柜子改按组）：柜子面板重写为组行（CabinetGroupRow），柜内组行与展开独立件行末「丢弃」、
+        // 随身与屋内地面无「丢弃」改由 bUnit B50b1CabinetUiTests.Q857_CabinetGroupDiscard_RowEnd_OnlyInCabinet 断言渲染结果，这里不再读 SafehouseOverlay 源码
 
         var seal = Web("Components", "ExpeditionSeal.razor");
         var sealedRows = Section(seal, "@foreach (var r in v.Sealed)", "@if (v.Elsewhere.Count > 0)");

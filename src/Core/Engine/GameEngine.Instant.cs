@@ -158,9 +158,9 @@ namespace Survival.Core.Engine
                 case InstantKind.LoadPotRecipe:
                     return LoadPotRecipe(s, r.CardKey, r.TargetInstanceId, r.UseCompanions, r.SupplyKey);
                 case InstantKind.StoreCabinet:
-                    return StoreInCabinet(s, r);
+                    return r.Group ? CabinetGroupTransfer(s, r, true) : StoreInCabinet(s, r);   // B50b1：组级数量 N（Q757）；单件路径保留（Q848 平铺件、展开成员）
                 case InstantKind.TakeCabinet:
-                    return TakeFromCabinet(s, r);
+                    return r.Group ? CabinetGroupTransfer(s, r, false) : TakeFromCabinet(s, r);
                 case InstantKind.MoveToPot:
                     return MoveToPot(s, r);
             }

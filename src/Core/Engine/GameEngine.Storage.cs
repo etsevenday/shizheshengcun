@@ -52,7 +52,8 @@ namespace Survival.Core.Engine
             var unit = inst.Count > 0 ? ItemGrams(s, inst) / inst.Count : 0;
             var room = CabinetCapacityGrams - CabinetGrams(s, s.CurrentLocation);
             var max = unit <= 0 ? inst.Count : System.Math.Min(inst.Count, room / unit);
-            if (max <= 0) reason = $"柜子已满（{Fmt.Kg(CabinetGrams(s, s.CurrentLocation))}/{Fmt.Kg(CabinetCapacityGrams)}），放不下{ItemName(inst.ItemId)}";
+            // B50b1（S06 Q718 定稿，取代原「柜子已满（…），放不下…」）：一份都放不下时「柜子放不下{物名}（{柜内重量}/{容量}公斤）。」
+            if (max <= 0) reason = CabinetCopy.NoRoom(InstanceName(inst), CabinetGrams(s, s.CurrentLocation), CabinetCapacityGrams);
             return System.Math.Max(0, max);
         }
 
@@ -75,7 +76,8 @@ namespace Survival.Core.Engine
             if (inst == null) return ActionResult.Fail("物品已不在");
             var max = MaxStoreInCabinet(s, inst, out var why);
             if (r.Count < 1 || r.Count > inst.Count) return ActionResult.Fail(why ?? "数量无效");
-            if (r.Count > max) return ActionResult.Fail(why ?? $"柜子最多还能放{max}份{ItemName(inst.ItemId)}（容量{Fmt.Kg(CabinetCapacityGrams)}）", max);
+            // B50b1（S06 Q718 定稿）：能放 1 份以上但不足所选时「最多还能放{最大值}份／件{物名}（柜子容量{容量}公斤）。」
+            if (r.Count > max) return ActionResult.Fail(why ?? CabinetCopy.SomeRoom(max, InstanceName(inst), CabinetCapacityGrams, CabinetPieces(inst.ItemId)), max);
             var from = inst.IsCarried ? "随身" : "屋内地面";
             var name = ItemName(inst.ItemId);
             MoveItems(s, inst, r.Count, CabinetOwnerOf(s, s.CurrentLocation)!);
