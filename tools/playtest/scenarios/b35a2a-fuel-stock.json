@@ -1,5 +1,5 @@
 {
-  "desc": "B35a2a 设施燃料库存（改动项清单逐条）：陶窑／锻炉场景卡不加燃料行（Q945 A）；工作区左侧「燃料：木炭×n」无预留不写（预留0）、有预留接「（预留n）」（Q799、Q1017 A）；原料够燃料不够时「燃料不足，先添加木炭。」拦投料／开工、包里地上的炭不算（Q799、Q940 A）；材料表只列原料、无分账条（Q905 B）；「添加燃料」数量窗标题「添加燃料 · 木炭」、默认1、「最多 n」、确认键「确认{n}」、超量不收、取消不动东西，0 分钟 0 体力（Q941 A、Q938 B）；拖木炭到陶窑／公共锻炉卡高亮并提示、Shift 与普通松手都先开数量窗（Q995 A、Q941 A）；无木炭「无木炭。」（Q942 B）；陶窑取出／全部取出燃料留本座只解预留（Q906 B、Q921）；读档后库存保留；锻炉来源侧页「锻炉每份配方另需木炭1」（Q944 A）；锻炉开工预留1、行动中按钮置灰「行动进行中，暂不能整理物品」、完成核销（Q938 B、Q799）；帮助手工制作燃料句（Q943 C）；h03 公共锻炉本座库存离开再来、存读档保留（Q992 A）。末步按合同 b35a2-q993-q995-companion-fuel-copy.json fuelDropHint 断言拖动提示全句。来源：doc/开发记录/B35a2a 设施燃料库存.md（改动项清单）",
+  "desc": "B35a2a 设施燃料库存（改动项清单逐条）：陶窑／锻炉场景卡不加燃料行（Q945 A）；工作区左侧「燃料：木炭×n」无预留不写（预留0）、有预留接「（预留n）」（Q799、Q1017 A）；原料够燃料不够时「燃料不足，先添加木炭。」拦投料／开工、包里地上的炭不算（Q799、Q940 A）；材料表只列原料、无分账条（Q905 B）；「添加燃料」数量窗标题「添加燃料 · 木炭」、默认1、「最多 n」、确认键「确认{n}」、超量不收、取消不动东西，0 分钟 0 体力（Q941 A、Q938 B）；拖木炭到陶窑／公共锻炉卡高亮并提示、Shift 与普通松手都先开数量窗（Q995 A、Q941 A）；无木炭「无木炭。」（Q942 B）；陶窑取出／全部取出燃料留本座只解预留（Q906 B、Q921）；读档后库存保留；锻炉来源侧页「锻炉每份配方另需木炭1」（Q944 A）；锻炉开工预留1、行动中按钮置灰「行动进行中，暂不能整理物品」、完成核销（Q938 B、Q799）；帮助手工制作燃料句（Q943 C）；h03 公共锻炉本座库存离开再来、存读档保留（Q992 A）。末步按合同 b35a2-q993-q995-companion-fuel-copy.json fuelDropHint 断言拖动提示全句（B64b1 起整句在右栏 drag-hover-label，拖动卡面写「添燃料」：S07 D11、02 Q1069 A、开发记录 B64b1.6）。来源：doc/开发记录/B35a2a 设施燃料库存.md（改动项清单）",
   "batch": "B35a2a",
   "fixture": "stations-built",
   "watch": ["pt=station-fuel-add", "pt=fuel-qty-title"],
@@ -57,7 +57,7 @@
     { "key": "Escape" },
 
     { "note": "Q995 A／Q941 A：把木炭拖到陶窑卡——提示「添加燃料 · 木炭」，Shift 松手也不跳过数量窗；普通松手同样先开窗" },
-    { "drag": "pt=shelf-ground >> pt=card-charcoal", "to": "#fac-kiln", "shift": true, "holdEval": "(t => (sessionStorage.setItem('ptKilnHint', t), sessionStorage.setItem('ptKilnKey', String(!!document.querySelector('.drag-ghost .dg-key:not([hidden])'))), JSON.stringify([!!document.querySelector('[data-drop=\"fac:kiln\"].drop-hover'), t.startsWith('添加燃料 · 木炭')])))(((document.querySelector('.dg-label') || {}).textContent || '').trim())", "holdEquals": "[true,true]", "label": "Shift 拖木炭到陶窑卡：陶窑卡高亮、提示以「添加燃料 · 木炭」开头（全句在末步按 Q995 合同断言）", "checks": false },
+    { "drag": "pt=shelf-ground >> pt=card-charcoal", "to": "#fac-kiln", "shift": true, "holdEval": "((t, a) => (sessionStorage.setItem('ptKilnHint', t), sessionStorage.setItem('ptKilnAct', a), sessionStorage.setItem('ptKilnKey', String(!!document.querySelector('.drag-ghost .dg-key:not([hidden])'))), JSON.stringify([!!document.querySelector('[data-drop=\"fac:kiln\"].drop-hover'), t.startsWith('添加燃料 · 木炭'), a])))(((document.querySelector('[data-pt=drag-hover-label] h2') || {}).textContent || '').trim(), ((document.querySelector('.dg-label') || {}).textContent || '').trim())", "holdEquals": "[true,true,\"添燃料\"]", "label": "Shift 拖木炭到陶窑卡：陶窑卡高亮；B64b1 起原提示「添加燃料 · 木炭」移到右栏悬停预估（02 Q1069 A），拖动卡面写短动作「添燃料」（S07 D11、B64b1.6 暂用；全句在末步按 Q995 合同断言）", "checks": false },
     { "expect": "pt=fuel-qty-title", "textIs": "添加燃料 · 木炭", "label": "Shift 不跳过数量窗", "checks": false },
     { "expect": ".modal >> .small", "textIs": "最多 1", "label": "拖卡只取这张卡（地面木炭1）", "checks": false },
     { "expect": ".modal >> .primary", "text": "确认1", "checks": false },
@@ -179,7 +179,7 @@
     { "click": "text=锻炉钢材3份原料", "label": "开发入口：铁矿料×9、木炭×6 放营区工坊地面" },
     { "eval": "[...document.querySelectorAll('.k2-fac')].some(e => e.querySelector('.k2-name')?.textContent === '营区工坊锻炉' && e.querySelector('.k2-sub')?.textContent !== '未开放')", "label": "公共锻炉已开放" },
     { "expectNoText": ["燃料"], "in": "[data-drop=\"fac:public:h03_workshop:forge\"]", "label": "Q945 A：公共锻炉卡也不加燃料行" },
-    { "drag": "pt=shelf-ground >> pt=card-charcoal", "to": "[data-drop=\"fac:public:h03_workshop:forge\"]", "holdEval": "(t => (sessionStorage.setItem('ptPubHint', t), JSON.stringify([!!document.querySelector('[data-drop=\"fac:public:h03_workshop:forge\"].drop-hover'), t.startsWith('添加燃料 · 木炭')])))(((document.querySelector('.dg-label') || {}).textContent || '').trim())", "holdEquals": "[true,true]", "label": "Q995 A：拖木炭到公共锻炉卡（高亮、提示）", "checks": false },
+    { "drag": "pt=shelf-ground >> pt=card-charcoal", "to": "[data-drop=\"fac:public:h03_workshop:forge\"]", "holdEval": "((t, a) => (sessionStorage.setItem('ptPubHint', t), sessionStorage.setItem('ptPubAct', a), JSON.stringify([!!document.querySelector('[data-drop=\"fac:public:h03_workshop:forge\"].drop-hover'), t.startsWith('添加燃料 · 木炭'), a])))(((document.querySelector('[data-pt=drag-hover-label] h2') || {}).textContent || '').trim(), ((document.querySelector('.dg-label') || {}).textContent || '').trim())", "holdEquals": "[true,true,\"添燃料\"]", "label": "Q995 A：拖木炭到公共锻炉卡（高亮、提示）；B64b1 提示整句在右栏（02 Q1069 A），拖动卡面「添燃料」（S07 D11）", "checks": false },
     { "expect": "pt=fuel-qty-title", "textIs": "添加燃料 · 木炭", "checks": false },
     { "expect": ".modal >> .small", "textIs": "最多 6", "checks": false },
     { "click": ".modal >> [aria-label=增加]", "checks": false },
@@ -213,6 +213,7 @@
 
     { "note": "Q995-01 合同 fuelDropHint「添加燃料 · {燃料名}」：拖到陶窑与公共锻炉卡的提示全句（放最后，失败不挡前面各步）" },
     { "eval": "'拖影「选数量 Shift」键帽显示：' + sessionStorage.getItem('ptKilnKey')", "noAssert": true, "label": "（记录）拖燃料到陶窑卡时拖影是否显示「选数量 Shift」键帽" },
-    { "eval": "JSON.stringify([sessionStorage.getItem('ptKilnHint'), sessionStorage.getItem('ptPubHint')])", "equals": "[\"添加燃料 · 木炭\",\"添加燃料 · 木炭\"]", "label": "Q995 A：拖燃料到设施卡的提示是「添加燃料 · 木炭」（Shift 不跳过数量窗，提示不应再教 Shift）" }
+    { "eval": "JSON.stringify([sessionStorage.getItem('ptKilnHint'), sessionStorage.getItem('ptPubHint')])", "equals": "[\"添加燃料 · 木炭\",\"添加燃料 · 木炭\"]", "label": "Q995 A：拖燃料到设施卡的提示是「添加燃料 · 木炭」（Shift 不跳过数量窗，提示不应再教 Shift）；B64b1 起这句在右栏 drag-hover-label（02 Q1069 A）" },
+    { "eval": "JSON.stringify([sessionStorage.getItem('ptKilnAct'), sessionStorage.getItem('ptPubAct')])", "equals": "[\"添燃料\",\"添燃料\"]", "label": "B64b1 S07 D11：拖燃料到陶窑／公共锻炉卡，拖动卡面短动作「添燃料」（开发记录 B64b1.6 暂用）" }
   ]
 }

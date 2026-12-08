@@ -1,5 +1,5 @@
 {
-  "desc": "B50b2 地面牌组（discard-kit：地面野果临期3＋新鲜5两批、金属锅、两只水瓶；随身金属锅）。覆盖：S14 Q717 地面默认收叠、正面＋后层卡边、「牌组 · {张数}张」「展开」「堆叠」、读屏名「展开{物名}（{张数}张）」「堆叠同组{物名}（{张数}张）」与 aria-expanded、收展只改视图（0 分钟、不写日志、不选卡）、焦点回同组开关、随身无开关（Q717-A03）、读档回收叠；Q759 按份物一真实批次一成员、Q759-A02 单成员无开关；Q855 正面「×{总数}」、展开成员各报自己的数量；Q1000 收叠正面悬停「· {n}批」、成员不接批数；S06 Q1199 展开后点中新鲜批再丢弃只看该批（总数、确认清单、全部丢弃），吃、拖取、卡角箭头仍从临期批取，收起清手选；S07／S14 Q1200 收叠牌组整组拖动、展开后拖任一成员整组移动、收叠锚在手排最靠前成员处；开发假设 5 锅牌组展开／堆叠在锅卡下沿。来源：doc/开发记录/B50b2 地面与清单箱栏牌组.md（B50b2.3、B50b2.5）；S06／S07／S14 文首 2026-12-08 节。未覆盖：Q855「（预留n）」（预留只在行动进行中出现，见 bUnit Q855_A01）。",
+  "desc": "B50b2 地面牌组（discard-kit：地面野果临期3＋新鲜5两批、金属锅、两只水瓶；随身金属锅）。覆盖：S14 Q717 地面默认收叠、正面＋后层卡边、「牌组 · {张数}张」「展开」「堆叠」、读屏名「展开{物名}（{张数}张）」「堆叠同组{物名}（{张数}张）」与 aria-expanded、收展只改视图（0 分钟、不写日志、不选卡）、焦点回同组开关、随身无开关（Q717-A03）、读档回收叠；Q759 按份物一真实批次一成员、Q759-A02 单成员无开关；Q855 正面「×{总数}」、展开成员各报自己的数量；Q1000 收叠正面悬停「· {n}批」、成员不接批数；S06 Q1199 展开后点中新鲜批再丢弃只看该批（总数、确认清单、全部丢弃），吃、拖取、卡角箭头仍从临期批取，收起清手选；S07／S14 Q1200 收叠牌组整组拖动、展开后拖任一成员整组移动、收叠锚在手排最靠前成员处（B64b1 起插入线拖动卡面「调整位置」，S07 D11）；开发假设 5 锅牌组展开／堆叠在锅卡下沿。来源：doc/开发记录/B50b2 地面与清单箱栏牌组.md（B50b2.3、B50b2.5）；S06／S07／S14 文首 2026-12-08 节。未覆盖：Q855「（预留n）」（预留只在行动进行中出现，见 bUnit Q855_A01）。",
   "batch": "B50b2",
   "fixture": "discard-kit",
   "watch": ["pt=discard-sub", "pt=discard-confirm"],
@@ -86,7 +86,7 @@
     { "loadSave": "discard-kit" },
     { "use": "continue" },
     { "eval": "[...document.querySelectorAll('[data-pt=shelf-ground] [data-card]')].map(c => c.dataset.card.split('|')[1]).join(',')", "equals": "canned_food,berry,wood,fiber,stone,cloth,pot,water_bottle", "label": "起点顺序" },
-    { "drag": "[data-pt=ground-deck][data-deck*=berry] >> pt=card-berry", "to": "pt=shelf-ground >> pt=card-stone", "toAt": [0.9, 0.5], "holdEval": "(document.querySelector('.dg-label') || {}).textContent", "holdEquals": "调整顺序", "label": "拖收叠野果牌组到石块右侧（插入线）" },
+    { "drag": "[data-pt=ground-deck][data-deck*=berry] >> pt=card-berry", "to": "pt=shelf-ground >> pt=card-stone", "toAt": [0.9, 0.5], "holdEval": "(document.querySelector('.dg-label') || {}).textContent + '|' + !!document.querySelector('[data-pt=drag-hover-label]')", "holdEquals": "调整位置|false", "label": "拖收叠野果牌组到石块右侧（插入线）；B64b1 S07 D11：同区插入线拖动卡面写「调整位置」（原「调整顺序」），同区调整不占右栏（开发记录 B64b1.4 假设 2）" },
     { "eval": "[...document.querySelectorAll('[data-pt=shelf-ground] [data-card]')].map(c => c.dataset.card.split('|')[1]).join(',')", "equals": "canned_food,wood,fiber,stone,berry,cloth,pot,water_bottle", "timeout": 2000, "label": "Q1200：整组移动，其余组相对位置不变" },
     { "click": "[data-pt=ground-deck][data-deck*=berry] >> pt=deck-expand" },
     { "drag": "[data-pt=ground-deck][data-deck*=berry] >> pt=card-berry", "nth": 1, "to": "pt=shelf-ground >> pt=card-canned_food", "toAt": [0.1, 0.5], "label": "展开后拖第二批到罐头左侧" },
