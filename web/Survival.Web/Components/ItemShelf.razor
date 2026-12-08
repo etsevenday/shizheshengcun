@@ -328,7 +328,7 @@
                     <div class="k2-name-row"><b class="k2-name">@name</b></div>
                     <div class="k2-sub" data-pt="bookmark-ghost-tag">@BookmarkCopy.Tag(slot)</div>
                 </div>
-                <button type="button" class="bm-ghost-remove" data-pt="bookmark-ghost-remove" @onclick="() => G.RemoveBookmark(slot)" @onclick:stopPropagation="true">@BookmarkCopy.Remove</button>
+                <button type="button" class="bm-ghost-remove" data-pt="bookmark-ghost-remove" @onclick="() => G.RemoveBookmark(slot)" @onclick:stopPropagation="true"><span>@BookmarkCopy.Remove</span></button>
             </div>
         </div>
     };

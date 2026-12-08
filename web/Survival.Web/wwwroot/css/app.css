@@ -2096,20 +2096,35 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
 .section.carried:has(> .shelf-nomatch) { position: relative; }
 .shelf-nomatch { position: absolute; left: 50%; top: 2px; transform: translateX(-50%); z-index: 5; padding: 1px 10px; font-size: var(--fs-aux); color: var(--muted); background: var(--surface); border: 1px dashed #56604f; border-radius: 3px; pointer-events: none; white-space: nowrap; }
 /* ───────────── B63b 地图书签（S14 D9） ───────────── */
-/* 右栏详情「设为书签」「移除书签」与数字层（02 Q1065 A：只列 1—9 键，已占的号键写对象名） */
-.bm-tools { margin: 6px 0 8px; }
-.bm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.bm-tag { font-size: var(--fs-aux); color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; padding: 0 6px; }
-.bm-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
-.bm-key { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+/* 右栏详情（B63b 试玩修复·版面）：表头下一条不换行的细行——「书签{n}」小标签＋「设为书签」「移除书签」两个文字按钮，辅助字号、无底色，
+   不占整宽、不比主按钮醒目，只占一行（约 26px）；数字层（02 Q1065 A：只列 1—9 键，已占的号键写对象名）开着时才在其下展开 */
+.bm-tools { margin: 2px 0 6px; }
+.bm-row { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; white-space: nowrap; min-height: 26px; font-size: var(--fs-aux); }
+.bm-tag { color: var(--accent); border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; line-height: 1.35; flex: 0 0 auto; }
+.bm-link { background: none; border: 0; padding: 3px 0; margin: 0; font: inherit; font-size: var(--fs-aux); color: var(--accent); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; flex: 0 0 auto; }
+.bm-link:hover:not(:disabled), .bm-link:focus-visible { text-decoration-style: solid; }
+.bm-link:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.bm-link[aria-expanded="true"] { text-decoration-style: solid; }
+.bm-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
+/* 号键热区 40px 高（1280×720 触控下限），键帽＋对象名单行省略 */
+.bm-key { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.bm-key .kc { margin: 0; flex: 0 0 auto; }
 .bm-key.taken { border-color: var(--muted); }
 .bm-key.mine { border-color: var(--accent); }
 .bm-key .bm-name { font-size: var(--fs-aux); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 /* 原位灰卡（B63b Q1064）：原物件图片灰化，只表示书签位置；定位时高亮 */
 .bm-ghost { position: relative; filter: grayscale(1); opacity: .62; border-style: dashed; cursor: default; }
 .bm-ghost.bm-located, .bm-ghost:focus-visible { opacity: .9; outline: 2px solid var(--accent); outline-offset: 1px; }
-.bm-ghost .bm-ghost-remove { position: absolute; right: 4px; bottom: 4px; font-size: var(--fs-aux); padding: 0 4px; min-height: 22px; filter: none; }
-/* 底栏书签按钮（键帽＝号码） */
-.bm-bar { display: flex; align-items: center; gap: 4px; }
-.bm-go { min-width: 28px; min-height: 24px; padding: 0 2px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
-.bm-go:disabled { opacity: .45; cursor: default; }
+/* 灰卡「移除书签」（试玩修复 B2）：挪到卡的右上角（图区空白处），不压卡名与「书签{n}」；按钮本身是至少 40×40 的透明热区，可见小框在内层 span */
+.bm-ghost .bm-ghost-remove { position: absolute; top: 0; right: 0; z-index: 2; min-width: 40px; height: 40px; padding: 4px; margin: 0; border: 0; background: none;
+  display: flex; align-items: flex-start; justify-content: flex-end; color: inherit; cursor: pointer; }
+.bm-ghost .bm-ghost-remove > span { font-size: var(--fs-aux); line-height: 1.35; padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); white-space: nowrap; }
+.bm-ghost .bm-ghost-remove:hover > span, .bm-ghost .bm-ghost-remove:focus-visible > span { border-color: var(--accent); color: var(--accent); }
+/* 底栏书签按钮（键帽＝号码）：按钮本身 40×40 透明热区（下沿贴底栏下沿，上沿伸出底栏约 10px 到中栏下方空隙里），可见键帽在内居中于底栏 */
+.bm-bar { display: flex; align-items: flex-end; gap: 0; align-self: stretch; }
+.bm-go { position: relative; z-index: 3; width: 40px; height: 40px; margin-top: calc(var(--foot-h) - 40px); padding: 0 0 calc((var(--foot-h) - 22px) / 2); border: 0; background: transparent; color: inherit; cursor: pointer;
+  display: flex; align-items: flex-end; justify-content: center; }
+.bm-go .bm-cap { margin: 0; min-width: 22px; height: 22px; line-height: 20px; }
+.bm-go:disabled { cursor: default; }
+.bm-go:disabled .bm-cap { opacity: .45; }
+.bm-go:hover:not(:disabled) .bm-cap, .bm-go:focus-visible .bm-cap { background: color-mix(in srgb, currentColor 18%, transparent); }

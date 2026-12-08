@@ -209,10 +209,29 @@ window.survival = {
   // B59a 试玩修复 M1137：把焦点放到选择器找到的第一个元素上（不滚动），找不到不动
   // B63b（S14 D9「在真实本地图将卡滚动到可见并选中该卡」）：书签定位后把卡（或原位灰卡、火堆卡）滚到最近的可见位置并给焦点；不点它、不开操作窗
   revealBookmark: function (sel) {
+    // B63b：书签定位后把卡（或原位灰卡、火堆卡）滚到可见并给焦点，不点它。
+    // 试玩修复 B3：选中卡可能同时弹出操作前引导对白，主界面四行此刻是 inert（焦点给不上）；等对白收起、卡不再 inert 时再给焦点，
+    // 只在那时焦点已丢（落在页面本身）才给，不抢玩家已移走的焦点；新一次定位取代旧的等待，最多等 2 分钟
+    if (window.__survivalBmWait) { clearInterval(window.__survivalBmWait); window.__survivalBmWait = null; }
     var el = sel ? document.querySelector(sel) : null;
     if (!el) return;
     try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* 只影响滚动 */ }
-    if (el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+    function give(x) {
+      // 试玩修复 B1：程序给的焦点不是玩家把焦点移过来，不触发悬停只读查看（survivalPeek 在 focusin 里看这个标记）
+      window.__survivalPeekMute = true;
+      try { if (x.focus) { try { x.focus({ preventScroll: true }); } catch (e) { x.focus(); } } }
+      finally { window.__survivalPeekMute = false; }
+    }
+    if (!el.closest('[inert]')) { give(el); return; }
+    var t0 = Date.now();
+    window.__survivalBmWait = setInterval(function () {
+      var x = document.querySelector(sel);
+      if (!x || Date.now() - t0 > 120000) { clearInterval(window.__survivalBmWait); window.__survivalBmWait = null; return; }
+      if (x.closest('[inert]')) return;
+      clearInterval(window.__survivalBmWait); window.__survivalBmWait = null;
+      var a = document.activeElement;
+      if (!a || a === document.body || !a.isConnected) give(x);
+    }, 100);
   },
   focusQuery: function (sel) {
     var el = sel ? document.querySelector(sel) : null;
@@ -1586,7 +1605,7 @@ window.survivalPeek = (function () {
   function onFocus(ev) {
     var t = ev.target, fv = false;
     try { fv = !!(t && t.matches && t.matches(':focus-visible')); } catch (e) { }
-    if (!fv || busy()) return;
+    if (!fv || busy() || window.__survivalPeekMute) return;
     var el = hotOf(t);
     if (!el) return;
     lastKey = el.getAttribute('data-peek');

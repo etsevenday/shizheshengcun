@@ -100,7 +100,7 @@ node tools/playtest/run.mjs
 | hover | `{"hover": "选择器"}` 或 `[x, y]` | |
 | drag | `{"drag": "选择器", "to": "选择器"}` | 坐标也行；`"shift": true` 按住 Shift 松手（拖放数量框）；`"holdEval": "JS", "holdEquals": 值` 在落点悬停 `hold` 毫秒（默认 200）后、松手前求值并断言（看高亮／禁止标／拖影短句）；起拖后界面会重排，落点在第 4 步和倒数第 2 步（先等 200ms）按当时位置重取，`"noRelocate": true` 关掉；`"steps"`／`"stepMs"` 放慢拖动（默认 12 步×16ms，试贴边自动滚动用 40×25）；`"toAt": [0.5, 0.97]` 落点取 to 元素矩形里的比例位置（贴下沿）；`"dwell": 400` 起拖后先在源卡处停这么久再走（自动滚动要先在滚动区内停满 280ms） |
 | wheel | `{"wheel": "选择器", "dy": 300, "shift": false}` | |
-| key | `{"key": "Escape", "repeat": 1}` | 支持 `ctrl+s` 这类组合 |
+| key | `{"key": "Escape", "repeat": 1}` | 支持 `ctrl+s` 这类组合；小键盘数字写 `Numpad1`…`Numpad9`／`Numpad0`（发出的 key 是数字本身、code 为 NumpadN，B63b） |
 | type | `{"type": "文字"}` | |
 | select | `{"select": "选择器", "value": "h02_square"}` | 下拉框，按 value（找不到再按显示文字） |
 | wait／waitGone | `{"wait": 500}`、`{"wait": "选择器"}`、`{"waitGone": "text=行动进行中", "timeout": 90000}` | 等出现／消失 |

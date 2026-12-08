@@ -15,7 +15,7 @@
             var n = b.Slot;
             var aria = BookmarkCopy.Aria(n, G.E.BookmarkName(G.S, b));
             <button type="button" class="bm-go" data-pt="bookmark-go" data-n="@n" disabled="@(!on)" aria-label="@aria" title="@aria"
-                    aria-keyshortcuts="@n.ToString()" @onclick="() => G.LocateBookmark(n)"><kbd class="kc">@n</kbd></button>
+                    aria-keyshortcuts="@n.ToString()" @onclick="() => G.LocateBookmark(n)"><kbd class="kc bm-cap">@n</kbd></button>
         }
     </div>
 }

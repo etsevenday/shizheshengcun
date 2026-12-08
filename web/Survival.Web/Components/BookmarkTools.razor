@@ -8,14 +8,15 @@
     var open = G.BookmarkPickOpen(PickKey);
     var here = open ? G.E.BookmarksHere(G.S).ToDictionary(b => b.Slot) : null;
 }
+@* B63b 试玩修复（版面）：一条不换行的细行——「书签{n}」小标签＋两个文字按钮，不占整宽、不抢主按钮，只下推一行 *@
 <div class="bm-tools" data-pt="bookmark-tools">
     <div class="bm-row">
         @if (slot is int tagN) { <span class="bm-tag" data-pt="bookmark-tag">@BookmarkCopy.Tag(tagN)</span> }
-        <button type="button" class="tbar-go alt bm-set" data-pt="bookmark-set" disabled="@(Blocked != null)" title="@Blocked" aria-expanded="@(open ? "true" : "false")"
+        <button type="button" class="bm-link bm-set" data-pt="bookmark-set" disabled="@(Blocked != null)" title="@Blocked" aria-expanded="@(open ? "true" : "false")"
                 @onclick="() => G.ToggleBookmarkPick(PickKey, Target)">@BookmarkCopy.Set</button>
         @if (slot is int r)
         {
-            <button type="button" class="tbar-go alt bm-remove" data-pt="bookmark-remove" @onclick="() => G.RemoveBookmark(r)">@BookmarkCopy.Remove</button>
+            <button type="button" class="bm-link bm-remove" data-pt="bookmark-remove" @onclick="() => G.RemoveBookmark(r)">@BookmarkCopy.Remove</button>
         }
     </div>
     @if (Blocked != null) { <div class="ca-note muted" data-pt="bookmark-blocked">@Blocked</div> }

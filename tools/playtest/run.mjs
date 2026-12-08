@@ -329,7 +329,16 @@ class Job {
   waitStat(kind, r) { const s = (this.waits ||= {})[kind] ||= { n: 0, ms: 0, capped: 0 }; s.n++; s.ms += r.ms || 0; if (r.capped) s.capped++; }
   async point(t, nth) { if (Array.isArray(t)) return { x: t[0], y: t[1] }; return this.steadyLocate(t, nth || 0); }
   async key(k) {
-    const parts = k.split('+'); const key = parts.pop(); const mods = parts.reduce((m, p) => m | ({ alt: 1, ctrl: 2, meta: 4, shift: 8 }[p.toLowerCase()] || 0), 0);
+    const parts = k.split('+'); const key0 = parts.pop(); const mods = parts.reduce((m, p) => m | ({ alt: 1, ctrl: 2, meta: 4, shift: 8 }[p.toLowerCase()] || 0), 0);
+    // B63b：小键盘数字 "Numpad1"…"Numpad9"／"Numpad0"——真实按键 key 是数字本身、code 是 NumpadN、虚拟键码 96+N、location 3
+    const np = /^Numpad(\d)$/.exec(key0);
+    if (np) {
+      const d = np[1], ev = { key: d, code: key0, windowsVirtualKeyCode: 96 + Number(d), location: 3, modifiers: mods };
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', ...ev, text: !(mods & 6) ? d : undefined }, this.sid);
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...ev }, this.sid);
+      return;
+    }
+    const key = key0;
     const one = key.length === 1;
     const code = key === ' ' || key === 'Space' ? 'Space' : one ? (/[a-z]/i.test(key) ? 'Key' + key.toUpperCase() : /\d/.test(key) ? 'Digit' + key : key) : key;
     const realKey = key === 'Space' ? ' ' : key;
