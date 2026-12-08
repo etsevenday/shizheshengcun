@@ -240,6 +240,26 @@ public class B64b2DropChoiceUiTests : WebTestBase
         Assert.That(cut.FindAll("[data-pt=drop-choice-opt] .dc-tag").Select(e => e.TextContent.Trim()), Is.EqualTo(new[] { "拾取1生肉到随身", "放下1生肉到地面" }));
     }
 
+    /// <summary>
+    /// 开发入口「B64b2 选择操作试用」（给试玩代理看层的样子）：点两次只登记一条来源——当前地面生肉 4 份，拖到火堆卡面出「选择操作」层、正好两项；
+    /// 配对：点之前同一拖法是「投入加工」。
+    /// </summary>
+    [Test]
+    public void DevKit_RegistersOnce_ShowsChooseLayer()
+    {
+        Clean();
+        E.CreateItems(S, "raw_meat", 1, Here);
+        var dc = new DragController(G);
+        Assert.That(F(Begin(dc, MeatKey, FireKey), FireKey, "act"), Is.EqualTo("投入加工"), "配对：开发入口前");
+        E.DebugDropChoiceKit(S);   // 菜单开发区 data-pt=dev-drop-choice-kit 按钮调的同一方法
+        E.DebugDropChoiceKit(S);
+        Assert.That(Count("raw_meat", Here), Is.EqualTo(5));
+        Assert.That(F(Begin(dc, MeatKey, FireKey), FireKey, "act"), Is.EqualTo("选择操作"));
+        var cut = Ctx.RenderComponent<DropChoice>();
+        cut.InvokeAsync(() => dc.DragDrop(MeatKey, FireKey, 0, false));
+        Assert.That(Options(cut), Is.EqualTo(new[] { "投入加工", "移动" }));
+    }
+
     // ───────────── D25 预计产物（控制器给 drag.js 的 out） ─────────────
 
     /// <summary>

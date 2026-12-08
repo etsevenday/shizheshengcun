@@ -177,6 +177,26 @@ namespace Survival.Core.Engine
             return string.Join(DropProductCopy.Separator, parts);
         }
 
+        /// <summary>
+        /// 开发入口「B64b2 选择操作试用」：只给试玩看通用选择层——本引擎（本页会话，不存档、刷新页面即失效）登记一条测试来源「物品卡拖到火堆卡面时另可拾取到随身」
+        /// （与 S14 D14-01 自动测试同一对），当前地面放生肉 2。不开工、不推进时间。重复点不重复登记。
+        /// </summary>
+        public string DebugDropChoiceKit(GameState s)
+        {
+            if (!_devDropChoice)
+            {
+                _devDropChoice = true;
+                DropActionSources.Add((st, src, head, dst) => dst.Kind == DropTargetKind.FireCard
+                    ? new[] { ResolveDrop(st, src, DropTarget.Parse("zone:carried")!) } : Enumerable.Empty<DropIntent>());
+            }
+            CreateItems(s, "raw_meat", 2, s.Ground);
+            var text = $"开发：本页登记「物品卡拖到火堆卡面另可拾取到随身」（刷新页面失效）；{ZoneName(s, s.Ground)}地面放生肉2";
+            Emit(s, GameEventKind.Info, text + "。");
+            return text;
+        }
+
+        private bool _devDropChoice;
+
         /// <summary>建成设施的名称：与建成日志「{设施}已完成」同一取法（配方名去掉「建」「铺」，见 GameEngine.Segment 完成文字）。</summary>
         public static string BuiltFacilityName(RecipeConfig rc) => rc.Name.Replace("建", "").Replace("铺", "");
     }
