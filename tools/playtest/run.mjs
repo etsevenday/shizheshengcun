@@ -397,6 +397,26 @@ class Job {
         break;
       }
       case 'hover': { const p = await this.point(a, st.nth); await this.mouse('mouseMoved', p.x, p.y); await sleep(250); break; }
+      case 'press': {
+        // B63a1：按住一段时间再松手（长按连续转移等）。"ms" 按住毫秒（默认 1000）；"at": [fx, fy] 按在元素矩形里的比例位置（如 [0.5, 0.08] 贴上边）；
+        // "touch": true 用触屏按；"rclickAfter": 毫秒 按住这么久后另按一下右键（试长按中右键）；"holdEval"／"holdEquals" 松手前取值核对
+        const h = await this.steadyLocate(a, st.nth || 0, st.timeout ?? 5000); rec.target = h.desc;
+        if (!h.inView) throw new Error(`${a} 不在视口内（滚动后仍看不到）`);
+        if (h.covered) this.issue('点击目标被盖住', 'error', a, `${h.desc} 被 ${h.coveredBy} 盖住，按住落在后者上`, no);
+        const x = st.at && h.w != null ? Math.round(h.x - h.w / 2 + st.at[0] * h.w) : h.x, y = st.at && h.h != null ? Math.round(h.y - h.h / 2 + st.at[1] * h.h) : h.y;
+        const ms = st.ms ?? 1000, t0 = Date.now();
+        const touch = type => send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] }, this.sid);
+        if (st.touch) await touch('touchStart'); else { await this.mouse('mouseMoved', x, y); await this.mouse('mousePressed', x, y); }
+        if (st.rclickAfter != null) {
+          await sleep(st.rclickAfter);
+          await this.mouse('mousePressed', x, y, { button: 'right', buttons: st.touch ? 2 : 3 }); await this.mouse('mouseReleased', x, y, { button: 'right', buttons: st.touch ? 0 : 1 });
+        }
+        await sleep(Math.max(0, ms - (Date.now() - t0)));
+        if (st.holdEval) rec.holdValue = await this.ev(`(async () => (${st.holdEval}))()`);
+        if (st.touch) await touch('touchEnd'); else await this.mouse('mouseReleased', x, y);
+        if (st.holdEval && 'holdEquals' in st && JSON.stringify(rec.holdValue) !== JSON.stringify(st.holdEquals)) throw new Error(`按住未松手时 ${st.holdEval} 为 ${JSON.stringify(rec.holdValue)}，应为 ${JSON.stringify(st.holdEquals)}`);
+        await this.settle(); break;
+      }
       case 'drag': {
         const p1 = await this.point(a, st.nth); const p2 = await this.point(st.to, st.toNth);
         // "toAt": [fx, fy] 落点取 to 元素矩形里的比例位置（如 [0.5, 0.97] 贴下沿）；"dwell": 毫秒 起拖后先在源卡处停这么久（试自动滚动的停留资格）
@@ -582,7 +602,7 @@ class Job {
       failed, ms: Date.now() - t0, autoDialogueLines: this.dialogues || 0, waits: this.waits || {}, issues, steps: this.steps };
   }
 }
-const VERBS = new Set(['open', 'reload', 'size', 'loadSave', 'saveFixture', 'click', 'dblclick', 'rclick', 'hover', 'drag', 'wheel', 'key', 'type', 'select', 'wait', 'waitGone', 'expectText', 'expectNoText', 'expect', 'eval', 'shot', 'dump', 'note']);
+const VERBS = new Set(['open', 'reload', 'size', 'loadSave', 'saveFixture', 'click', 'dblclick', 'rclick', 'hover', 'press', 'drag', 'wheel', 'key', 'type', 'select', 'wait', 'waitGone', 'expectText', 'expectNoText', 'expect', 'eval', 'shot', 'dump', 'note']);
 
 // ───────────── 主流程 ─────────────
 async function main() {

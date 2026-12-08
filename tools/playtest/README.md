@@ -98,6 +98,7 @@ node tools/playtest/run.mjs
 | saveFixture | `{"saveFixture": "名字", "note": "说明"}` | 只在加了 `--write-fixtures` 时写 `fixtures/名字.json` |
 | click／dblclick／rclick | `{"click": "选择器", "nth": 0}` | 等它出现并可用（最多 `timeout` 毫秒，默认 5000），滚进视口后按真实鼠标点中心 |
 | hover | `{"hover": "选择器"}` 或 `[x, y]` | |
+| press | `{"press": "选择器", "ms": 1000, "at": [0.5, 0.08]}` | 按住一段时间再松手（B63a1 长按连续转移）：`ms` 按住毫秒（默认 1000）；`at` 按在元素矩形里的比例位置（贴上边／下边）；`"touch": true` 用触屏按；`"rclickAfter": 毫秒` 按住这么久后另按一下右键；`holdEval`／`holdEquals` 松手前求值并断言 |
 | drag | `{"drag": "选择器", "to": "选择器"}` | 坐标也行；`"shift": true` 按住 Shift 松手（拖放数量框）；`"holdEval": "JS", "holdEquals": 值` 在落点悬停 `hold` 毫秒（默认 200）后、松手前求值并断言（看高亮／禁止标／拖影短句）；起拖后界面会重排，落点在第 4 步和倒数第 2 步（先等 200ms）按当时位置重取，`"noRelocate": true` 关掉；`"steps"`／`"stepMs"` 放慢拖动（默认 12 步×16ms，试贴边自动滚动用 40×25）；`"toAt": [0.5, 0.97]` 落点取 to 元素矩形里的比例位置（贴下沿）；`"dwell": 400` 起拖后先在源卡处停这么久再走（自动滚动要先在滚动区内停满 280ms） |
 | wheel | `{"wheel": "选择器", "dy": 300, "shift": false}` | |
 | key | `{"key": "Escape", "repeat": 1}` | 支持 `ctrl+s` 这类组合；小键盘数字写 `Numpad1`…`Numpad9`／`Numpad0`（发出的 key 是数字本身、code 为 NumpadN，B63b） |
