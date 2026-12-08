@@ -67,10 +67,13 @@
     [Parameter] public DeckHost Host { get; set; } = DeckHost.Party;
     /// <summary>组都没了时回焦的元素（区域标题等，须可程序聚焦）。</summary>
     [Parameter] public string? Fallback { get; set; }
+    /// <summary>这份清单属于哪个真实容器／节点（如远征物资窗的当前节点地面）；变了只重置快照、不移焦点、不清旧收展键（试玩修复 bug 1）。</summary>
+    [Parameter] public string? Context { get; set; }
 
     private sealed record Snap(string Key, bool Toggle, int Members);
     private List<Snap> _now = new();
     private List<Snap> _prev = new();
+    private string? _prevContext;
 
     private RenderFragment Front(string deckKey, string name, int cards) => __builder =>
     {
@@ -94,6 +97,9 @@
         var now = _now;
         var prev = _prev;
         _prev = now;
+        var sameContext = _prevContext == Context;
+        _prevContext = Context;
+        if (!sameContext) prev = new List<Snap>();
         if (G.DeckFocus is { } f && f.Host == Host && now.Any(x => x.Key == f.DeckKey))
         {
             G.DeckFocus = null;

@@ -27,7 +27,7 @@
                 <div class="exp-sec" data-store="ground" tabindex="-1">当前节点地面（@v.NodeName）</div>
                 @if (v.Ground.Count == 0) { <div class="exp-row muted"><span>没有</span></div> }
                 @* B50b2（S14 Q1201 A）：当前节点地面按此节点真实地面归组，同地面牌组可展开／收起；收叠正面的「封存」只作用于正面那一堆（Q849），展开后各堆各带原按钮 *@
-                <ListDeckRows Items="@Instances(v.Ground)" Host="DeckHost.Seal" Fallback="[data-store=ground]" Text="@((it, q) => RowText(v.Ground, it, q))">
+                <ListDeckRows Items="@Instances(v.Ground)" Host="DeckHost.Seal" Context="@G.S.Ground" Fallback="[data-store=ground]" Text="@((it, q) => RowText(v.Ground, it, q))">
                     <Row Context="c">@SealRow(v.Ground.First(r => r.InstanceId == c.Item.InstanceId), c)</Row>
                 </ListDeckRows>
                 <div class="exp-sec" data-store="sealed" tabindex="-1">本次已封存战利品</div>

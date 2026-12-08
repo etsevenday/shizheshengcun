@@ -102,7 +102,7 @@
                     <div><b>@(rem.Name)的遗物</b> <span class="muted tiny">死于@(Clock.DayTime(rem.Minute))（@rem.Cause）</span></div>
                 }
                 @* B50b2（S14／S06 Q758、Q849 A）：同箱同物品同原卡侧排成牌组，默认收叠；收叠正面原按钮只作用于正面那一堆，展开后各堆各带原按钮 *@
-                <ListDeckRows Items="@items" Host="DeckHost.Party" Fallback="@($"[data-remains=\"{deadId}\"]")"
+                <ListDeckRows Items="@items" Host="DeckHost.Party" Context="@deadId" Fallback="@($"[data-remains=\"{deadId}\"]")"
                               Text="@((it, q) => $"{e.InstanceName(it)}{q ?? (it.Count > 1 ? $"×{it.Count}" : "")}{(it.LoanSlot != null ? "（借用）" : "")}")">
                     <Row Context="c">
                         @{

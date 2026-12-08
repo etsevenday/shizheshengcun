@@ -429,6 +429,8 @@
     private sealed record Snap(string Key, bool Toggle, int Members);
     private List<Snap> _now = new();
     private List<Snap> _prev = new();
+    /// <summary>上一轮快照属于哪个地面（owner）；换地点／进出屋内时只换快照，不算组消失（试玩修复 bug 1）。</summary>
+    private string? _prevOwner;
 
     private static string DeckSel(string key) => $"[data-deck=\"{key}\"]";
 
@@ -442,6 +444,11 @@
         var now = _now;
         var prev = _prev;
         _prev = now;
+        // 试玩修复 bug 1（S14 Q717-A05「组减为1／消失」只指同一地面里的组）：换了地面（换地点、进出屋内、传送进地牢）只重置快照，
+        // 不移焦点，也不清旧地面的收展键（回到原地点仍是本会话原状态，Q717「关闭重开可保留本会话同组状态」）
+        var sameOwner = _prevOwner == Owner;
+        _prevOwner = Owner;
+        if (!sameOwner) prev = new List<Snap>();
         if (G.DeckFocus is { } f && f.Host == DeckHost.Ground && now.Any(x => x.Key == f.DeckKey))
         {
             G.DeckFocus = null;

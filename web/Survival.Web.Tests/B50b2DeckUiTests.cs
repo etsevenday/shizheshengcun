@@ -297,6 +297,34 @@ public class B50b2DeckUiTests : WebTestBase
         Assert.That(cands.Last(), Is.EqualTo("[data-pt=shelf-ground] .row-tag"), "最后回区标题");
     }
 
+    /// <summary>
+    /// 试玩修复 bug 1（S14 Q717-A05「组减为1／消失回合法焦点」只指同一地面；Q717「关闭重开可保留本会话同组状态」）：营地地面石刀牌组展开后换到别的地面（换地点）——
+    /// 不调回焦、旧地面的展开状态保留；回到营地也不调。配对：回营地后同一地面里组减为 1，照常调回焦。
+    /// </summary>
+    [Test]
+    public void Q717_A05_OwnerChange_NoFocusRepair_KeepsOpenState()
+    {
+        Clear();
+        var camp = S.Ground;
+        var knives = E.CreateItems(S, "stone_knife", 2, camp);
+        G.Notify();
+        var cut = Ground();
+        cut.Find("[data-pt=deck-expand]").Click();
+        cut.Render();
+        Assert.That(G.DeckOpen(Deck("stone_knife")), Is.True, "起点：营地石刀组已展开");
+
+        cut.SetParametersAndRender(p => p.Add(x => x.Owner, "d01_02"));   // 换到另一处地面（该处没有石刀组）
+        cut.SetParametersAndRender(p => p.Add(x => x.Owner, camp));        // 再回营地
+        Assert.That(Ctx.JSInterop.Invocations["survival.focusIfLost"], Is.Empty, "换地面不回焦");
+        Assert.That(G.DeckOpen(Deck("stone_knife")), Is.True, "旧地面的展开状态保留");
+        Assert.That(cut.FindAll("[data-pt=card-stone_knife]"), Has.Count.EqualTo(2), "回营地仍展开两张");
+
+        knives[0].Owner = ItemInstance.Carried;   // 同一地面里组减为 1（起点直接设，等同拾起一把）
+        G.Notify();
+        cut.Render();
+        Assert.That(Ctx.JSInterop.Invocations["survival.focusIfLost"], Has.Count.EqualTo(1), "配对：同一地面组减为 1 照常回焦");
+    }
+
     // ───────────── Q356（改写自源码断言）：工具卡数量副标 ─────────────
 
     /// <summary>B32a Q356／B32c Q361（B50b2 由源码断言改为渲染断言）：独立工具卡副标「×1」；被预留时「×1（预留1）」。</summary>

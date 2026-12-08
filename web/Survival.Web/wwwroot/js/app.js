@@ -214,14 +214,32 @@ window.survival = {
   },
   // B50b2（S14 Q717-A05「组减为1／消失回合法焦点不执行」）：焦点已丢（落在 body 或已被移除）时，按顺序把焦点放到第一个找得到的候选上；焦点仍在别处不动
   focusIfLost: function (sels) {
-    var a = document.activeElement;
-    if (a && a !== document.body && document.contains(a)) return false;
-    for (var i = 0; i < (sels || []).length; i++) {
-      var el = sels[i] ? document.querySelector(sels[i]) : null;
-      if (!el || !el.focus) continue;
-      try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
-      return true;
+    function lost() { var a = document.activeElement; return !a || a === document.body || !document.contains(a); }
+    function apply() {
+      for (var i = 0; i < (sels || []).length; i++) {
+        var el = sels[i] ? document.querySelector(sels[i]) : null;
+        if (!el || !el.focus || (el.closest && el.closest('[inert]'))) continue;
+        try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+        if (document.activeElement === el) return true;
+      }
+      return false;
     }
+    // B50b2 试玩修复 bug 2：卡片操作窗开着时背景是 inert、焦点在 body（操作窗本来如此），在窗里按「拾取到随身」组减为 1 也回不了焦；
+    // 窗跟着被拾起的那件留在屏上，关窗时回焦到那件（已在随身）或 body。所以操作窗开着就等它关：关后（等关窗自己的回焦走完）
+    // 焦点丢着、或只是被关窗回焦放在地面／随身卡片上时，按 S14 Q717-A05 改回同组存活的卡／相邻组；之后又有新的回焦请求就作废这一次；最多等 60 秒。
+    var tok = window.__survivalFilTok = (window.__survivalFilTok || 0) + 1;
+    function pop() { return !!document.querySelector('.apop'); }
+    if (!pop()) return lost() ? apply() : false;
+    var start = Date.now();
+    (function tick() {
+      if (window.__survivalFilTok !== tok || Date.now() - start > 60000) return;
+      if (pop()) { setTimeout(tick, 100); return; }
+      setTimeout(function () {
+        if (window.__survivalFilTok !== tok) return;
+        var a = document.activeElement;
+        if (lost() || (a.closest && a.closest('[data-pt=shelf-ground], [data-pt=shelf-carried]'))) apply();
+      }, 30);
+    })();
     return false;
   },
   // B22 试玩修复 M408：滚到某元素（居中）并短暂高亮（回收箱卡“取出…”跳到人物页的回收箱块）
