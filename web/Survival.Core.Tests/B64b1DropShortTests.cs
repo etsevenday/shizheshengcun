@@ -171,6 +171,114 @@ public class B64b1DropShortTests : TestBase
         Assert.That((d.Ok, d.Reason, d.Short), Is.EqualTo((false, "行动进行中，只能整理卡片顺序", "")));
     }
 
+    // ───────────── M1362 变异测试补测 ─────────────
+
+    /// <summary>
+    /// S07 D11「有多种候选动作时，拖动卡写「选择操作」」、Q1070 A：正好两条候选也算「多种」——写「选择操作」，不是「查看可制作的配方」（Q1068 A 只给唯一候选）。
+    /// </summary>
+    [Test]
+    public void Q1070_ExactlyTwoCandidates_Choose()
+    {
+        var s = New();
+        var mats = Cfg.Items.Select(i => i.Id).Where(E.IsRecipeMaterial).ToList();
+        (string a, string b)? two = null;
+        foreach (var a in mats)
+        {
+            foreach (var b in mats)
+                if (a != b && E.DropRecipeCandidates(s, new[] { a, b }, false).Count == 2) { two = (a, b); break; }
+            if (two != null) break;
+        }
+        Assert.That(two, Is.Not.Null, "起点：配置里有正好两条候选的材料对");
+        var (x, y) = two!.Value;
+        s.Items.RemoveAll(i => i.ItemId == x || i.ItemId == y);
+        E.CreateItems(s, x, 1, ItemInstance.Carried);
+        var target = E.CreateItems(s, y, 1, Camp)[0];
+        var d = Drop(s, Card(ItemInstance.Carried, x), $"card:{E.CardKey(target)}");
+        Assert.That(d.Ok, Is.True, d.Reason);
+        Assert.That(d.Candidates, Has.Count.EqualTo(2));
+        Assert.That(d.Short, Is.EqualTo("选择操作"));
+    }
+
+    /// <summary>
+    /// Q1068 A「设施物品卡拖到随身／地面＝「取出」」：火堆加工位里的生肉拖到随身已有的生肉卡上——走的是取出（不是普通移动），短动作「取出」，不写「合堆」
+    /// （S07 D11「合堆」只给普通移动的同类合堆）。配对：地面生肉拖到同一张随身生肉卡是「合堆」。
+    /// </summary>
+    [Test]
+    public void Q1068_FacilityItemOntoSameCard_TakeOutNotMerge()
+    {
+        var s = New();
+        s.Items.RemoveAll(i => i.ItemId == "raw_meat");
+        E.CreateItems(s, "raw_meat", 2, Camp);
+        E.CreateItems(s, "raw_meat", 1, ItemInstance.Carried);
+        Ok(E.DoInstant(s, InstantRequest.PutInFireSlot(s.Items.First(i => i.ItemId == "raw_meat" && i.Owner == Camp).InstanceId, 0)));
+        var inFire = s.Items.First(i => i.ItemId == "raw_meat" && i.InFacility);
+        var take = Drop(s, Card(inFire.Owner, "raw_meat", inFire.InstanceId), "card:carried|raw_meat");
+        Assert.That(take.Ok, Is.True, take.Reason);
+        Assert.That((take.Verb, take.Short), Is.EqualTo((DropVerb.TakeOut, "取出")));
+        var merge = Drop(s, Card(Camp, "raw_meat"), "card:carried|raw_meat");
+        Assert.That((merge.Verb, merge.Short), Is.EqualTo((DropVerb.Transfer, "合堆")), "配对");
+    }
+
+    /// <summary>
+    /// 02 Q1069 A「原整句在右栏原样显示」：锅拖到火堆空加工位的原落点整句保留（空锅无附句）「把金属锅放进火堆加工位」（金属锅名见 S10 B56 表），拖动卡面另写「放上火堆」。
+    /// </summary>
+    [Test]
+    public void Q1069_PotOnFire_KeepsOriginalSentence()
+    {
+        var s = New();
+        var pot = s.Items.First(i => i.ItemId == "pot");
+        Assert.That(E.PotUnits(s, pot.InstanceId) == 0 && E.PotFood(s, pot.InstanceId).Count == 0, Is.True, "起点：空锅");
+        var d = Drop(s, Card(pot.Owner, "pot", pot.InstanceId), $"fslot:0:{Camp}");
+        Assert.That((d.Label, d.Short), Is.EqualTo(("把金属锅放进火堆加工位", "放上火堆")));
+    }
+
+    /// <summary>
+    /// S11 D5「已占位、已满、未开放、异常或被上层遮罩的槽不出现可投指引」：不存在的槽（火堆第 -1、2 位；晾制架第 8 位，八位晾架 0—7，Q170）不给指引；空闲时判定，不靠行动中短路。
+    /// </summary>
+    [Test]
+    public void D5_OutOfRangeSlots_NoHint_WhileIdle()
+    {
+        var s = New();
+        E.DebugBuildAllWorkshops(s);
+        Assert.That(E.FireSlotHintOpen(s, Camp, 1), Is.True, "配对：空闲时真实空位有");
+        Assert.That(E.FireSlotHintOpen(s, Camp, 2), Is.False);
+        Assert.That(E.FireSlotHintOpen(s, Camp, -1), Is.False);
+        Assert.That(E.DryingSlotHintOpen(s, 7), Is.True, "配对：第 8 位（序号 7）有");
+        Assert.That(E.DryingSlotHintOpen(s, 8), Is.False);
+        Assert.That(E.DryingSlotHintOpen(s, -1), Is.False);
+    }
+
+    /// <summary>
+    /// S14 D5-02「条件不合法……不显示可投指引」：战斗中火堆空加工位、锅空食材位都不给指引（战斗中没有进行中的行动，靠战斗这一条挡住）。配对：开战前都有。
+    /// </summary>
+    [Test]
+    public void D5_InBattle_NoFireOrPotHint_PairBefore()
+    {
+        var s = New();
+        var pot = s.Items.First(i => i.ItemId == "pot");
+        Assert.That((E.FireSlotHintOpen(s, Camp, 0), E.PotFoodHintOpen(s, pot)), Is.EqualTo((true, true)), "配对：开战前有");
+        var w = E.DebugSpawnEnemy(s, "shambler", Camp);
+        Assert.That(E.DebugStartBattle(s, new[] { w.Id }, GameEngine.FearEncounter), Is.True, "起点：进入战斗");
+        Assert.That((s.Battle != null, s.Main == null), Is.EqualTo((true, true)), "起点：战斗中、没有行动");
+        Assert.That((E.FireSlotHintOpen(s, Camp, 0), E.PotFoodHintOpen(s, pot)), Is.EqualTo((false, false)));
+    }
+
+    /// <summary>
+    /// S14 D5-02（对白算条件不合法，S14 Q1030 对白锁）：完整新局开场对白锁着时锅空食材位不给指引；配对：去掉开场剧情（对白解除）后同一口锅给指引。
+    /// </summary>
+    [Test]
+    public void D5_DialogueLocked_NoPotHint_PairAfter()
+    {
+        var s = NewStory();
+        Assert.That(E.DialogueLocked(s), Is.True, "起点：开场对白锁着");
+        Assert.That(s.Main, Is.Null, "起点：没有行动");
+        var pot = s.Items.First(i => i.ItemId == "pot");
+        Assert.That(E.PotFoodHintOpen(s, pot), Is.False);
+        E.DebugLegacyStory(s);
+        Assert.That(E.DialogueLocked(s), Is.False, "起点：对白解除");
+        Assert.That(E.PotFoodHintOpen(s, pot), Is.True, "配对");
+    }
+
     // ───────────── S11 D5 空槽门槛（槽本身能否接收；遮罩在网页壳另判） ─────────────
 
     /// <summary>
