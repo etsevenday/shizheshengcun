@@ -298,6 +298,32 @@ public class B50b2DeckUiTests : WebTestBase
     }
 
     /// <summary>
+    /// 试玩修复 M1333（S14 Q717-A05 只针对有收展键的牌组「组减为1／消失」；场景 bm12-minor 第 71 步：地上唯一的砍刀装备走后右栏仍看装备结果，焦点不被挪到别的卡）：
+    /// 地面只有一把石刀（单卡，无开关）被拿走 → 不调回焦；配对：两把石刀的牌组整组拿走（组消失）→ 调回焦。
+    /// </summary>
+    [Test]
+    public void Q717_A05_SingleCardGone_NoFocusRepair_DeckGone_Repairs()
+    {
+        Clear();
+        var single = E.CreateItems(S, "stone_knife", 1, S.Ground).Single();
+        E.CreateItems(S, "wood", 2, S.Ground);
+        G.Notify();
+        var cut = Ground();
+        single.Owner = ItemInstance.Carried;   // 起点直接设：唯一一把被拿走
+        G.Notify();
+        cut.Render();
+        Assert.That(Ctx.JSInterop.Invocations["survival.focusIfLost"], Is.Empty, "单卡消失不回焦");
+
+        var pair = E.CreateItems(S, "stone_knife", 2, S.Ground);
+        G.Notify();
+        cut.Render();
+        foreach (var k in pair) k.Owner = ItemInstance.Carried;   // 起点直接设：两把的牌组整组拿走
+        G.Notify();
+        cut.Render();
+        Assert.That(Ctx.JSInterop.Invocations["survival.focusIfLost"], Has.Count.EqualTo(1), "配对：牌组消失照常回焦");
+    }
+
+    /// <summary>
     /// 试玩修复 bug 1（S14 Q717-A05「组减为1／消失回合法焦点」只指同一地面；Q717「关闭重开可保留本会话同组状态」）：营地地面石刀牌组展开后换到别的地面（换地点）——
     /// 不调回焦、旧地面的展开状态保留；回到营地也不调。配对：回营地后同一地面里组减为 1，照常调回焦。
     /// </summary>

@@ -113,7 +113,9 @@
             var n = now.FirstOrDefault(x => x.Key == p.Key);
             if (n != null && !(p.Toggle && !n.Toggle) && n.Members >= p.Members) continue;
             if (n == null) G.ForgetDeck(p.Key);
-            else cands.Add(n.Toggle && G.DeckOpen(n.Key) ? Sel(n.Key) + " [data-pt=deck-collapse]" : Sel(n.Key));
+            // 试玩修复（M1333）：Q717-A05 的回焦只对原来有收展键的牌组（组减为 1、开关没了、组消失）；原本就是单卡的组（如地上唯一的砍刀被装备走）沿原行为不回焦
+            if (!p.Toggle) continue;
+            if (n != null) cands.Add(n.Toggle && G.DeckOpen(n.Key) ? Sel(n.Key) + " [data-pt=deck-collapse]" : Sel(n.Key));
             cands.AddRange(prev.Skip(i + 1).Where(q => now.Any(x => x.Key == q.Key)).Select(q => Sel(q.Key)));
             cands.AddRange(prev.Take(i).Reverse().Where(q => now.Any(x => x.Key == q.Key)).Select(q => Sel(q.Key)));
             if (Fallback != null) cands.Add(Fallback);
