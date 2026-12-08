@@ -62,6 +62,9 @@ public class B65aUseForTests : TestBase
     {
         var s = CampClean();
         E.CreateItems(s, "wood", 3, Carried);
+        var ground = E.CreateItems(s, "wood", 1, Camp).Single();
+        var merge = E.ResolveDrop(s, Group(Carried, "wood"), DropTarget.Parse($"card:{E.CardKey(ground)}")!);
+        Assert.That((merge.Ok, merge.Short), Is.EqualTo((true, "合堆")), "起点：地面同类木材卡是合法合堆落点（拖放仍可合堆）");
         var before = SaveSerializer.Serialize(s);
         var list = E.UseForOptions(s, Group(Carried, "wood"), null);
         Assert.That(SaveSerializer.Serialize(s), Is.EqualTo(before), "打开、浏览只读");
@@ -156,6 +159,30 @@ public class B65aUseForTests : TestBase
         Assert.That(why, Is.EqualTo($"至少需要60分钟空余容量（燃料上限{fac.FuelMinutes}分钟）"), "取原落点此刻的原燃料容量句（S09 木材每份 60 分钟）");
         Assert.That(E.UseForPick(s, Group(Carried, "wood"), null, "x#y", out var why2), Is.Null);
         Assert.That(why2, Is.EqualTo("物品已变，请重选。"));
+    }
+
+    /// <summary>
+    /// 材料拖材料有两条以上配方候选时（拖动卡面「选择操作」，Q1070 A），「用于…」这一行写「查看可制作的配方 · {目标名}」（暂用，沿 Q1068 一条候选时的原短动作，开发记录 B65a.5），
+    /// 选中仍是原候选预览（PreviewRecipe，两条以上配方）。
+    /// </summary>
+    [Test]
+    public void MaterialPairManyRecipes_RowUsesRecipesWord()
+    {
+        var s = CampClean();
+        var mats = Cfg.Items.Select(i => i.Id).Where(E.IsRecipeMaterial).ToList();
+        (string a, string b)? many = null;
+        foreach (var a in mats)
+            foreach (var b in mats)
+                if (many == null && a != b && E.DropRecipeCandidates(s, new[] { a, b }, false).Count >= 2) many = (a, b);
+        Assert.That(many, Is.Not.Null, "起点：配置里有两条以上候选的材料对（同 B64b1 Q1070 用例）");
+        var (ma, mb) = many!.Value;
+        s.Items.RemoveAll(i => i.ItemId == ma || i.ItemId == mb);
+        E.CreateItems(s, ma, 1, Carried);
+        var target = E.CreateItems(s, mb, 1, Camp).Single();
+        var rows = E.UseForOptions(s, Group(Carried, ma), null).Where(o => o.TargetKey == $"card:{E.CardKey(target)}").ToList();
+        Assert.That(rows.Count, Is.EqualTo(1));
+        Assert.That(rows[0].Text, Is.EqualTo("查看可制作的配方 · " + E.ItemName(mb)));
+        Assert.That((rows[0].Intent!.Verb, rows[0].Intent!.Recipes.Count >= 2), Is.EqualTo((DropVerb.PreviewRecipe, true)), "选中仍开原候选面板");
     }
 
     /// <summary>Q1072 A「设施内的槽写{设施名} · 加工位{序号}」：拖入晾制位一行写「投入{物名}×{n} · 晾制架 · 加工位1」（晾制位投料短动作沿 B64b1）；默认份数同普通松手（Q1118 A）。</summary>
