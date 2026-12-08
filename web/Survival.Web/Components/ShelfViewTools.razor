@@ -3,7 +3,8 @@
 @* B63a2 卡行筛选与排序入口（S14 D10「地面和本人随身共用一个可展开的「筛选」入口及一组类别……支持多选，零类即「全部」。「重置筛选」同时恢复两行显示……
    控件可键盘和触屏使用，触点不遮挡原转移箭头」；S14 D19「在地面、随身各自行头分别提供「排序」，只显示当前行的「原顺序」「按名称」「按新鲜度」」）。
    共享「筛选」只放在地面行行头（一个入口管两行）；两行各自「排序」。按钮不加字、启用时高亮，读屏名按 02 Q1210 A（暂用）。
-   排在行首标题旁，不压卡片与卡角转移箭头；所在行随对白、进度遮罩 inert，遮罩期间不接收。 *@
+   排在行首竖排标签列上（M1340 试玩修复：不占卡列宽度，热区 40×40、可见小框在内层 span，见 app.css B63a2 段），不压卡片与卡角转移箭头；
+   所在行随对白、进度遮罩 inert，遮罩期间不接收。 *@
 @{
     var cats = G.ShelfFilter;
     var sort = G.ShelfSortOf(Owner);
@@ -15,10 +16,10 @@
     @if (Filter)
     {
         <button type="button" class="rt-btn @(cats.Count > 0 ? "on" : "")" data-pt="shelf-filter" aria-haspopup="true" aria-expanded="@(filterOpen ? "true" : "false")"
-                aria-label="@ShelfViewCopy.FilterAria(cats.Count)" @onclick="() => G.ToggleShelfPop(GameSession.FilterPop)">@ShelfViewCopy.Filter</button>
+                aria-label="@ShelfViewCopy.FilterAria(cats.Count)" @onclick="() => G.ToggleShelfPop(GameSession.FilterPop)"><span>@ShelfViewCopy.Filter</span></button>
     }
     <button type="button" class="rt-btn @(sort != ShelfSort.Manual ? "on" : "")" data-pt="shelf-sort" aria-haspopup="true" aria-expanded="@(sortOpen ? "true" : "false")"
-            aria-label="@ShelfViewCopy.SortAria(Row, sort)" @onclick="() => G.ToggleShelfPop(sortPop)">@ShelfViewCopy.Sort</button>
+            aria-label="@ShelfViewCopy.SortAria(Row, sort)" @onclick="() => G.ToggleShelfPop(sortPop)"><span>@ShelfViewCopy.Sort</span></button>
     @if (filterOpen)
     {
         <div class="row-pop" data-pt="shelf-filter-pop" role="group" aria-label="@ShelfViewCopy.Filter">

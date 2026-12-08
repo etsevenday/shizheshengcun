@@ -2064,12 +2064,25 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
   .site-body > .site-go .cg-start { min-height: 36px; padding-top: 5px; padding-bottom: 5px; }
 }
 
-/* B63a2 卡行筛选与排序（S14 D10、D19；02 Q1062 A、Q1210 A）：行头两枚小按钮（地面「筛选」「排序」、随身「排序」），不压卡片与卡角箭头；
-   启用时高亮、按钮不加字；小菜单浮在行上（打开时本行不裁切）；随身被筛掉的卡位画无字暗格；随身全无命中时句子在卡位上方 */
-.row-tools { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 4px; margin-right: 6px; }
-.rt-btn { font-size: var(--fs-aux); line-height: 1.2; padding: 3px 5px; min-width: 34px; min-height: 26px; background: transparent; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); cursor: pointer; }
-.rt-btn.on { color: var(--accent); border-color: var(--accent); background: #c9a64b24; }
-.section.ground:has(.row-pop), .section.carried:has(.row-pop) { overflow: visible; z-index: 30; }
+/* B63a2 卡行筛选与排序（S14 D10、D19；02 Q1062 A、Q1210 A）：行头按钮（地面「筛选」「排序」、随身「排序」），不压卡片与卡角箭头；
+   启用时高亮、按钮不加字；小菜单浮在行上（打开时本行不裁切）；随身被筛掉的卡位画无字暗格；随身全无命中时句子在卡位上方。
+   M1340 试玩修复（1280×720 卡列右移约 55px、热区不足 40px）：按钮不再占卡列宽度——整组绝对定位在行名竖排标签列上
+   （行框左缘起 40px＝框 2＋左内边距 12＋标签 20＋间隙 6，正好到卡列起点），自下而上排；行名改贴本行上沿。
+   每枚按钮热区 40×40（透明），可见的小框在热区正中；地面两枚在 1280×720 下需要 80px，行名占 64px、行高 140px，
+   所以热区下沿伸进行与行之间的空隙 6px（本行裁切改 clip 并外扩 8px，空隙里没有别的元素）。 */
+.section.ground, .section.carried { position: relative; }
+.center-scroll.four > .section.ground, .center-scroll.four > .section.carried { position: relative; overflow: clip; overflow-clip-margin: 8px; }
+.center-scroll.four > .section.ground > .row-tag, .center-scroll.four > .section.carried > .row-tag { justify-content: flex-start; }
+.row-tools { position: absolute; left: -2px; top: 0; bottom: -8px; width: 40px; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; z-index: 2; }
+.row-tools > * { pointer-events: auto; }
+.section.carried > .row-tools { bottom: -2px; }   /* 随身行下面没有空隙可借（中栏底边会盖住），只伸到本行外框下沿；一枚按钮放得下 */
+.rt-btn { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; margin: 0; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; cursor: pointer; }
+.rt-btn > span { display: block; font-size: var(--fs-aux); line-height: 1.2; padding: 2px 3px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); background: #0b1214cc; white-space: nowrap; }
+.rt-btn:hover > span { color: var(--text); }
+.rt-btn:focus-visible { outline: none; }
+.rt-btn:focus-visible > span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rt-btn.on > span { color: var(--accent); border-color: var(--accent); background: #2a2614e6; }
+.center-scroll.four > .section.ground:has(.row-pop), .center-scroll.four > .section.carried:has(.row-pop), .section.ground:has(.row-pop), .section.carried:has(.row-pop) { overflow: visible; z-index: 30; }
 .row-pop { position: absolute; left: calc(100% + 4px); top: 0; z-index: 40; min-width: 132px; display: flex; flex-direction: column; gap: 2px; padding: 6px;
   background: var(--surface); border: 1px solid var(--accent); border-radius: 4px; box-shadow: 0 6px 18px #0009; }
 .rp-check { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 4px; font-size: var(--fs-aux); color: var(--muted); cursor: pointer; }
