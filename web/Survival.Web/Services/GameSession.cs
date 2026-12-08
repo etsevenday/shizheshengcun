@@ -1782,6 +1782,7 @@ public sealed partial class GameSession
         DialogLogPick = null;
         DropDiscard();   // B53a：读档、新局、回标题清丢弃草稿
         ResetCabinetUi();   // B50b1（S06 Q757 兼容「读档不执行旧数量草稿」、S14 Q717「新会话默认收叠」）：清柜子数量草稿、明细与牌组收展
+        ResetShelfView();   // B63a2（S14 D10、S06 D19）：读档、新局、回标题共享筛选回「全部」、两行排序回「原顺序」
         ResetPeek();   // B42：读档、新局、回标题清依附旧界面的悬停上下文
         _uiLocation.Reset();
         _skip = false;
@@ -2324,7 +2325,9 @@ public sealed partial class GameSession
         // B61a2a（S07／S10 Q1109）：拖放倒水不读拖动数量，按提交时最大可转量（内核 Count 0）
         if (r.Kind == InstantKind.PourWater) r.Count = 0;
         r.RequestId = requestId;
-        if (r.Kind == InstantKind.Reorder) r = GroundDeckReorder(r);   // B50b2（Q1200）：地面按牌组整组改手排位置
+        // B63a2（S07 D19、S14 D19-03）：按名称／按新鲜度的行不处理同区纯手排（静默），先切回「原顺序」
+        if (r.Kind == InstantKind.Reorder && ShelfReorderBlocked(r.Zone)) return ActionResult.Fail("");
+        if (r.Kind == InstantKind.Reorder) r = CarriedFilteredReorder(GroundDeckReorder(r));   // B50b2（Q1200）：地面按牌组整组改手排位置；B63a2：随身筛选中按可见卡换算
         var res = Instant(r);
         if (res.Ok) ReconcileSelection();
         return res;
@@ -2719,6 +2722,7 @@ public sealed partial class GameSession
             HeldHighlightAt = null;
         }
         TrackScene();
+        SyncShelfMap();   // B63a2（S14 D10、S06 D19）：换了地图（换地点、进出屋内）筛选回「全部」、两行排序回「原顺序」
         var batch = new List<GameEvent>();
         var lit = false;
         foreach (var ev in E.DrainEvents(S))

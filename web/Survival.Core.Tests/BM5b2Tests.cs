@@ -622,9 +622,7 @@ public class BM5b2Tests : TestBase
         Assert.That(ca, Does.Contain("G.TransferGroup(m.Owner, m.ItemId, m.Side, n, m.ToCarried)"), "按钮按物品组与总数提交");
         var detail = Web("Components", "ItemDetail.razor");
         Assert.That(detail, Does.Contain("<div class=\"batch readonly\">@batchText</div>").And.Not.Contain("<button class=\"batch"));
-        var shelf = Web("Components", "ItemShelf.razor");
-        Assert.That(shelf, Does.Not.Contain("（点选这一批）"));
-        Assert.That(shelf, Does.Contain("@onclick=\"() => SelectSide(id, allKb, kb)\""), "点任一层选同一物品组，不指定该批");
+        // B63a2 改（测试规则第 8 条，出处 Q606）：叠卡任一层选同一物品组改由 bUnit B63a2ShelfLegacyUiTests.Q606_StackLayerClick_SelectsGroupFrontBatch 断渲染结果
         var craft = Web("Components", "CraftOverlay.razor");
         Assert.That(craft, Does.Not.Contain("TogglePreferred").And.Not.Contain("指定使用").And.Not.Contain("固定使用这一批"), "材料批次只读");
         var session = Web("Services", "GameSession.cs");

@@ -107,7 +107,119 @@ public class B63a2ShelfViewTests : TestBase
         Assert.That(Sorted("精密零件", "金属锅"), Is.EqualTo(new[] { "金属锅", "精密零件" }));
     }
 
+    /// <summary>
+    /// 拼音键的段格式（开发记录 B63a2 开发假设 H2：每字一段「类别＋内容＋\u0001」，0 数字、1 字母（小写）、2 汉字「拼音声调原字」、3 其他；括号与间隔号略去）。
+    /// 边界字符 0、9、a、z、A、Z 各归原类；词内多音字（弹簧）整词替换后不重复计字；表外汉字列为缺字。
+    /// </summary>
+    [Test]
+    public void Q1061_KeySegments_Exact()
+    {
+        Assert.That(ShelfPinyin.Key("09"), Is.EqualTo("00\u000109\u0001"));
+        Assert.That(ShelfPinyin.Key("aAzZ"), Is.EqualTo("1a\u00011a\u00011z\u00011z\u0001"));
+        Assert.That(ShelfPinyin.Key("9mm弹"), Is.EqualTo("09\u00011m\u00011m\u00012dan4弹\u0001"));
+        Assert.That(ShelfPinyin.Key("弹簧"), Is.EqualTo("2tan2弹\u00012huang2簧\u0001"));
+        Assert.That(ShelfPinyin.Key("野外修补包（白）"), Is.EqualTo("2ye3野\u00012wai4外\u00012xiu1修\u00012bu3补\u00012bao1包\u00012bai2白\u0001"));
+        Assert.That(ShelfPinyin.Key("?"), Is.EqualTo("3?\u0001"));
+        Assert.That(ShelfPinyin.Missing("野龘"), Is.EqualTo(new[] { '龘' }));
+        Assert.That(ShelfPinyin.Missing("野果"), Is.Empty);
+    }
+
+    /// <summary>02 Q1210 A 暂用读屏名：「筛选，已选{n}类」「{行名}排序：{选项}」。</summary>
+    [Test]
+    public void Q1210_AriaTexts()
+    {
+        Assert.That(ShelfViewCopy.FilterAria(2), Is.EqualTo("筛选，已选2类"));
+        Assert.That(ShelfViewCopy.SortAria("随身物品", ShelfSort.Fresh), Is.EqualTo("随身物品排序：按新鲜度"));
+        Assert.That(ShelfViewCopy.SortAria("当前地面", ShelfSort.Name), Is.EqualTo("当前地面排序：按名称"));
+        Assert.That(ShelfViewCopy.SortAria("当前地面", ShelfSort.Manual), Is.EqualTo("当前地面排序：原顺序"));
+    }
+
     // ───────────── D19 排序 ─────────────
+
+    /// <summary>
+    /// 单卡单元的卡片键与占格：地面野果 22（同批超堆叠两堆）是一个单元、Keys 只有这张卡、地面不算占格（1）；同一批放随身占 2 格（Q1062 A）。
+    /// </summary>
+    [Test]
+    public void Units_SingleCard_KeysAndSlots()
+    {
+        var s = Camp();
+        E.CreateItems(s, "berry", 22, s.Ground);
+        var knife = E.CreateItems(s, "stone_knife", 1, s.Ground).Single();
+        var g = E.ShelfUnits(s, s.Ground);
+        Assert.That(g.Select(u => (u.Lead, u.Keys.Count, u.Slots)), Is.EqualTo(new[] { (Key(s, "berry"), 1, 1), ($"{s.Ground}|stone_knife|{knife.InstanceId}", 1, 1) }));
+        Assert.That(g.Select(u => u.Keys.Single()), Is.EqualTo(g.Select(u => u.Lead)));
+        Assert.That(g.Select(u => u.DeckKey), Is.EqualTo(new string?[] { null, null }), "单成员不成有收展键的牌组");
+    }
+
+    /// <summary>
+    /// 卡面正面批次（S06 D19「按卡面当前公开的整数百分比」；ItemShelf 地面正面＝按到期、实例号排序后第一份未预留未腐败的）：
+    /// 野果早批 2 份（8%）被预留、晚批 3 份 1300／1440（90%）→ 地面牌组正面 90；全部预留时取最早一批 8。早批实例号较大（后造），排序按到期不按实例号。
+    /// </summary>
+    [Test]
+    public void StackFresh_FrontSkipsReserved_OrderByExpiry()
+    {
+        var s = Camp();
+        Fresh(s, "berry", 3, s.Ground, 1300, 1440);   // 起点：晚批先造（到期不同于默认，后造的早批不会并进来）
+        var early = Fresh(s, "berry", 2, s.Ground, 120, 1440);
+        Assert.That(s.Items.Count(i => i.Owner == s.Ground), Is.EqualTo(2), "起点：两堆");
+        early.ReservedBy = 999;   // 起点：早批被预留
+        Assert.That(E.ShelfUnits(s, s.Ground).Single().Fresh, Is.EqualTo(90), "1300/1440 向下取整");
+        foreach (var i in s.Items.Where(i => i.Owner == s.Ground)) i.ReservedBy = 999;
+        Assert.That(E.ShelfUnits(s, s.Ground).Single().Fresh, Is.EqualTo(8), "都预留取最早一批");
+    }
+
+    /// <summary>同一到期的两堆按实例号取先造的那堆（ItemShelf 正面同序）：先造的剩 360／1440（25%），后造的剩 360／720（50%）→ 25。</summary>
+    [Test]
+    public void StackFresh_SameExpiry_LowerInstanceFirst()
+    {
+        var s = Camp();
+        Fresh(s, "berry", 1, s.Ground, 360, 1440);
+        var b = E.CreateItems(s, "berry", 1, s.Ground).Single();   // 起点：另造一堆，再设成同一到期、不同完整时长
+        b.ExpiresAt = s.GameMinute + 360;
+        b.ShelfFullMinutes = 720;
+        Assert.That(s.Items.Count(i => i.Owner == s.Ground && i.ItemId == "berry"), Is.EqualTo(2), "起点：两堆");
+        Assert.That(E.ShelfUnits(s, s.Ground).Single().Fresh, Is.EqualTo(25));
+    }
+
+    /// <summary>
+    /// 随身多批占多格时卡面是叠卡，第二行读最前一批：最前一批已腐败（未转换）时写「已腐败」→ 没有百分比；同样两批放地面（牌组正面跳过腐败份）读 50%。
+    /// 全部腐败的可堆叠卡也没有百分比。
+    /// </summary>
+    [Test]
+    public void StackFresh_CarriedStackedFrontSpoiled_vs_Ground()
+    {
+        foreach (var owner in new[] { ItemInstance.Carried, "ground" })
+        {
+            var s = Camp();
+            var zone = owner == "ground" ? s.Ground : owner;
+            var bad = Fresh(s, "berry", 2, zone, 60, 1440);
+            Fresh(s, "berry", 3, zone, 720, 1440);
+            bad.ExpiresAt = s.GameMinute - 1;   // 起点：早批已过期（世界结算前，仍是原物）
+            Assert.That(E.IsSpoiled(s, bad), Is.True);
+            var u = E.ShelfUnits(s, zone).Single();
+            if (owner == ItemInstance.Carried)
+            {
+                Assert.That(E.RootCardsOf(s, s.Items.Where(i => i.IsCarried).Select(i => i.InstanceId)), Is.EqualTo(2), "起点：随身两批占两格（叠卡）");
+                Assert.That(u.Fresh, Is.Null, "随身叠卡最前一批已腐败");
+            }
+            else Assert.That(u.Fresh, Is.EqualTo(50), "地面正面跳过腐败份");
+            foreach (var i in s.Items.Where(i => i.Owner == zone)) i.ExpiresAt = s.GameMinute - 1;
+            Assert.That(E.ShelfUnits(s, zone).Single().Fresh, Is.Null, "全部腐败没有百分比");
+        }
+    }
+
+    /// <summary>水瓶牌组（独立件）读收叠正面那一件的卡面名：先造的空水瓶在前 → 单元名「空水瓶」，不是物品名「水瓶」（S10 D6）。</summary>
+    [Test]
+    public void DeckUnit_PieceDeck_FrontBottleName()
+    {
+        var s = Camp();
+        E.CreateItems(s, "water_bottle", 1, s.Ground);
+        var full = E.CreateItems(s, "water_bottle", 1, s.Ground).Single();
+        full.LiquidId = "clean_water";
+        full.LiquidMl = 500;
+        var u = E.ShelfUnits(s, s.Ground).Single();
+        Assert.That((u.Name, u.Keys.Count, u.Category), Is.EqualTo(("空水瓶", 2, "水与容器")));
+    }
 
     /// <summary>
     /// S06 D19「名称读卡面公开名称，简体中文按拼音升序」：地面手排 野果、石刀、木材、9mm弹 → 按名称 9mm弹、木材、石刀、野果；
@@ -335,5 +447,9 @@ public class B63a2ShelfViewTests : TestBase
         Assert.That(GameEngine.ShelfDropIndex(layout, "C", visible, 1), Is.EqualTo(2), "rest＝A,h1,B,h2：B 在下标 2");
         Assert.That(GameEngine.ShelfDropIndex(layout, "C", visible, 2), Is.EqualTo(3), "接在 B 之后、h2 之前");
         Assert.That(GameEngine.ShelfDropIndex(layout, "A", visible, 2), Is.EqualTo(4), "拖 A 到末尾：rest＝h1,B,h2,C，接在 C 之后");
+        Assert.That(GameEngine.ShelfDropIndex(layout, "C", visible, -1), Is.EqualTo(0), "负下标按最前");
+        // 可见的只有被拖那张：插到最前或最后
+        Assert.That(GameEngine.ShelfDropIndex(layout, "C", new[] { "C" }, 0), Is.EqualTo(0));
+        Assert.That(GameEngine.ShelfDropIndex(layout, "C", new[] { "C" }, 1), Is.EqualTo(4));
     }
 }

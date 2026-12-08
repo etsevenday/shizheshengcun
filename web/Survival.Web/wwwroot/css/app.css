@@ -2063,3 +2063,21 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
   .site-body > .site-go { margin-top: 6px; padding-top: 6px; padding-bottom: 6px; }
   .site-body > .site-go .cg-start { min-height: 36px; padding-top: 5px; padding-bottom: 5px; }
 }
+
+/* B63a2 卡行筛选与排序（S14 D10、D19；02 Q1062 A、Q1210 A）：行头两枚小按钮（地面「筛选」「排序」、随身「排序」），不压卡片与卡角箭头；
+   启用时高亮、按钮不加字；小菜单浮在行上（打开时本行不裁切）；随身被筛掉的卡位画无字暗格；随身全无命中时句子在卡位上方 */
+.row-tools { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 4px; margin-right: 6px; }
+.rt-btn { font-size: var(--fs-aux); line-height: 1.2; padding: 3px 5px; min-width: 34px; min-height: 26px; background: transparent; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); cursor: pointer; }
+.rt-btn.on { color: var(--accent); border-color: var(--accent); background: #c9a64b24; }
+.section.ground:has(.row-pop), .section.carried:has(.row-pop) { overflow: visible; z-index: 30; }
+.row-pop { position: absolute; left: calc(100% + 4px); top: 0; z-index: 40; min-width: 132px; display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--accent); border-radius: 4px; box-shadow: 0 6px 18px #0009; }
+.rp-check { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 4px; font-size: var(--fs-aux); color: var(--muted); cursor: pointer; }
+.rp-check.on { color: var(--text); }
+.rp-check input { margin: 0; }
+.rp-reset, .rp-opt { min-height: 28px; padding: 0 8px; text-align: left; font-size: var(--fs-aux); color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 3px; cursor: pointer; }
+.rp-reset { margin-top: 4px; border-color: var(--line); }
+.rp-opt.on { border-color: var(--accent); color: var(--accent); }
+.slot-hidden { border-radius: 4px; background: #0000004d; border: 1px solid #00000066; pointer-events: none; }
+.section.carried:has(> .shelf-nomatch) { position: relative; }
+.shelf-nomatch { position: absolute; left: 50%; top: 2px; transform: translateX(-50%); z-index: 5; padding: 1px 10px; font-size: var(--fs-aux); color: var(--muted); background: var(--surface); border: 1px dashed #56604f; border-radius: 3px; pointer-events: none; white-space: nowrap; }

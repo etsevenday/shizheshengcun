@@ -218,5 +218,42 @@ namespace Survival.Core.Engine
             if (visibleIndex < shown.Count) return rest.IndexOf(shown[visibleIndex]);
             return rest.IndexOf(shown[shown.Count - 1]) + 1;
         }
+
+        // ───────────── 开发：试玩起点 ─────────────
+
+        /// <summary>
+        /// 开发：B63a2 卡行整理组（只造起点）。当前地面放齐八类：野果两批（一批新鲜度25%、一批100%，成牌组）、空水瓶＋瓶装净水（水瓶牌组）、木材（无保质）、
+        /// 石刀、衬垫护具、砍刀、9mm弹、草药、狼尸体（新鲜度50%）；随身野果22（同批超堆叠占两格）、烤肉1（新鲜度50%）、打火器1，共 3 张卡占 4 格。
+        /// </summary>
+        public string DebugShelfViewKit(GameState s)
+        {
+            var early = CreateItems(s, "berry", 3, s.Ground).Single();
+            early.ExpiresAt = s.GameMinute + 360;
+            early.ShelfFullMinutes = 1440;
+            CreateItems(s, "berry", 5, s.Ground);
+            if (BottleItemId is string bottle)
+            {
+                CreateItems(s, bottle, 1, s.Ground);
+                CreateBottles(s, "clean_water", 500 / WaterUnitMl("clean_water"), s.Ground);
+            }
+            CreateItems(s, "wood", 4, s.Ground);
+            CreateItems(s, "stone_knife", 1, s.Ground);
+            CreateItems(s, "padded_vest", 1, s.Ground);
+            CreateItems(s, "machete", 1, s.Ground);
+            CreateItems(s, "ammo_9mm", 6, s.Ground);
+            CreateItems(s, "herb", 2, s.Ground);
+            var wolf = CreateItems(s, "carcass_wolf", 1, s.Ground).Single();
+            if (wolf.ExpiresAt.HasValue && wolf.ShelfFullMinutes is int wf && wf > 1) wolf.ExpiresAt = s.GameMinute + wf / 2;
+            CreateItems(s, "berry", 22, ItemInstance.Carried);
+            var meat = CreateItems(s, "cooked_meat", 1, ItemInstance.Carried).Single();
+            if (meat.ShelfFullMinutes is int mf && mf > 1) meat.ExpiresAt = s.GameMinute + mf / 2;
+            CreateItems(s, "lighter", 1, ItemInstance.Carried);
+            Normalize(s, s.Ground);
+            Normalize(s, ItemInstance.Carried);
+            UpdateFlags(s);
+            var text = "开发：卡行整理组——地面野果两批（新鲜度25%、100%）、空水瓶＋瓶装净水、木材4、石刀、衬垫护具、砍刀、9mm弹6、草药2、狼尸体（新鲜度50%）；随身野果22（占两格）、烤肉1（新鲜度50%）、打火器1";
+            Emit(s, GameEventKind.Info, text + "。");
+            return text;
+        }
     }
 }

@@ -63,8 +63,9 @@ public sealed partial class GameSession
     /// <summary>组消失时清掉它的本地视图键（S14 Q717「组消失清本地视图键」）。</summary>
     public void ForgetDeck(string deckKey) => _deckOpen.Remove(deckKey);
 
-    /// <summary>地面某组此刻画出的可拖卡数：有收展键且展开时为成员数，其余 1（收叠正面或单成员）。</summary>
-    public int GroundDeckVisible(ListDeck d) => d.Toggle && DeckOpen(d.DeckKey) ? d.Members.Count : 1;
+    /// <summary>地面某组此刻画出的可拖卡数：有收展键且展开时为成员数，其余 1（收叠正面或单成员）；B63a2：被共享筛选隐藏的组为 0（S14 D10）。</summary>
+    public int GroundDeckVisible(ListDeck d) =>
+        ShelfFilter.Count > 0 && !ShelfFilter.Contains(E.ShelfCategory(d.ItemId)) ? 0 : d.Toggle && DeckOpen(d.DeckKey) ? d.Members.Count : 1;
 
     /// <summary>
     /// 地面同区拖到插入线（S14 Q1200 A）：被拖的卡所在组整组作为一个手排单位移动，插入线位置按当前画出的卡换算成手排下标；其余组相对位置不变。

@@ -206,8 +206,7 @@ public class B42HoverPeekTests
         var strip = Web("Components/LocationStrip.razor");
         Assert.That(strip, Does.Contain("PeekId=\"@Peek.Sel(SelectionKind.Resource, nodeId)\"").And.Contain("PeekId=\"@Peek.Sel(SelectionKind.Enemy, key)\""));   // B41e3：敌踪统一按卡键
         Assert.That(Web("Components/FireCard.razor"), Does.Contain("PeekId=\"@Peek.Sel(SelectionKind.Facility, fireId)\""));   // B57a 改期望（S09 文首 2026-11-18 Q981 同区多座火堆／柴炉各按具体实例办理：菜单与卡按这一座的火堆键 fk／FireKey）：原 GameEngine.FireIdOf(here)，现为这一座的设施 ID
-        var shelf = Web("Components/ItemShelf.razor");
-        Assert.That(shelf, Does.Contain("data-peek=\"@Peek.Sel(SelectionKind.ItemGroup, id, Owner, null, bk)\"").And.Contain("data-peek=\"@Peek.Sel(SelectionKind.Tool, toolId, Owner, inst)\""));
+        // B63a2 改（测试规则第 8 条，出处 HOVER-A01、A06）：ItemShelf 物品卡与叠卡后层的悬停键改由 bUnit B63a2ShelfLegacyUiTests.Hover_A01_PeekKeys_StackLayerAndTool 断渲染结果
         var pot = Web("Components/PotCard.razor");
         Assert.That(pot, Does.Contain("data-peek=\"@LiquidPeek(w.ItemId)\"").And.Contain("data-peek=\"@FoodPeek(f)\"").And.Contain("class=\"pc-head\" data-peek=\"@PotPeek\""));
         Assert.That(Web("Components/FoodCard.razor"), Does.Contain("data-peek=\"@Peek.Sel(SelectionKind.Tool, Item.ItemId, Item.Owner, Item.InstanceId)\""));

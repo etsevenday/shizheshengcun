@@ -247,7 +247,8 @@ window.survivalDrag = (function () {
     if (h.r.ok) {
       h.el.classList.add('drop-hover');
       h.el.classList.remove('drop-hover-no');
-      if (zoneLike) line.style.display = 'block';
+      // B63a2（02 Q1216 A）：排序中的行（按名称／按新鲜度）跨区落点不画插入线，只亮整行
+      if (zoneLike && h.r.line !== false) line.style.display = 'block';
       ghost.classList.remove('no');
       ghost.classList.toggle('preview', h.r.kind === 'preview');
       ghost.classList.toggle('ok', h.r.kind !== 'preview');

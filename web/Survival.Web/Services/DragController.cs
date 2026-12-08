@@ -45,8 +45,16 @@ public sealed class DragController
             var dst = DropTarget.Parse(key);
             if (dst == null) continue;
             var i = G.E.ResolveDrop(G.S, src, dst);
+            // B63a2（S07 D19、S14 D19-03）：按名称／按新鲜度的行不提示也不处理同区纯手排插入线——当作静默拒绝（不高亮、松手不提示）
+            if (i.Ok && i.Verb == DropVerb.Reorder && i.Instant != null && G.ShelfReorderBlocked(i.Instant.Zone))
+            {
+                map[key] = new { ok = false, kind = "quiet", label = "", reason = "", fall = false, qty = false, line = false };
+                continue;
+            }
             map[key] = new
             {
+                // B63a2（02 Q1216 A）：排序中的行做跨区落点不画插入线，只亮整行（物品照原规则落到手排末尾）
+                line = !(dst.Kind == DropTargetKind.Zone && G.ShelfReorderBlocked(dst.Id)),
                 ok = i.Ok,
                 // B59a（S11／S07 §Q1028／§Q1029）：静默拒绝 quiet——不高亮、不显示禁止原因、松手不提示，仍挡住落到所在区的回落
                 kind = !i.Ok ? (i.Silent || string.IsNullOrEmpty(i.Reason) ? "quiet" : "no") : i.Verb == DropVerb.Reorder ? "reorder" : i.IsPreview ? "preview" : i.StartsAction ? "start" : "instant",

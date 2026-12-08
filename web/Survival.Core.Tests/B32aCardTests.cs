@@ -98,8 +98,7 @@ public class B32aCardTests : TestBase
         Assert.That(strip, Does.Contain("Dim=\"empty\"\n                                Blocked=\"@(cardWhy != null)\" Busy=\"@CardStates.BusyResource(s, nodeId)\"").Or.Contain("Dim=\"empty\"\r\n                                Blocked=\"@(cardWhy != null)\" Busy=\"@CardStates.BusyResource(s, nodeId)\""));
         Assert.That(strip, Does.Contain("<ObjectCard Ink2=\"true\" Danger=\"@c.Danger\""), "B41e3：敌踪统一走卡视图，危险取内核卡视图（Q357 规则见 B41a/B41e1 用例）");
         Assert.That(Web("Components", "LocationCard.razor"), Does.Contain("Busy=\"@CardStates.BusyRoute(s, LocationId)\"").And.Contain("Badge=\"未开通\" BadgeClass=\"unbuilt\" Dim=\"true\""));
-        var shelf = Web("Components", "ItemShelf.razor");
-        Assert.That(shelf, Does.Contain("@(spoiledFront ? \"st-danger\" : \"\")").And.Contain("CardStates.BrokenTool(t) ? \"broken st-danger\""));
+        // B63a2 改（测试规则第 8 条，出处 Q345）：ItemShelf 腐败／损坏危险类名改由 bUnit B63a2ShelfLegacyUiTests.Q345_SpoiledStack_BrokenTool_DangerClass 断渲染结果
         var css = Web("wwwroot", "css", "cards.css");
         Assert.That(css, Does.Contain(".ocard.k2:is(.dim, .st-disabled) > .k2-art::after"), "不可用斜线只盖主图区");
     }
@@ -135,9 +134,7 @@ public class B32aCardTests : TestBase
         Assert.That(strip, Does.Contain("var sub = c.Kind is \"single\" or \"elite\" ? $\"健康 {Ui.N(one?.Hp ?? lead.Hp)}/{Ui.N(lead.Hp)}\" : names;"), "B41e3：敌踪卡副标（单卡健康数值）");
         var loc = Web("Components", "LocationCard.razor");
         Assert.That(loc, Does.Contain("<span class=\"k2-subtext\">单程@(edge?.BaseMinutes ?? 0)分钟</span>").And.Contain("<span class=\"dir-mark\""));
-        var shelf = Web("Components", "ItemShelf.razor");
-        Assert.That(shelf, Does.Contain("<div class=\"k2-sub is-qty\" title=\"@(qtyTip ?? infoLine)\">@qtyText</div>"), "Q356 取代：副标固定数量");
-        Assert.That(shelf, Does.Not.Contain("#@"), "物品卡不显示内部编号");
+        // B63a2 改（测试规则第 8 条，出处 Q356／Q349）：ItemShelf 副标数量与不显示内部编号改由 bUnit B63a2ShelfLegacyUiTests.Q340_Q361_QtySub_Reserved_NoInternalId 断渲染结果
     }
 
     // ───────────── B32a 试玩修复（线上构建 c38c397） ─────────────
@@ -146,9 +143,7 @@ public class B32aCardTests : TestBase
     [Test]
     public void PlaytestFix_SingleItemCardSpoiled()
     {
-        var shelf = Web("Components", "ItemShelf.razor");
-        Assert.That(shelf, Does.Contain("var spoiledT = e.IsSpoiled(s, t);"));
-        Assert.That(shelf, Does.Contain("@(spoiledT ? \"spoiled st-danger\" : \"\")"));
+        // B63a2 改（测试规则第 8 条，出处 B32a 试玩 1／Q345）：单件卡腐败类名改由 bUnit B63a2ShelfLegacyUiTests.PlaytestFix_SpoiledCarcass_SingleCardClass 断渲染结果
         var carcass = Cfg.Items.First(i => i.Id == "carcass_wolf");
         Assert.That(carcass.IsStackable, Is.False, "尸体逐件成卡，走单件卡分支");
     }
@@ -226,9 +221,7 @@ public class B32aCardTests : TestBase
         Assert.That(CardStates.ItemQtyText(1, 1), Is.EqualTo("×1（预留1）"));
         Assert.That(CardStates.ItemQtyText(8, 8), Is.EqualTo("×8（预留8）"));
         Assert.That(CardStates.ItemQtyText(8, 0), Is.EqualTo("×8"), "释放预留后回到只写总数");
-        var shelf = Web("Components", "ItemShelf.razor");
-        Assert.That(shelf, Does.Contain("var reservedN = list.Where(i => i.ReservedBy != null).Sum(i => i.Count);"), "预留数按本卡实际预留份数现算");
-        Assert.That(shelf, Does.Contain("var qtyText = CardStates.ItemQtyText(total, reservedN);"));
+        // B63a2 改（测试规则第 8 条，出处 Q361）：卡面「×8（预留2）」改由 bUnit B63a2ShelfLegacyUiTests.Q340_Q361_QtySub_Reserved_NoInternalId 断渲染结果
     }
 
     /// <summary>Q356-A01：堆叠食物、部分预留物品、独立耐久工具副标都是本卡数量；第二行已腐败/已损坏优先，其次保质，再耐久；不再出主图数量角标；复合锅卡不变。</summary>
@@ -259,7 +252,7 @@ public class B32aCardTests : TestBase
         Assert.That(CardStates.ItemLine2Of(E, s, filter), Is.EqualTo(ItemLine2.None));
 
         var shelf = Web("Components", "ItemShelf.razor");
-        Assert.That(shelf, Does.Not.Contain("k2-tag qty"), "去掉重复的主图数量角标");
+        // B63a2 改（测试规则第 8 条，出处 Q356）：「不出主图数量角标」改由 bUnit B63a2ShelfLegacyUiTests.Q340_Q361_QtySub_Reserved_NoInternalId 断渲染结果
         // B50b2 改（测试规则第 8 条；ItemShelf 工具卡抽成 ToolCard 片段、地面牌组正面写整组数量 Q855）：独立工具卡副标「×1」、被预留「×1（预留1）」
         // 改由 bUnit B50b2DeckUiTests.Q356_ToolCardQty_OwnAndReserved 断渲染结果，这里不再读源码
         // B51c1 改期望（出处 S08／R02 B51 §Q772）：已部署仍排最前，其后本单锁定工具的「本次生产结束后损坏」，再原第二行

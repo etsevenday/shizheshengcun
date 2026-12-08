@@ -9,7 +9,14 @@
     var e = G.E;
     var carried = Owner == ItemInstance.Carried;
     var items = s.Items.Where(i => i.Owner == Owner).ToList();
-    var order = e.OrderedCards(s, Owner);
+    // B63a2（S14 D10／D19、S06 D18／D19）：先按地面与随身共用的类别筛选，再按本行排序；只是显示顺序与可见范围，手排、牌组、实物与计数不变
+    var units = e.ShelfUnits(s, Owner);
+    var filtering = G.ShelfFilter.Count > 0;
+    var view = GameEngine.ShelfView(units, G.ShelfFilter, G.ShelfSortOf(Owner));
+    var order = view.Select(u => u.Lead).ToList();
+    // 02 Q1062 A：随身被筛掉的卡占的卡位画无字暗格（不画成「空位」）
+    var hiddenSlots = carried && filtering ? units.Where(u => !GameEngine.ShelfMatches(u, G.ShelfFilter)).Sum(u => u.Slots) : 0;
+    var noMatch = filtering && view.Count == 0 && items.Count > 0;
     var kinds = items.Select(i => i.ItemId).Distinct().Count();
     var sel = G.Selected;
     var grams = items.Sum(i => e.ItemGrams(s, i));
@@ -39,6 +46,13 @@
 <div data-pt="@(carried ? "shelf-carried" : "shelf-ground")" class="panel section @(carried ? "carried" : "ground") @(carried && G.CityBrowsing ? "city-readonly-row" : "")" inert="@(G.DialogueLocked || G.ProgressBgInert || (!carried && G.CityBrowsing))" aria-label="@full">
     @* 行首竖排区标题常驻可见（S14 §1.3 四区同屏）；完整区域语义与操作教学在悬停/键盘聚焦说明里（S14 §13.1） *@
     <div class="row-tag" tabindex="0" title="@($"{full}\n{help}")" data-tip="@($"{full} · {help}")" aria-label="@full">@Title</div>
+    @* B63a2：共享「筛选」放地面行行头，两行各自「排序」（S14 D10、D19） *@
+    <ShelfViewTools Owner="@Owner" Row="@Title" Filter="@(!carried)" />
+    @if (noMatch && carried)
+    {
+        @* 02 Q1062 A：随身一张都没命中时在卡位上方显示（S14 D10 原句） *@
+        <div class="shelf-nomatch" data-pt="shelf-nomatch" role="status">@ShelfViewCopy.NoMatch</div>
+    }
     <div class="row-scroll @(carried ? "slots5" : "")" data-wheel="@(carried ? null : "x")" data-drop="@($"zone:{Owner}")" data-drop-level="zone"
          style="@(carried ? $"--slots:{slots}" : null)">
         @foreach (var key in order)
@@ -167,11 +181,21 @@
         }
         @if (carried)
         {
+            @* B63a2（02 Q1062 A、Q1210 A）：被筛掉的卡占的卡位画无字暗格，接在命中的卡后面；无悬停、读屏忽略 *@
+            for (var k = 0; k < hiddenSlots; k++)
+            {
+                <div @key="@("hid" + k)" class="slot-hidden" data-pt="slot-hidden" aria-hidden="true"></div>
+            }
             @* 空位轻量表示（S06 §8：固定五个可见位置，无滚动、无分页） *@
             for (var k = used; k < e.MaxRootCards; k++)
             {
                 <div @key="@("empty" + k)" class="slot-free" aria-label="空随身卡位" title="空随身卡位：把地面物品卡拖到这里，或选中地面卡片后拾取">空位</div>
             }
+        }
+        @if (noMatch && !carried)
+        {
+            @* B63a2（S14 D10）：地面有物但都被筛掉时写原句；真正无物时沿下面的原空态 *@
+            <div class="empty-zone shelf-nomatch-ground" data-pt="shelf-nomatch" role="status"><strong>@ShelfViewCopy.NoMatch</strong></div>
         }
         @if (items.Count == 0 && !carried)
         {
