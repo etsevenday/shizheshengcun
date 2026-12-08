@@ -215,6 +215,8 @@ namespace Survival.Core.Engine
         public string Zone { get; set; } = "";
         /// <summary>排序：被移动的卡片键与插入位置（在去掉该卡后的列表里的下标）。</summary>
         public string CardKey { get; set; } = "";
+        /// <summary>B50b2（Q1200）：整组排序时本组全部卡片键（null＝单卡排序，用 <see cref="CardKey"/>）。</summary>
+        public List<string>? CardKeys { get; set; }
         public int Index { get; set; }
         /// <summary>幂等请求号：同一请求重复提交只生效一次（拖拽与容器案 9）。</summary>
         public string? RequestId { get; set; }
@@ -345,6 +347,11 @@ namespace Survival.Core.Engine
             new InstantRequest { Kind = InstantKind.DryingDrop, InstanceId = headInstanceId, Slot = slot, CardKey = recipeId, Count = count };
         public static InstantRequest Reorder(string zone, string cardKey, int index) =>
             new InstantRequest { Kind = InstantKind.Reorder, Zone = zone, CardKey = cardKey, Index = index };
+        /// <summary>
+        /// B50b2（S14 Q1200 A）：地面收叠牌组整组改手排位置——keys 为本组全部卡片键，index 为去掉这些键后的列表里的插入下标（<see cref="GameEngine.DeckDropIndex"/>）。
+        /// </summary>
+        public static InstantRequest ReorderDeck(string zone, IEnumerable<string> keys, int index) =>
+            new InstantRequest { Kind = InstantKind.Reorder, Zone = zone, CardKey = keys.FirstOrDefault() ?? "", CardKeys = keys.ToList(), Index = index };
 
         public InstantRequest WithRequestId(string? id)
         {

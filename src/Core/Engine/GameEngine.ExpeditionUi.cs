@@ -11,6 +11,9 @@ namespace Survival.Core.Engine
     {
         public int InstanceId { get; set; }
         public string Text { get; set; } = "";
+        /// <summary>B50b2（Q1201、Q849）：行文字拆成「{物名}」＋数量＋「{其余}」，牌组正面／展开成员换数量用（Text＝Name＋×Count＋Tail）。</summary>
+        public string Name { get; set; } = "";
+        public string Tail { get; set; } = "";
         /// <summary>本次地牢实例的战利品（可封存）。</summary>
         public bool Reward { get; set; }
         public bool Spoiled { get; set; }
@@ -87,10 +90,11 @@ namespace Survival.Core.Engine
             {
                 var reward = it.RewardOrigin == e.InstanceId;
                 var spoiled = IsSpoiled(s, it);
+                var tail = (where.Length > 0 ? $"（{where}）" : "") + (reward ? " · 战利品" : "") + SpoiledListSuffix(s, it, " · 已腐败");
                 return new ExpeditionStoreRow
                 {
                     InstanceId = it.InstanceId, Reward = reward, Spoiled = spoiled, CanSeal = reward && SealBlocked(s, it.InstanceId) == null,
-                    Text = $"{ItemName(it.ItemId)}×{it.Count}" + (where.Length > 0 ? $"（{where}）" : "") + (reward ? " · 战利品" : "") + SpoiledListSuffix(s, it, " · 已腐败"),
+                    Name = ItemName(it.ItemId), Tail = tail, Text = $"{ItemName(it.ItemId)}×{it.Count}" + tail,
                 };
             }
             foreach (var a in s.PartyActors)
@@ -101,11 +105,14 @@ namespace Survival.Core.Engine
             }
             foreach (var it in s.Items.Where(i => i.Owner == s.Ground).OrderBy(i => i.InstanceId)) v.Ground.Add(Row(it, ""));
             foreach (var it in SealedItems(s, e.InstanceId))
+            {
+                var tail = " · 封存中·本次不可直接使用" + SpoiledListSuffix(s, it, " · 已腐败");
                 v.Sealed.Add(new ExpeditionStoreRow
                 {
                     InstanceId = it.InstanceId, Reward = true, Spoiled = IsSpoiled(s, it),
-                    Text = $"{ItemName(it.ItemId)}×{it.Count} · 封存中·本次不可直接使用" + SpoiledListSuffix(s, it, " · 已腐败"),
+                    Name = ItemName(it.ItemId), Tail = tail, Text = $"{ItemName(it.ItemId)}×{it.Count}" + tail,
                 });
+            }
             v.Elsewhere = DungeonLeftovers(s, e.DungeonId)
                 .Where(x => x.Item.Owner != s.Ground && !x.Item.Owner.StartsWith(SealedPrefix))
                 .Select(x => $"{ItemName(x.Item.ItemId)}×{x.Item.Count}（{x.From}{SpoiledListSuffix(s, x.Item, "，已腐败")}）").ToList();

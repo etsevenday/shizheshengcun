@@ -104,6 +104,7 @@ namespace Survival.Core.Engine
         private ActionResult Reorder(GameState s, InstantRequest r)
         {
             if (r.Zone != ItemInstance.Carried && r.Zone != s.Ground) return ActionResult.Fail("只能整理随身或当前地面的卡片");
+            if (r.CardKeys is { Count: > 0 }) return ReorderBlock(s, r);   // B50b2（Q1200）：收叠牌组整组改位
             var list = OrderedCards(s, r.Zone);
             if (!list.Remove(r.CardKey)) return ActionResult.Fail("这张卡已不在该区域");
             var index = r.Index < 0 ? 0 : r.Index > list.Count ? list.Count : r.Index;
