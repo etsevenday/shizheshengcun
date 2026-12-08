@@ -21,6 +21,7 @@
     { "key": "Escape", "while": "[data-recipe]", "max": 3 },
 
     { "note": "四瓶脏水拖进地面空分量水壶（B61a2a 拖放互倒），壶脏水2000" },
+    { "click": "pt=shelf-ground >> [data-pt=ground-deck][data-deck*=water_bottle] >> pt=deck-expand", "label": "B50b2 Q717：地面水瓶默认收叠成一组（正面不一定是要找的那只），先展开逐瓶找" },
     { "drag": "pt=shelf-ground >> pt=card-water_bottle >> text=瓶装脏水", "to": "pt=shelf-ground >> pt=card-ration_canteen", "label": "第1瓶倒进空壶" },
     { "expect": ".event", "text": "从瓶装脏水倒脏水500毫升到分量水壶。" },
     { "drag": "pt=shelf-ground >> pt=card-water_bottle >> text=瓶装脏水", "to": "pt=shelf-ground >> pt=card-ration_canteen" },

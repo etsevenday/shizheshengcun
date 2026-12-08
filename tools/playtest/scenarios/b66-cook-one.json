@@ -10,6 +10,7 @@
     {"key": "Escape", "until": "text==保存并返回标题", "max": 6},
     {"click": "text=B16 材料包", "label": "开发入口：B16 材料包（地面瓶装净水，供喝水过时间；B61a2b Q1053 撤水卡后不再用地面净水卡）"},
     {"key": "Escape", "while": "text==保存并返回标题", "max": 3},
+    {"click": "pt=shelf-ground >> [data-pt=ground-deck][data-deck*=water_bottle] >> pt=deck-expand", "label": "B50b2 Q717：地面水瓶默认收叠成一组（正面不一定是要找的那只），先展开逐瓶找"},
     {"drag": "pt=shelf-ground >> pt=card-water_bottle >> text=瓶装净水", "to": "pt=shelf-carried >> pt=card-pot >> .pc-sum", "label": "瓶装净水500拖进锅（Q1053 撤水卡：原地面净水卡 Shift 拖进锅选最多）"},
     {"drag": "pt=shelf-ground >> pt=card-water_bottle >> text=瓶装净水", "to": "pt=shelf-carried >> pt=card-pot >> .pc-sum", "label": "第二瓶500拖进锅（锅满1000）"},
     {"expect": "pt=shelf-carried >> pt=card-pot", "text": "净水 1000/1000"},

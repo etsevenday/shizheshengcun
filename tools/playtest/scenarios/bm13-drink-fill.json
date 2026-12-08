@@ -8,6 +8,7 @@
 
     { "note": "路线1：主角自饮。新局水分80.00；先喝300毫升（80+18=98，未到上限，实际＝名义18）" },
     { "eval": "[...document.querySelectorAll('button')].map(b=>b.textContent.replace(/\\s+/g,'')).find(t=>t.startsWith('水分'))", "equals": "水分80.00/100", "label": "起点水分80.00" },
+    { "click": "pt=shelf-ground >> [data-pt=ground-deck][data-deck*=water_bottle] >> pt=deck-expand", "label": "B50b2 Q717：地面两瓶默认收叠成一组，先展开逐瓶选" },
     { "click": "pt=shelf-ground >> pt=card-water_bottle", "nth": 0, "label": "选地面第一瓶净水（B61a2b Q1053 撤水卡：原地面净水卡）" },
     { "click": "[data-drink-entry]", "label": "饮用" },
     { "click": "[data-drink] [aria-label=增加]" },

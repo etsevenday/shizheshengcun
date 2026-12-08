@@ -11,6 +11,7 @@
     { "use": "dlg" },
 
     { "note": "B61b ① PRO08（S15 D6）：地面瓶装脏水拾到随身，选中随身那只 → 系统提示 PRO08（拾取完成 PRO11 后完成提示约 8 秒，等系统提示入口回来）" },
+    { "click": "pt=shelf-ground >> [data-pt=ground-deck][data-deck*=water_bottle] >> pt=deck-expand", "label": "B50b2 Q717：地面水瓶默认收叠成一组（正面不一定是要找的那只），先展开逐瓶找" },
     { "click": "pt=shelf-ground >> pt=card-water_bottle >> text=瓶装脏水", "label": "选地面瓶装脏水" },
     { "key": "Space", "label": "拾取到随身" },
     { "key": "Escape", "while": ".apop", "max": 2 },

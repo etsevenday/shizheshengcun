@@ -123,6 +123,7 @@
     { "key": "Escape", "until": "text==保存并返回标题", "max": 6 },
     { "click": "text=陶窑1批＋净水台2批原料", "label": "开发入口：地面瓶装脏水（B61a2b Q1053 撤水卡后开发入口发水改发水瓶）" },
     { "key": "Escape", "while": "text==保存并返回标题", "max": 3 },
+    { "click": "pt=shelf-ground >> [data-pt=ground-deck][data-deck*=water_bottle] >> pt=deck-expand", "label": "B50b2 Q717：地面水瓶默认收叠成一组（正面不一定是要找的那只），先展开逐瓶找" },
     { "drag": "pt=shelf-ground >> pt=card-water_bottle >> text=瓶装脏水", "to": "pt=shelf-carried >> pt=card-pot >> .pc-sum", "label": "瓶装脏水500倒进锅（Q1053：原地面脏水卡 Shift 拖进锅）" },
     { "expect": "pt=shelf-carried >> pt=card-pot", "text": "脏水 300/1000", "label": "B61a2b 试玩修复 2：开发入口地面物资改发瓶装脏水300毫升，排在最前，倒进锅的是这一瓶（原 500 来自上一步入口的瓶）" },
     { "click": "pt=shelf-carried >> pt=card-pot >> .pc-head", "label": "点锅卡标题" },

@@ -1,11 +1,14 @@
 {
-  "desc": "B61a1 水瓶与取水装进容器（新开局起，野外散水源）：①新局营地地面两件「瓶装净水」各500毫升（530克）、不再有净水卡，详情目录句（S15 D6、S10 D6、Q1058 A）；②喝空同一瓶→「空水瓶」30克、详情「好想用来装点什么。」（S07 D13、S06 D6b）；③溪流浅滩点「取水」→选容器层（满瓶不列，Q1057 A），选空水瓶确认→装进所选容器、地面不出水卡、结果句「已从…取脏水500毫升，装入空水瓶。」（S05 D6／D6a）；⑤满瓶拖到散水源静默；锅从随身／地面拖到散水源松手直接开始（Q1114 A）；⑥随身29.4公斤时锅只列「可装600毫升」，装后30公斤，卡面原因「装入后携带将超过30公斤」，随身锅拖上去静默，放到地面再拖不受负重限制装满（Q1056 A）；⑦旧磨坊原瓶装补给点发「瓶装净水×2」实物瓶各500（S10 B61a、B61a-03）；⑩部分饮用后存读档，同一瓶余量不变（S10 D6）。来源：doc/开发记录/B61a1 水瓶与取水装进容器.md（B61a1.4、B61a1.5）；S10「2026-11-24 B61a 水只装在容器里」与「交互融合 D6」；02 Q1054—Q1058、Q1114",
+  "desc": "B61a1 水瓶与取水装进容器（新开局起，野外散水源）：①新局营地地面两件「瓶装净水」各500毫升（530克；B50b2 Q717 默认收叠成「牌组 · 2张」，展开后逐瓶看）、不再有净水卡，详情目录句（S15 D6、S10 D6、Q1058 A）；②喝空同一瓶→「空水瓶」30克、详情「好想用来装点什么。」（S07 D13、S06 D6b）；③溪流浅滩点「取水」→选容器层（满瓶不列，Q1057 A），选空水瓶确认→装进所选容器、地面不出水卡、结果句「已从…取脏水500毫升，装入空水瓶。」（S05 D6／D6a）；⑤满瓶拖到散水源静默；锅从随身／地面拖到散水源松手直接开始（Q1114 A）；⑥随身29.4公斤时锅只列「可装600毫升」，装后30公斤，卡面原因「装入后携带将超过30公斤」，随身锅拖上去静默，放到地面再拖不受负重限制装满（Q1056 A）；⑦旧磨坊原瓶装补给点发「瓶装净水×2」实物瓶各500（S10 B61a、B61a-03）；⑩部分饮用后存读档，同一瓶余量不变（S10 D6）。来源：doc/开发记录/B61a1 水瓶与取水装进容器.md（B61a1.4、B61a1.5）；S10「2026-11-24 B61a 水只装在容器里」与「交互融合 D6」；02 Q1054—Q1058、Q1114",
   "batch": "B61a1",
   "watch": ["pt=water-pick", "pt=water-pick-confirm", "pt=water-into-line"],
   "steps": [
     { "use": "new-game" },
 
     { "note": "① S15 D6：新局营地地面两瓶各500毫升，不再有10份净水卡；卡面第二行「500毫升」（Q1058 A）；详情530克、S10 目录句" },
+    { "expect": "pt=shelf-ground >> pt=card-water_bottle", "count": 1, "label": "B50b2 Q717：两件水瓶默认收叠成一组，只露正面" },
+    { "expect": "pt=shelf-ground >> [data-pt=ground-deck][data-deck*=water_bottle] >> pt=deck-count", "textIs": "牌组 · 2张", "label": "B50b2 Q717：牌组 · 2张" },
+    { "click": "pt=shelf-ground >> [data-pt=ground-deck][data-deck*=water_bottle] >> pt=deck-expand", "label": "B50b2 Q717：展开水瓶牌组" },
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "count": 2, "label": "开局两件水瓶" },
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "text": "瓶装净水", "label": "三态名：瓶装净水" },
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "text": "500毫升", "label": "卡面第二行 500毫升（Q1058 A）" },
@@ -119,6 +122,7 @@
     { "click": "[data-pt=res-go][data-node=w13_mill_bottles]", "label": "搜集瓶装净水点" },
     { "waitGone": "text=行动进行中", "timeout": 60000 },
     { "expect": ".event", "text": "瓶装净水×2，已放在旧磨坊地面", "label": "结果句片段「瓶装净水×2」" },
+    { "click": "pt=shelf-ground >> [data-pt=ground-deck][data-deck*=water_bottle] >> pt=deck-expand", "label": "B50b2 Q717：旧磨坊地面两瓶是新的一组，默认收叠，先展开" },
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "count": 2 },
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "nth": 0, "text": "500毫升" },
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "nth": 1, "text": "500毫升" },
@@ -135,6 +139,8 @@
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "nth": 0, "text": "300毫升", "label": "瓶内余300毫升" },
     { "use": "save-to-title" },
     { "use": "continue" },
+    { "expect": "pt=shelf-ground >> pt=card-water_bottle", "count": 1, "label": "B50b2 Q717：读档是新会话，牌组回到默认收叠" },
+    { "click": "pt=shelf-ground >> [data-pt=ground-deck][data-deck*=water_bottle] >> pt=deck-expand", "label": "B50b2 Q717：展开" },
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "count": 2, "label": "读档后仍两瓶" },
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "nth": 0, "text": "300毫升", "label": "读档后余量300毫升不变" },
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "nth": 1, "text": "500毫升" },

@@ -120,6 +120,10 @@
       "label": "先关菜单去装锅"
     },
     {
+      "click": "pt=shelf-ground >> [data-pt=ground-deck][data-deck*=water_bottle] >> pt=deck-expand",
+      "label": "B50b2 Q717：地面水瓶默认收叠成一组（正面不一定是要找的那只），先展开逐瓶找"
+    },
+    {
       "drag": "pt=shelf-ground >> pt=card-water_bottle >> text=瓶装脏水",
       "to": "pt=shelf-carried >> pt=card-pot >> .pc-sum",
       "label": "瓶装脏水倒进锅（B61a2b 试玩修复 2：开发入口地面物资改发水瓶，原地面脏水卡 Shift 拖进锅选最多）"
