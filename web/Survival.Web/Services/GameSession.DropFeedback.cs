@@ -26,7 +26,7 @@ public sealed partial class GameSession
     /// 且没有中央进度遮罩、对白、游戏菜单、拖放数量框或主城鸟瞰浏览盖着。
     /// </summary>
     public bool SlotHintLayer(bool top) =>
-        State != null && top && !ProgressLock && !DialogueLocked && !MenuOpen && PendingDrop == null && !CityBrowsing;
+        State != null && top && !ProgressLock && !DialogueLocked && !MenuOpen && PendingDrop == null && PendingChoice == null && !CityBrowsing;
 
     /// <summary>S07 D17：普通拖拽移动成功后要给焦点的那张实际落地卡（CSS 选择器）；GameScreen 渲染后读一次即清。</summary>
     public string? DropFocusPending { get; set; }
@@ -61,7 +61,7 @@ public sealed partial class GameSession
     private void QueueDropFocus((string target, string srcZone, string srcKey)? plan, ActionResult res)
     {
         if (plan is not { } p || !res.Ok || res.Duplicate) return;
-        if (DialogueLocked || ProgressLock || MenuOpen || PendingDrop != null) return;
+        if (DialogueLocked || ProgressLock || MenuOpen || PendingDrop != null || PendingChoice != null) return;
         DropFocusPending = p.target;
         var srcLeft = S.Items.Any(i => i.Owner == p.srcZone && E.CardKey(i) == p.srcKey);
         DropFocusFallback = srcLeft ? ShelfCardKeySelector(p.srcZone, p.srcKey) : null;

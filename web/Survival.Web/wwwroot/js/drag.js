@@ -143,7 +143,8 @@ window.survivalDrag = (function () {
     var title = st.el.getAttribute('data-drag-title') || (st.el.querySelector('.ctitle') || st.el).innerText;
     // B43（S14「可选数量的拖拽落点预览 选数量 Shift」）：合法多份落点上常驻键帽，原「按住 Shift 松手可选数量」解释保留在落点说明里
     // B64b1（S07 D11、02 Q1069 A）：dg-label 只写实际将执行的短动作；「按住 Shift 松手可选数量」作第二行 dg-shift 保留
-    ghost.innerHTML = '<div class="dg-title"></div><div class="dg-from"></div><div class="dg-label"></div><div class="dg-shift" hidden>' + SHIFT_HINT + '</div><div class="dg-key" hidden>' + DRAG_QTY + ' <kbd class="kc">' + SHIFT + '</kbd></div>';
+    // B64b2（S07 D25）：短动作下一行 dg-out 写 .NET 给的「预计产物：{产物清单}」（out），没有可靠产物、离开有效目标即隐藏
+    ghost.innerHTML = '<div class="dg-title"></div><div class="dg-from"></div><div class="dg-label"></div><div class="dg-out" hidden></div><div class="dg-shift" hidden>' + SHIFT_HINT + '</div><div class="dg-key" hidden>' + DRAG_QTY + ' <kbd class="kc">' + SHIFT + '</kbd></div>';
     ghost.querySelector('.dg-title').textContent = title.replace(/\s+/g, ' ').trim();
     ghost.querySelector('.dg-from').textContent = st.el.getAttribute('data-drag-from') || '';
     document.body.appendChild(ghost);
@@ -249,6 +250,12 @@ window.survivalDrag = (function () {
     if (qkey) qkey.hidden = !(h && h.r && h.r.ok && h.r.qty);
     var shiftLine = ghost.querySelector('.dg-shift');
     if (shiftLine) shiftLine.hidden = !(h && h.r && h.r.ok && h.r.qty);
+    var outLine = ghost.querySelector('.dg-out');
+    if (outLine) {
+      var out = h && h.r && h.r.ok && h.r.out ? h.r.out : '';
+      outLine.textContent = out;
+      outLine.hidden = !out;
+    }
     st.hit = h;
     // B59a（S11／S07 §Q1028／§Q1029）：静默拒绝的落点（满位、不接受该物、无操作资格）不高亮、不写禁止原因
     if (!h || !h.r || (!h.r.ok && h.r.kind === 'quiet')) {

@@ -449,6 +449,13 @@ button:is(:disabled, .gate-off, .off) .kc, button[aria-disabled="true"] .kc { co
 /* B64b1（02 Q1069 A）：「按住 Shift 松手可选数量」是拖影第二行（短动作下） */
 .drag-ghost .dg-shift { font-size: var(--fs-aux); color: var(--muted); white-space: nowrap; }
 .drag-ghost .dg-shift[hidden] { display: none; }
+/* B64b2（S07 D25、S14 D25 节 UI 条目「沿 D11 动作短词排在实际原卡身份旁」）：「预计产物：{产物清单}」紧接短动作一行，可换行不截字 */
+.drag-ghost .dg-out { font-size: var(--fs-aux); color: var(--text); overflow-wrap: anywhere; }
+.drag-ghost .dg-out[hidden] { display: none; }
+/* B64b2（S07 D14）：「选择操作」层——每项一行整宽按钮，默认无选中项（不加 primary 样式） */
+.drop-choice .dc-list { display: flex; flex-direction: column; gap: 8px; }
+.drop-choice .dc-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 40px; padding: 8px 12px; text-align: left; }
+.drop-choice .dc-tag { overflow-wrap: anywhere; }
 :is(.tbar-go, .apop-go, .primary, .secondary, .dlg-next) .kc { margin-left: 6px; }
 /* 战斗：技能卡位键帽 1—5（卡顶中间，不压左上等级与右上 AP／锁）、武器页签键帽 Q／E、目标预测区「上一目标 ←」「下一目标 →」、地图工具键帽 */
 /* B43 试玩修复：卡位键帽放在左上等级角标正下方（不与右上 AP／锁横向相挤；图标居中，左侧有空） */

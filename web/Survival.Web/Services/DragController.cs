@@ -58,10 +58,13 @@ public sealed class DragController
                 line = !(dst.Kind == DropTargetKind.Zone && G.ShelfReorderBlocked(dst.Id)),
                 ok = i.Ok,
                 // B59a（S11／S07 §Q1028／§Q1029）：静默拒绝 quiet——不高亮、不显示禁止原因、松手不提示，仍挡住落到所在区的回落
-                kind = !i.Ok ? (i.Silent || string.IsNullOrEmpty(i.Reason) ? "quiet" : "no") : i.Verb == DropVerb.Reorder ? "reorder" : i.IsPreview ? "preview" : i.StartsAction ? "start" : "instant",
+                // B64b2（S07 D14）：多动作落点松手先开「选择操作」层——与预览同一种琥珀高亮
+                kind = !i.Ok ? (i.Silent || string.IsNullOrEmpty(i.Reason) ? "quiet" : "no") : i.Verb == DropVerb.Reorder ? "reorder" : i.IsPreview || i.Verb == DropVerb.Choose ? "preview" : i.StartsAction ? "start" : "instant",
                 label = i.Label,
                 // B64b1（S07 D11、02 Q1069 A）：拖动卡面写实际将执行的短动作（原整句 label 移到右栏悬停预估，见 DragHover）；不合法为空
                 act = i.Short,
+                // B64b2（S07 D25、S14 D25-02）：拖动卡面「预计产物：{产物清单}」，无可靠产物为空串（drag.js 不显示这一行）
+                @out = i.Products.Length > 0 ? DropProductCopy.Line(i.Products) : "",
                 reason = i.Reason,
                 fall = i.FallThrough,
                 // B35a2a 试玩修复（S14 Q995 A「添加燃料 · {燃料名}」、Q941 A 普通松手也开数量窗）：松手本就开数量窗的落点不追加“按住 Shift 松手可选数量”与「选数量 Shift」键帽
@@ -89,6 +92,12 @@ public sealed class DragController
         // 松手时按当前状态重新解析：起拖后状态可能已变（引用失效即刷新）
         var intent = G.E.ResolveDrop(G.S, src, dst);
         if (!intent.Ok) return Result(false, intent.Silent ? "" : intent.Reason);
+        // B64b2（S07 D14）：同一配对两条及以上可执行动作——先开「选择操作」层，选定后才走该动作原流程（此前不耗时、不扣物）
+        if (intent.Verb == DropVerb.Choose)
+        {
+            G.OpenDropChoice(sourceKey, targetKey, index, shift, intent, _requestId);
+            return Result(true, "");
+        }
         // B35a2a（S14 Q941 A）：拖燃料到锻炉／陶窑／公共锻炉卡普通松手也先开数量窗（不快投，Shift 不跳过）
         if ((shift || intent.AskQuantity) && intent.Quantifiable)
         {

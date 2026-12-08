@@ -106,7 +106,8 @@ namespace Survival.Core.Engine
     /// 拖拽动词。Ignite 是 v0.7 第 4.1 节的点火专用修订：打火器松手即开始点火（不再打开需要再按“开始”的预览），
     /// 其余耗时交互（指定工具采集、配方）仍是预览类。
     /// </summary>
-    public enum DropVerb { None, Reorder, Transfer, AddFuel, Ignite, FillPot, PutInFire, PutFood, TakeOut, PreviewGatherTool, PreviewRecipe, MoveToPot, LoadDrying, InvestSite, AddStationFuel, DrawWater, Pour }
+    /// <summary>B64b2（S07 D14）：Choose＝同一配对有两条及以上可执行动作，松手先开「选择操作」层（各项在 <see cref="DropIntent.Choices"/>）。</summary>
+    public enum DropVerb { None, Reorder, Transfer, AddFuel, Ignite, FillPot, PutInFire, PutFood, TakeOut, PreviewGatherTool, PreviewRecipe, MoveToPot, LoadDrying, InvestSite, AddStationFuel, DrawWater, Pour, Choose }
 
     /// <summary>落点解析结果：即时类带 Instant（壳直接提交），开始类带 Action（壳松手即开始），预览类带 Action 或候选配方（壳打开面板预选）。</summary>
     public sealed class DropIntent
@@ -140,6 +141,13 @@ namespace Survival.Core.Engine
         public int DefaultQuantity { get; set; }
         /// <summary>B35a2a（S14 Q941 A）：普通松手也先开数量窗（不快投，Shift 不跳过）。</summary>
         public bool AskQuantity { get; set; }
+
+        /// <summary>B64b2（S07 D14）：<see cref="DropVerb.Choose"/> 的各项（去重后的可执行动作，原顺序）；其余落点为空。</summary>
+        public List<DropIntent> Choices { get; set; } = new List<DropIntent>();
+        /// <summary>B64b2（S07 D14「选法前及最终提交重验绑定的真实源、目标和选定动作」）：本条动作在这一配对里的身份（来源序号#事务键），选择层提交时按它重验。</summary>
+        public string ChoiceKey { get; set; } = "";
+        /// <summary>B64b2（S07 D25、S14 D25-02）：拖动卡面「预计产物：」后面的产物清单（按原配方顺序以「、」分隔）；无可靠产物为空串。</summary>
+        public string Products { get; set; } = "";
 
         /// <summary>预览类：只打开面板预选，不提交。B59a（S11 §Q1029 取代 Q926 A）：拖到晾制位不再是预览（原 PreviewDrying 撤下），改为即时投料 LoadDrying。</summary>
         public bool IsPreview => Verb == DropVerb.PreviewGatherTool || Verb == DropVerb.PreviewRecipe;
@@ -204,6 +212,17 @@ namespace Survival.Core.Engine
         /// 落在晾制位上的任何拒绝（含死亡、战斗、忙碌等前置门槛）一律静默。
         /// </summary>
         public DropIntent ResolveDrop(GameState s, DropSource src, DropTarget dst)
+        {
+            // B64b2（S07 D14）：同一配对去重后两条及以上可执行动作时先选动作；只有一条照原流程；没有按原拒绝。D25：合法单一动作补预计产物
+            var options = DropOptions(s, src, dst, out var single);
+            if (options.Count >= 2) return ChooseIntent(options);
+            var intent = options.Count == 1 ? options[0] : single;
+            intent.Products = DropProductsOf(s, intent);
+            return intent;
+        }
+
+        /// <summary>原有的单一落点解析（B64b2 前的 ResolveDrop 本体）：每个落点只出一个结果。</summary>
+        private DropIntent ResolveSingleDrop(GameState s, DropSource src, DropTarget dst)
         {
             // B62（Q1115 A、次要 ⑦ 按 A）：拖到工地材料槽——拖错格、格满、同伴物品卡等先静默，其余失败沿 B57 原句（不整体静默）
             if (dst.Kind == DropTargetKind.SiteSlot && CardHead(s, src) is ItemInstance slotHead && SiteSlotQuiet(s, src, slotHead, dst)) return DropIntent.Quiet();

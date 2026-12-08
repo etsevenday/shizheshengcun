@@ -214,6 +214,7 @@
 </div>
 
 <DropQuantity />
+<DropChoice />
 <EndScreens />
 @* B34b（R03 §Q572）：战斗已经收束（胜利、撤退、死亡）时，最后几段特写在结算画面之上播完或被跳过，再露出收束画面；菜单在它之上 *@
 @* B34 试玩修复 B2（S14 Q528.2）：自然胜利／撤退收束时已打开的全记录持有本场最终只读内容；最后几段特写仍在它之上播完 *@
@@ -574,6 +575,7 @@
         {
             case EscOwner.EndedLog: G.CloseEndedLog(); break;
             case EscOwner.DropQty: G.CancelDropQuantity(); break;
+            case EscOwner.DropChoice: G.CancelDropChoice(); break;
             case EscOwner.SiteQty: G.CancelSiteInvest(); break;
             case EscOwner.Status: G.PinStatus(null); break;
             // B31d（Q338）：居中局部盘是当前操作层，Esc 先撤回本盘（同点遮罩），焦点回到触发控件
