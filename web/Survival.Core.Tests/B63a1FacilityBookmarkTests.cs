@@ -131,6 +131,65 @@ public class B63a1FacilityBookmarkTests : TestBase
         Assert.That(E.BookmarkName(s, six.Mark!), Is.EqualTo("工作台"));
     }
 
+    /// <summary>
+    /// 变异测试补测（M1353）：遮蔽棚、床垫设签后不再是已建成（从已建成里去掉）——按号为无法定位（S14 D9 原提示，Q1231「目标消失……沿 D9」），
+    /// 对象名（数字层已占名、读屏「书签{n}，{对象名}」）仍读 Q1012 设施名「遮蔽棚」「床垫」（SiteFacilityNames）。配对：去掉前两者都找到。
+    /// </summary>
+    [Test]
+    public void Q1231_ShelterAndBedGone_Lost_NameKept()
+    {
+        var s = CampBuilt();
+        Ok(E.SetBookmark(s, 1, BookmarkTarget.Facility("shelter|camp")));
+        Ok(E.SetBookmark(s, 2, BookmarkTarget.Facility("bed|camp")));
+        Assert.That((E.FindBookmark(s, 1).Find, E.FindBookmark(s, 2).Find), Is.EqualTo((BookmarkFind.Found, BookmarkFind.Found)), "配对：建成时找到");
+        var fac = s.Locations["camp"].Facility;
+        fac.ShelterBuilt = false;
+        fac.BedBuilt = false;
+        E.UpdateFlags(s);
+        Assert.That(E.FacilityMarksHere(s).Select(m => m.Key), Has.No.Member("shelter|camp").And.No.Member("bed|camp"), "起点核对：两者都不在本图已建成设施里");
+        var one = E.FindBookmark(s, 1);
+        var two = E.FindBookmark(s, 2);
+        Assert.That((one.Find, two.Find), Is.EqualTo((BookmarkFind.Lost, BookmarkFind.Lost)));
+        Assert.That((E.BookmarkName(s, one.Mark!), E.BookmarkName(s, two.Mark!)), Is.EqualTo(("遮蔽棚", "床垫")));
+    }
+
+    /// <summary>
+    /// 变异测试补测（M1353）：安全屋设签后不再是已建成——按号无法定位，对象名仍是这座安全屋的卡名：玩家改的名字「北屋」（同设施栏卡名）；
+    /// 没改过名时读 Q1012 设施名「安全屋」。
+    /// </summary>
+    [Test]
+    public void Q1231_SafehouseGone_Lost_NameKept()
+    {
+        var s = New();
+        Assert.That(E.DebugBuildSafehouse(s), Does.Contain("直接建成"));
+        Ok(E.SetBookmark(s, 7, BookmarkTarget.Facility("safehouse|camp")));
+        var sh = s.Locations["camp"].Safehouse!;
+        sh.Built = false;
+        E.UpdateFlags(s);
+        var seven = E.FindBookmark(s, 7);
+        Assert.That(seven.Find, Is.EqualTo(BookmarkFind.Lost), "D9 原提示路径：无法定位");
+        Assert.That(E.BookmarkName(s, seven.Mark!), Is.EqualTo("安全屋"), "没改过名：Q1012「安全屋」");
+        sh.Name = "北屋";
+        Assert.That(E.BookmarkName(s, seven.Mark!), Is.EqualTo("北屋"), "改过名：读这座安全屋的名字");
+    }
+
+    /// <summary>
+    /// 变异测试补测（M1353）：公共设施对象名在它不在当前图时（离开营区工坊后取那个书签的对象名）仍按键里的公共站 Id 读配置卡名「营区工坊工作台」（S14 Q997 A 例），
+    /// 不是键本身、也不是别的公共站名。
+    /// </summary>
+    [Test]
+    public void Q1231_PublicStation_NameAwayFromIt()
+    {
+        var s = New();
+        E.DebugTeleport(s, "h03_workshop");
+        var key = $"pub|{s.Seed}|public:h03_workshop:workbench";
+        Assert.That(E.FacilityMarksHere(s).Select(m => m.Key), Has.Member(key), "起点核对：营区工坊里有这座公共工作台");
+        E.DebugTeleport(s, "camp");
+        Assert.That(E.FacilityMarksHere(s).Select(m => m.Key), Has.No.Member(key), "起点核对：回营地后不在本图");
+        Assert.That(Cfg.City.PublicStations.Count(p => p.Name != "营区工坊工作台"), Is.GreaterThan(0), "起点核对：配置里另有别名的公共站，取错站能看出来");
+        Assert.That(E.FacilityMarkName(s, key), Is.EqualTo("营区工坊工作台"));
+    }
+
     /// <summary>「其他符合 Q1063／Q1064 的已建成设施」：当前地点已建成的安全屋（卡名「安全屋」，玩家改名后用新名）在屋外、屋内两张图都可设；未建时没有。</summary>
     [Test]
     public void Q1231_Safehouse_BothZones_CustomName()
