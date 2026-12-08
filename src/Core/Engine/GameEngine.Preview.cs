@@ -421,6 +421,8 @@ namespace Survival.Core.Engine
                 {
                     p.BaseMinutes = Config.ItemActions.UseMinutes;
                     if (plan?.Feed != null) { FillFeedPreview(s, p, plan.Feed); break; }
+                    // B65a（S12 Q1117 B）：给同行者用药——确认文字沿自用「{标签}·5分钟」；溢出按主角算不适用，不列
+                    if (plan?.Patient != null) { p.ConfirmText = $"{plan.Label}·{Config.ItemActions.UseMinutes}分钟"; break; }
                     p.ConfirmText = plan != null ? $"{plan.Label}·{Config.ItemActions.UseMinutes}分钟" : "使用";
                     // 临近上限的溢出（原在网页 ItemDetail 里算，v0.7 起放进内核，卡下按钮与右栏共用）
                     var cfg = plan?.UseItem != null ? _items[plan.UseItem.ItemId] : _items.TryGetValue(r.TargetId, out var tc) ? tc : null;

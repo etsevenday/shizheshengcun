@@ -223,6 +223,7 @@
                     <button class="secondary" data-pt="dev-cabinet-kit" title="B50b1：柜子按组存取试用（须在已建安全屋屋内）：柜内两批野果、修补包用过30／65＋满包3、锅（净水300＋生肉）、三态水瓶、石刀2；随身简易斧1；屋内地面木材3" @onclick="() => DevDone(G.E.DebugCabinetKit(G.S))">B50b1 柜子按组试用组（屋内用：野果两批、修补包、锅、水瓶、石刀；随身斧1）</button>
                     <button class="secondary" title="B22c（Q170）：建晾制架（设施建造）与 4 肉 4 果八批；肉干要烹饪5级" @onclick="() => DevDone(G.E.DebugDryingKit(G.S))">晾制架材料＋八批原料（木材4、绳索2、生肉4、盐4、野果8）</button>
                     <button class="secondary" data-pt="dev-drop-choice-kit" title="B64b2（S07 D14、S14 D14-01）：游戏里暂无同一配对两种做法（Q1116 A），本页登记测试来源后把生肉拖到火堆卡面即出「选择操作」层（投入加工／移动）；刷新页面失效" @onclick="() => DevDone(G.E.DebugDropChoiceKit(G.S))">B64b2 选择操作试用（生肉2；拖到火堆卡另可拾取）</button>
+                    <button class="secondary" data-pt="dev-use-for-kit" title="B65a（S07 D12、S14 D12-01—D12-04）：林昭同行并出血；随身草药绷带2、烤肉2、木材3、打火器1、净水水瓶1、空水瓶1；当前区火堆熄火、燃料清零。点卡下「用于…」看添燃料、点火、倒水、喂食、喂水、用药各行" @onclick="() => DevDone(G.E.DebugUseForKit(G.S))">B65a 用于…试用（林昭出血；绷带、烤肉、木材、打火器、水瓶）</button>
                     <button class="secondary" @onclick='() => DevDone(G.E.DebugSetSkillLevel(G.S, "cooking", 5))'>烹饪熟练设为5级</button>
                     <button class="secondary" @onclick='() => DevDone(G.E.DebugSetSkillLevel(G.S, "crafting", 3))'>制造熟练设为3级</button>
                     <button class="secondary" @onclick='() => DevDone(G.E.DebugSetSkillLevel(G.S, "medicine", 5))'>医疗熟练设为5级</button>

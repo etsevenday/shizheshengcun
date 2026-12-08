@@ -25,7 +25,7 @@ namespace Survival.Core.Engine
         /// B13b 试玩修复：原键漏了 BareHands，“改用徒手开始”按钮读到带工具的缓存预估，显示了用工具后的工时。
         /// </summary>
         public string PreviewKey =>
-            $"{Type}|{TargetId}|{InstanceId}|{Minutes}|{ToolInstanceId}|{PotInstanceId}|{BatchCount}|{string.Join(",", PreferredInstanceIds)}|{(BareHands ? "bare" : "")}|{(ConfirmExpedition ? "exp" : "")}|{PatchInstanceId}|{Feeding?.Key}|{WaterUnits}|{(UseCompanions ? "co:" + SupplyKey : "")}|{ContainerInstanceId}";
+            $"{Type}|{TargetId}|{InstanceId}|{Minutes}|{ToolInstanceId}|{PotInstanceId}|{BatchCount}|{string.Join(",", PreferredInstanceIds)}|{(BareHands ? "bare" : "")}|{(ConfirmExpedition ? "exp" : "")}|{PatchInstanceId}|{Feeding?.Key}|{WaterUnits}|{(UseCompanions ? "co:" + SupplyKey : "")}|{ContainerInstanceId}|{PatientId}";
         /// <summary>
         /// B35a2b（S14 Q596）：玩家已勾选“允许使用同伴的材料”且该入口此刻显示复选框——本人随身与当前地面仍缺的部分由合格同伴补足（只补缺口）。
         /// 不带时沿原本人／地面来源。
@@ -86,6 +86,12 @@ namespace Survival.Core.Engine
         public static ActionRequest UseItem(string itemId, int waterUnits = 1) => new ActionRequest { Type = ActionType.Use, TargetId = itemId, WaterUnits = waterUnits };
         /// <summary>给同行者吃喝一份（B28）：与主角食饮同一 5 分钟事务，开始时原子扣一份并给效果。</summary>
         public static ActionRequest FeedCompanion(FeedRequest f) => new ActionRequest { Type = ActionType.Use, Feeding = f, RequestId = f.RequestId };
+        /// <summary>
+        /// B65a（S12 Q1117 B、S07 D12）：主角战斗外给一名在场同行者用这一份药品／护理品——同一 5 分钟事务、用量与耗时沿自用，药效与冷却写给患者，医疗经验归主角。
+        /// </summary>
+        public static ActionRequest UseOn(int instanceId, string patientId) => new ActionRequest { Type = ActionType.Use, InstanceId = instanceId, PatientId = patientId };
+        /// <summary>B65a（S12 Q1117 B）：给同行者用药的患者（同行者 actorId）；为空是主角自用。</summary>
+        public string? PatientId { get; set; }
         /// <summary>饱饱吞噬融合指定的活性物质实例（R07 §4）。</summary>
         public static ActionRequest Fuse(int instanceId) => new ActionRequest { Type = ActionType.Fuse, InstanceId = instanceId };
         /// <summary>等待当前地点火堆里全部当前可加工内容完成（S11 §9）：时长由目标动态决定，按 wait 消耗。</summary>

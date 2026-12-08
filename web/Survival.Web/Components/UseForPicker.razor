@@ -1,0 +1,73 @@
+@inherits GameComponent
+@inject IJSRuntime JS
+
+@* B65a（S07 D12、Q1071 B、Q1117 B、Q1118 A、Q1072 A）：卡下操作窗「用于…」打开的选择层。
+   与拖放「选择操作」层同一种遮罩窗（最高可交互层，拖拽、长按、背后按键被挡）：标题「用于…」，每行「{短动作} · {目标名}」，默认无选中项；
+   打开、浏览、「取消」／点遮罩／Esc 都不执行。点一行按当时状态重验，合法即走原动作默认流程；「用药 · {姓名}」在本层换成预估页，确认后才提交。 *@
+@if (G.PendingUseFor is UseForLayer layer)
+{
+    <div class="modal-back" @onclick="Cancel">
+        <div @ref="box" class="modal drop-choice use-for" data-pt="use-for-layer" tabindex="-1" role="dialog" aria-label="@UseForCopy.Title" @onclick:stopPropagation="true" @onkeydown="OnKey">
+            @if (layer.MedActor == null)
+            {
+                <h3 class="dq-head">@UseForCopy.Title</h3>
+                <div class="dc-list" role="group">
+                    @foreach (var o in G.UseForOptions(layer.SourceKey, layer.UseId))
+                    {
+                        <button type="button" class="dc-opt im-item" data-pt="use-for-opt" data-key="@o.Key" data-kind="@o.Kind.ToString().ToLowerInvariant()" @onclick="() => Pick(o.Key)">
+                            <span class="im-text"><b class="dc-name">@o.Text</b></span>
+                        </button>
+                    }
+                </div>
+                <div class="btn-row">
+                    <button class="secondary" data-pt="use-for-cancel" @onclick="Cancel">取消<EscCap On="@(G.EscOwner == EscOwner.UseFor)" /></button>
+                </div>
+            }
+            else if (G.MedicineOnNow() is MedicineOnView v)
+            {
+                <h3 class="dq-head" data-pt="med-on-title">@v.Title</h3>
+                <div class="ca-note" data-pt="med-on-effect">@v.Effect · @v.Note</div>
+                @if (v.Risk != null) { <div class="ca-note risk-line">⚠ @v.Risk</div> }
+                @if (v.Why != null) { <div class="ca-note bad" data-pt="med-on-why">@v.Why</div> }
+                <div class="btn-row">
+                    <button class="secondary" data-pt="use-for-cancel" @onclick="Cancel">取消<EscCap On="@(G.EscOwner == EscOwner.UseFor)" /></button>
+                    <button type="button" class="apop-go" data-pt="med-on-confirm" disabled="@(v.Why != null)" title="@v.Why" @onclick="Confirm">@v.Confirm</button>
+                </div>
+            }
+            else
+            {
+                <h3 class="dq-head">@UseForCopy.Title</h3>
+                <div class="btn-row">
+                    <button class="secondary" data-pt="use-for-cancel" @onclick="Cancel">取消<EscCap On="@(G.EscOwner == EscOwner.UseFor)" /></button>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private ElementReference box;
+    private UseForLayer? shown;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (G.PendingUseFor != null && !ReferenceEquals(G.PendingUseFor, shown))
+        {
+            shown = G.PendingUseFor;
+            await JS.InvokeVoidAsync("survival.focusSelect", box);   // 只聚焦窗本身：默认无选中项（同「选择操作」层）
+        }
+        else if (G.PendingUseFor == null) shown = null;
+    }
+
+    /// <summary>焦点在 .modal 里时 app.js 不把 Esc 交给 Esc 栈（同拖放「选择操作」层 B64b2 试玩修复 B1）：窗上自己接 Esc。</summary>
+    private void OnKey(KeyboardEventArgs ev)
+    {
+        if (ev.Key == "Escape") Cancel();
+    }
+
+    private void Pick(string key) => G.PickUseFor(key);
+
+    private async Task Confirm() => await G.ConfirmMedicineOn();
+
+    private void Cancel() => G.CancelUseFor();
+}

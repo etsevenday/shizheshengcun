@@ -18,6 +18,8 @@ public enum EscOwner
     DropQty,
     /// <summary>B64b2（S07 D14）：拖放「选择操作」层：「取消」关闭回原来源卡。</summary>
     DropChoice,
+    /// <summary>B65a（S07 D12）：卡下「用于…」选择层（含用药预估页）：「取消」关闭回原卡下操作窗，不执行。</summary>
+    UseFor,
     /// <summary>B57b 试玩修复 2：工地页「投入材料」数量窗（「取消」），只收数量窗、工地页留着。</summary>
     SiteQty,
     Status,
@@ -114,6 +116,7 @@ public sealed partial class GameSession
         if (EndedLog != null) return EscOwner.EndedLog;   // B34 试玩修复 B2：收束后的只读战斗记录页在最上层
         if (PendingDrop != null) return EscOwner.DropQty;
         if (PendingChoice != null) return EscOwner.DropChoice;   // B64b2（S07 D14）：选择层在最高可交互层，Esc 关闭回原来源
+        if (PendingUseFor != null) return EscOwner.UseFor;   // B65a（S07 D12）：「用于…」层同在最高可交互层，Esc 只关这一层
         if (SiteQtyItem != null && Panel == SitePanel) return EscOwner.SiteQty;   // B57b 试玩修复 2：Esc 只关数量窗（最上一层）
         if (StatusPinned != null) return EscOwner.Status;
         // B60（S01／S14 Q1038 C、S11／S14 Q1030）：中央行动进度浮窗在最上层时，背景（面板、选中、局部盘）不承接 Esc——Esc 只打开游戏菜单（S14 Q322

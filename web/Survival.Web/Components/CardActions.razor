@@ -135,6 +135,15 @@
             @if (feedWhy != null) { <div class="ca-note bad">@(fe.Title)：@feedWhy</div> }
         }
 
+        @if (Sel == null && s.Battle == null && UseForSource(m) is string ufKey && G.UseForOptions(ufKey, UseForId(m)).Count > 0)
+        {
+            @* B65a（S07 D12、Q1071 B、Q1117 B）：「用于…」列这张卡此刻实际可用的卡对卡／卡对槽用途与可喂食、喂水、用药的在场同行者；没有任何候选时隐藏。
+               只在主界面选卡盘（中央加工菜单里的对象不给）；点开只打开选择层，不执行 *@
+            <div class="ca-use-row">
+                <button type="button" class="ca-use" data-pt="use-for" aria-haspopup="dialog" @onclick="() => G.OpenUseFor(ufKey, UseForId(m))">@UseForCopy.Title</button>
+            </div>
+        }
+
         @if (e.IsSubstance(m.ItemId))
         {
             var subs = (m.Instance != null ? new List<ItemInstance> { m.Instance } : s.Items.Where(i => i.Owner == m.Owner && i.ItemId == m.ItemId && e.CardSideOf(i) == m.Side).ToList())
@@ -509,6 +518,21 @@
         }
         return null;
     }
+
+    /// <summary>
+    /// B65a：「用于…」的来源键——与拖动这张卡时同一个（drag.js 的 data-drag）：物品组「card:{区}|{物品}[|{卡侧}]」、独立件「card:{卡片键}」、锅里的水「potchild:{实例}」。
+    /// 只给随身或当前地面的卡与锅里的水；设施、锅里的内容（取出类）不给。
+    /// </summary>
+    private string? UseForSource(Model m) => m.Mode switch
+    {
+        Mode.PotWater when m.Instance != null => $"potchild:{m.Instance.InstanceId}",
+        Mode.Stack or Mode.Single when m.Instance != null => $"card:{G.E.CardKey(m.Instance)}",
+        Mode.Stack or Mode.Single => $"card:{m.Owner}|{m.ItemId}{(m.Side != null ? "|" + m.Side : "")}",
+        _ => null,
+    };
+
+    /// <summary>B65a：喂食喂水、用药所用的那一份——同卡下自用／食饮入口（组卡为组里最早有效那份，水壶、水瓶为本件）。</summary>
+    private static int? UseForId(Model m) => m.UseId ?? m.Instance?.InstanceId;
 
     private string Target(Model m) => target ?? (m.Mode == Mode.TakeOut
         ? (m.Instance != null && G.E.PlaceOf(G.S, m.Instance) == ItemInstance.Carried ? G.S.Ground : ItemInstance.Carried)

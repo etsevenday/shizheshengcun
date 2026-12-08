@@ -329,6 +329,8 @@ namespace Survival.Core.Engine
             public string? CommitDungeon;
             /// <summary>B28：给同行者吃喝（校验通过后的目标、出物人与真实对象）。</summary>
             public FeedPlan? Feed;
+            /// <summary>B65a（S12 Q1117 B）：给同行者用药的患者（校验通过后）；主角自用为 null。</summary>
+            public string? Patient;
             /// <summary>B57b：本次建造绑定的工地（校验通过后）。</summary>
             public ConstructionSite? Site;
             /// <summary>B57b（Q980）：建造的失败来自工地开工校验（知识、技能、地点许可、前置），Start 失败句按“{配方名}未完成：{实际原因}。无经验。”。</summary>
@@ -611,6 +613,7 @@ namespace Survival.Core.Engine
                 case ActionType.Use:
                 {
                     if (r.Feeding != null) return ValidateFeed(s, r.Feeding, plan);
+                    if (r.PatientId != null) return ValidateMedicineOn(s, r, plan, allowGround);   // B65a（S12 Q1117 B）：给同行者用药
                     ItemInstance? inst;
                     if (r.InstanceId.HasValue)
                     {
@@ -1014,6 +1017,7 @@ namespace Survival.Core.Engine
                 case ActionType.Use:
                 {
                     if (p.Feed != null) { StartFeed(s, p.Feed); break; }
+                    if (p.Patient != null) { StartMedicineOn(s, p); break; }   // B65a（S12 Q1117 B）
                     var inst = p.UseItem!;
                     var cfg = _items[inst.ItemId];
                     if (p.WaterUnits > 0)
