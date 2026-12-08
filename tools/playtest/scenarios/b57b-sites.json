@@ -6,7 +6,7 @@
   "steps": [
     { "use": "continue" },
     { "expect": "pt=site-card", "absent": true, "label": "Q935-01：不自动显示未建设施的灰卡" },
-    { "eval": "['card-wood','card-fiber'].map(k => (document.querySelector('[data-pt=shelf-ground] [data-pt=' + k + ']') || {}).innerText || '').join('|').replace(/\\s+/g, ' ')", "equals": "木材 ×2 ▼|植物纤维 ×2 ▼", "label": "起点核对：地面木材2、植物纤维2" },
+    { "eval": "['card-wood','card-fiber'].map(k => (document.querySelector('[data-pt=shelf-ground] [data-pt=' + k + ']') || {}).innerText || '').join('|').replace(/\\s+/g, ' ')", "equals": "木材 材料·木料 ×2 ▼|植物纤维 材料·纤维 ×2 ▼", "label": "起点核对：地面木材2、植物纤维2（B64a S06 D11：名称下多一行 A07 类别）" },
 
     { "note": "放置工地（Q935 B「0材料0分钟」、Q1014 设施建造里放新工地、copy.placed、Q1015① 同类工地已存在）" },
     { "key": "c" },
@@ -21,7 +21,7 @@
     { "expect": "[data-recipe]", "label": "Q1014：放置后仍在制作页（不跳工地页）" },
     { "expect": "pt=site-place", "disabled": true },
     { "expect": "pt=site-place-go >> pt=craft-why", "textIs": "这里已有遮蔽棚工地。", "label": "Q1015①「这里已有{设施名}工地。」" },
-    { "eval": "['card-wood','card-fiber'].map(k => (document.querySelector('[data-pt=shelf-ground] [data-pt=' + k + ']') || {}).innerText || '').join('|').replace(/\\s+/g, ' ')", "equals": "木材 ×2 ▼|植物纤维 ×2 ▼", "label": "放置不扣材料" },
+    { "eval": "['card-wood','card-fiber'].map(k => (document.querySelector('[data-pt=shelf-ground] [data-pt=' + k + ']') || {}).innerText || '').join('|').replace(/\\s+/g, ' ')", "equals": "木材 材料·木料 ×2 ▼|植物纤维 材料·纤维 ×2 ▼", "label": "放置不扣材料（B64a S06 D11：卡面含 A07 类别行）" },
     { "shot": "craft-placed", "mask": [".sl-now", ".event"] },
     { "key": "Escape", "while": "[data-recipe]", "max": 3 },
 

@@ -5,7 +5,7 @@
   "watch": ["[aria-label=选择数量]"],
   "steps": [
     { "use": "continue" },
-    { "eval": "['card-wood','card-fiber'].map(k => (document.querySelector('[data-pt=shelf-ground] [data-pt=' + k + ']') || {}).innerText || '').join('|').replace(/\\s+/g, ' ')", "equals": "木材 ×2 ▼|植物纤维 ×2 ▼", "label": "起点核对：地面木材2、植物纤维2" },
+    { "eval": "['card-wood','card-fiber'].map(k => (document.querySelector('[data-pt=shelf-ground] [data-pt=' + k + ']') || {}).innerText || '').join('|').replace(/\\s+/g, ' ')", "equals": "木材 材料·木料 ×2 ▼|植物纤维 材料·纤维 ×2 ▼", "label": "起点核对：地面木材2、植物纤维2（B64a S06 D11：名称下多一行 A07 类别）" },
     { "key": "c" },
     { "click": "[data-tab=build]" },
     { "click": "[data-recipe=shelter]" },
