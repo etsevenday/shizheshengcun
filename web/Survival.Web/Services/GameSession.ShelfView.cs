@@ -102,11 +102,23 @@ public sealed partial class GameSession
     /// <summary>
     /// 02 Q1211 A（S07 D10「筛选中如当前选中卡被主动隐藏，结束该卡的临时候选或预览并回归合法焦点」）：选中的地面／随身卡（含其中锅里的水）被这次筛选隐藏时，
     /// 关卡下操作条、清选中与手选批次，右栏回默认页；焦点留在筛选控件（玩家刚点的那个）。
+    /// M1341 试玩修复 S1：悬停／聚焦留下的右栏临时预览（含点过后 × 关掉操作窗、指针移去点筛选时仍停着的那张）同样结束；仍可见的卡的预览不动。
     /// </summary>
     private void DropHiddenSelection()
     {
         if (State == null || _shelfCats.Count == 0) return;
-        var sel = Selected;
+        if (ShelfHides(Selected))
+        {
+            SelectedBatchKey = null;
+            _handBatch = null;
+            ClearSelection();
+        }
+        if (PeekSelection is Selection ps && ShelfHides(ps)) PeekClear();
+    }
+
+    /// <summary>这个主界面物品对象（地面／随身卡，或其中容器里的东西、锅里的水）是否正被共享筛选隐藏。</summary>
+    private bool ShelfHides(Selection sel)
+    {
         string? owner = null, itemId = null;
         if (sel.Kind is SelectionKind.ItemGroup or SelectionKind.Tool)
         {
@@ -124,12 +136,9 @@ public sealed partial class GameSession
             owner = pot.Owner;
             itemId = pot.ItemId;
         }
-        if (owner == null || itemId == null) return;
-        if (owner != ItemInstance.Carried && owner != S.Ground) return;
-        if (_shelfCats.Contains(E.ShelfCategory(itemId))) return;
-        SelectedBatchKey = null;
-        _handBatch = null;
-        ClearSelection();
+        if (owner == null || itemId == null) return false;
+        if (owner != ItemInstance.Carried && owner != S.Ground) return false;
+        return !_shelfCats.Contains(E.ShelfCategory(itemId));
     }
 
     /// <summary>

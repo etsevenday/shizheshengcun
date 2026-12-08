@@ -1,0 +1,13 @@
+{ "desc": "造 fixture：新局（先把开局随身的金属锅、打火器放到地面）+ B63a2 卡行整理组（地面八类：野果两批25%／100%、水瓶牌组、木材4、石刀、衬垫护具、砍刀、9mm弹6、草药2、狼尸体50%；随身野果22占两格、烤肉50%、打火器）", "sizes": ["1280x720"], "fixture": "new-game",
+  "steps": [
+    { "use": "continue" },
+    { "drag": "pt=shelf-carried >> pt=card-pot >> .pc-head", "to": "pt=shelf-ground", "label": "开局随身金属锅放到地面（腾出随身卡位，免得试用组超 5 张弹整理框）" },
+    { "drag": "pt=shelf-carried >> pt=card-lighter", "to": "pt=shelf-ground", "label": "开局随身打火器放到地面" },
+    { "expect": "pt=shelf-carried >> [data-card]", "absent": true, "label": "随身已空" },
+    { "key": "Escape" }, { "click": "pt=dev-shelf-view-kit", "label": "开发入口：B63a2 卡行整理组" },
+    { "use": "dlg" },
+    { "click": "pt=shelf-ground >> pt=card-berry", "label": "点一下食物卡，触发一次性的食物对白" }, { "use": "dlg" },
+    { "key": "Escape" },
+    { "use": "save-to-title" },
+    { "saveFixture": "shelf-view", "note": "新局＋开局金属锅与打火器放在地面＋B63a2 卡行整理组：地面另加野果两批（3份新鲜度25%＋5份100%）、空水瓶＋瓶装净水、木材4、石刀、衬垫护具、砍刀、9mm弹6、草药2、狼尸体（新鲜度50%）；随身野果22（占两格）、烤肉1（新鲜度50%）、打火器1，空1格" }
+  ] }

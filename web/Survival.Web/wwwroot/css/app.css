@@ -2075,6 +2075,7 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
 .center-scroll.four > .section.ground > .row-tag, .center-scroll.four > .section.carried > .row-tag { justify-content: flex-start; }
 .row-tools { position: absolute; left: -2px; top: 0; bottom: -8px; width: 40px; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; z-index: 2; }
 .row-tools > * { pointer-events: auto; }
+.row-tools:has(.row-pop) { z-index: 46; }   /* M1341 试玩修复 B1：菜单开着时整组提到本行所有卡（多批「占N格」角标、牌组、锅卡、选中卡）之上；仍低于操作窗 .apop（50） */
 .section.carried > .row-tools { bottom: -2px; }   /* 随身行下面没有空隙可借（中栏底边会盖住），只伸到本行外框下沿；一枚按钮放得下 */
 .rt-btn { flex: 0 0 40px; width: 40px; height: 40px; padding: 0; margin: 0; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; cursor: pointer; }
 .rt-btn > span { display: block; font-size: var(--fs-aux); line-height: 1.2; padding: 2px 3px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); background: #0b1214cc; white-space: nowrap; }

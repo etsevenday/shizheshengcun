@@ -421,6 +421,56 @@ public class B63a2ShelfViewUiTests : WebTestBase
         Assert.That((G.Selected.Kind, G.Selected.InstanceId), Is.EqualTo((SelectionKind.Tool, (int?)lighter.InstanceId)), "命中的选中卡不动");
     }
 
+    /// <summary>
+    /// M1341 试玩修复 S1（S07 D10「结束该卡的临时候选或预览」，与 02 Q1211 A 同一收尾）：点地面野果、× 关掉操作窗后指针停在野果上（右栏临时预览野果），
+    /// 再筛「工具」——野果被隐藏，临时预览结束，右栏不再是野果、回默认页。
+    /// </summary>
+    [Test]
+    public void S1_HiddenPeekCard_PreviewEnds()
+    {
+        Clean();
+        E.CreateItems(S, "berry", 2, S.Ground);
+        E.CreateItems(S, "lighter", 1, ItemInstance.Carried);
+        G.Notify();
+        var g = Ground();
+        var rail = Ctx.RenderComponent<DetailPanel>();
+        g.Find("[data-pt=card-berry]").Click();
+        G.ClosePop();
+        G.ClearSelection();
+        var key = g.Find("[data-pt=card-berry]").GetAttribute("data-peek");
+        G.PeekEnter(key);
+        rail.Render();
+        Assert.That((G.PeekKeyNow, RailTitle(rail)), Is.EqualTo((key, "野果 ×2")), "起点：右栏临时预览野果（标题带总数）");
+        Cat(g, "工具");
+        rail.Render();
+        Assert.That(G.PeekKeyNow, Is.Null, "被筛掉的卡的预览结束");
+        Assert.That(RailTitles(rail).Where(t => t.StartsWith("野果")), Is.Empty, "右栏不再停在野果");
+        Assert.That(G.DetailTab, Is.EqualTo(DetailTab.Character), "回默认页（人物）");
+    }
+
+    /// <summary>配对（S1 反向）：预览的是随身打火器（工具），筛「工具」后打火器仍可见，预览保留、右栏仍是打火器。</summary>
+    [Test]
+    public void S1_Pair_VisiblePeekCard_PreviewKept()
+    {
+        Clean();
+        E.CreateItems(S, "berry", 2, S.Ground);
+        E.CreateItems(S, "lighter", 1, ItemInstance.Carried);
+        G.Notify();
+        var g = Ground();
+        var c = Carried();
+        var rail = Ctx.RenderComponent<DetailPanel>();
+        var key = c.Find("[data-pt=card-lighter]").GetAttribute("data-peek");
+        G.PeekEnter(key);
+        rail.Render();
+        Assert.That((G.PeekKeyNow, RailTitle(rail)), Is.EqualTo((key, "打火器")), "起点：右栏临时预览打火器");
+        Cat(g, "工具");
+        rail.Render();
+        Assert.That((G.PeekKeyNow, RailTitle(rail)), Is.EqualTo((key, "打火器")), "仍可见的卡预览不动");
+    }
+
+    private static string RailTitle(IRenderedComponent<DetailPanel> rail) => rail.Find(".rail-page .rail-head h2").TextContent.Trim();
+    private static List<string> RailTitles(IRenderedComponent<DetailPanel> rail) => rail.FindAll(".rail-page .rail-head h2").Select(h => h.TextContent.Trim()).ToList();
+
     // ───────────── Q1213 被筛掉的牌组 ─────────────
 
     /// <summary>
