@@ -58,7 +58,7 @@
     { "key": "Escape", "while": ".help-body", "max": 3 },
 
     { "note": "5. D1-02 短按与非卡缘：仍是原卡片点击、不转" },
-    { "press": "pt=shelf-ground >> pt=card-wood", "at": [0.5, 0.08], "ms": 150, "label": "卡缘短按 150 毫秒" },
+    { "press": "pt=shelf-ground >> pt=card-wood", "at": [0.5, 0.08], "ms": 30, "label": "卡缘短按（30 毫秒；机器忙时实际按住会拉长，留足到 400 毫秒阈值的余量）" },
     { "eval": "(e => e && e.dataset.pt)(document.querySelector('#card-sel'))", "equals": "card-wood", "timeout": 2000, "label": "D1-02「主键短按卡缘仍走原卡片点击」：选中木材" },
     { "eval": "__t('ground', 'wood') + '|' + __t('carried', 'wood')", "equals": "木材 ×5|无", "label": "短按不转" },
     { "key": "Escape", "while": ".apop", "max": 2 },
