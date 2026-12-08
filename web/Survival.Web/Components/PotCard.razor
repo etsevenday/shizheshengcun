@@ -52,7 +52,8 @@
              @onclick="SelectPot" @onclick:stopPropagation="true" @onkeydown="ev => Key(ev, SelectPot)" @onkeydown:stopPropagation="true">
             <span class="pc-icon">@Icons.Markup(Pot.ItemId)</span>
             @* 卡面窄：名称不带实例号，实例号与重量放第二行（M78：1280 随身行锅名被截成“金…”）；火堆加工位里也写单锅重量（含锅内，M95：Q35“≥801 照常显示”） *@
-            <span class="pc-title"><b>@e.ItemName(Pot.ItemId)</b><small>@(Ui.Kg(e.ItemGrams(s, Pot)))公斤</small></span>
+            @* B64a（S06／A07 D11）：锅名下一行常态类别（金属锅「容器·炊具」），重量仍在其后 *@
+            <span class="pc-title"><b>@e.ItemName(Pot.ItemId)</b><ItemClassLine ItemId="@Pot.ItemId" CssClass="pc-cls" /><small>@(Ui.Kg(e.ItemGrams(s, Pot)))公斤</small></span>
             @if (!act) { }
             else if (Pot.InFacility)
             {
@@ -163,7 +164,7 @@ else
                  @onclick="() => SelectFood(f)" @onclick:stopPropagation="true" @onkeydown="ev => Key(ev, () => SelectFood(f))" @onkeydown:stopPropagation="true">
                 <div class="ff-head">
                     <span class="pc-ico" data-drag="@($"potchild:{fid}")" data-drag-title="@fname" data-drag-from="@($"{where}／{name}")">@Icons.Markup(f.ItemId)</span>
-                    <span class="pc-text"><span class="pc-name">@fname</span></span>
+                    <span class="pc-text"><span class="pc-name">@fname</span><ItemClassLine ItemId="@f.ItemId" CssClass="ir-cls" /></span>
                     @* B66（S11 D7；Q1158 暂用 A）：锅页里指向实际加工目标的食材卡旁「等这一项」（锅食谱各张食材卡都指这一份食谱）；只在火堆加工菜单里 *@
                     @if (act && OnPick.HasDelegate) { <CookOneButton Card="f" /> }
                     <button type="button" class="row-arrow" data-pt="pot-food-take" aria-label="@($"把{fname}从锅中取到随身")" title="@($"从锅中取到随身：成为独立随身卡{(Pot.IsCarried ? "，总携重不变" : "")}")"

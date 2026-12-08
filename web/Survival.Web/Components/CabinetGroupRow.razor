@@ -22,10 +22,12 @@
     var detailsOpen = G.CabinetDetailsOpen(g);
     var gdt = DiscardTarget.CabinetGroup(g.Owner, g.ItemId, g.Side);
     var cards = g.Members.Count;
+    var inCabinet = g.Source == CabinetSource.Cabinet;
 }
 @* B50b1 试玩修复（S14 Q717「已无开关回存活正面卡，再无则原相邻合法卡」）：组行根可被程序聚焦（tabindex -1，不进 Tab 序、空格不执行） *@
 <div class="cab-group" data-pt="cab-group" data-cab-key="@g.Key" data-deck-key="@g.DeckKey" data-item="@g.ItemId" tabindex="-1" @key="g.Key">
-    <ItemRow Icon="@g.ItemId" Name="@g.Name" Qty="@GameEngine.DeckFrontQty(g.Items)" Status="@CabinetCopy.GroupRow(g.Total, g.Movable, g.Grams)">
+    @* B64a（S06／A07 D11，02 Q1067 A）：只有柜内组行与其展开成员在名称下画常态类别；同面板的随身、屋内地面两列属其他物品行，不画 *@
+    <ItemRow Icon="@g.ItemId" Name="@g.Name" Qty="@GameEngine.DeckFrontQty(g.Items)" Status="@CabinetCopy.GroupRow(g.Total, g.Movable, g.Grams)" ClassOf="@(inCabinet ? g.ItemId : null)">
         @if (deckable && !deckOpen)
         {
             <button type="button" class="linkish deck-toggle" data-pt="deck-expand" aria-label="@CabinetCopy.ExpandAria(g.Name, cards)" @onclick="() => G.ToggleDeck(g.DeckKey)">@CabinetCopy.Expand</button>
@@ -98,7 +100,7 @@
             {
                 @* B50b1 试玩修复（S14 Q717-A05、Q670、Q848）：成员按真实实例／批次键 @key，件移走后不把焦点所在按钮复用给下一件 *@
                 <div class="cab-member" data-pt="deck-member" data-inst="@m.Head.InstanceId" @key="m.Key">
-                    <ItemRow Icon="@m.Head.ItemId" Name="@e.InstanceName(m.Head)" Qty="@GameEngine.DeckFrontQty(m.Stacks)" Status="@MemberStatus(m)">
+                    <ItemRow Icon="@m.Head.ItemId" Name="@e.InstanceName(m.Head)" Qty="@GameEngine.DeckFrontQty(m.Stacks)" Status="@MemberStatus(m)" ClassOf="@(inCabinet ? m.Head.ItemId : null)">
                         <button type="button" class="linkish deck-toggle" data-pt="deck-collapse" aria-label="@CabinetCopy.CollapseAria(g.Name, cards)" @onclick="() => G.ToggleDeck(g.DeckKey)">@CabinetCopy.Collapse</button>
                         @if (g.Pieces) { @PieceButtons(m.Head) }
                     </ItemRow>

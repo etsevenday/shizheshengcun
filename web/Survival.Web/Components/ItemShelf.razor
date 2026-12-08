@@ -168,6 +168,7 @@
                     <div class="k2-art @(side != null ? "has-loot" : "")">@Icons.Markup(id)@if (dr) { <span class="loot-badge" title="本实例战利品（可封存；离开地牢后并回同名物品）" aria-label="本实例战利品">战</span> }@if (side == GameEngine.IdentifiedCardSuffix) { <span class="loot-badge apr-badge" title="已鉴定（普通白色，融合无属性）" aria-label="已鉴定">鉴</span> }@if (side == GameEngine.TutorialCardSuffix) { <span class="loot-badge apr-badge" title="首战教学样本（未鉴定；不能交易，单独成卡）" aria-label="首战教学">教</span> }@if (side == GameEngine.TutorialIdentifiedCardSuffix) { <span class="loot-badge apr-badge" title="首战教学样本·已鉴定（看过免费说明；不能交易，单独成卡）" aria-label="首战教学，已鉴定">教鉴</span> }</div>
                     <div class="k2-info">
                         <div class="k2-name-row"><b class="k2-name" title="@(dr ? title + "（本实例战利品，可封存）" : title)">@title</b>@if (e.PatchGradeTag(id) is string pg) { <i class="qtag @e.PatchGradeClass(id)" title="@($"{title}：{pg}色品阶")">@pg</i> }</div>
+                        <ItemClassLine ItemId="@id" CssClass="k2-cls" />
                         <div class="k2-sub is-qty" title="@(qtyTip ?? infoLine)">@qtyText</div>
                         @if (line2 != null) { <div class="k2-l2 @(line2Danger ? "danger" : "")" title="@infoLine">@line2</div> }
                     </div>
@@ -303,6 +304,7 @@
             }
             <div class="k2-info">
                 <div class="k2-name-row"><b class="k2-name" title="@tName">@tName</b>@if (t.Quality is "green" or "blue") { <i class="qtag q-@t.Quality" title="@($"{e.QualityName(t)}色品质：附加词条{t.Affixes?.Count ?? 0}条")">@e.QualityName(t)</i> }</div>
+                <ItemClassLine ItemId="@t.ItemId" CssClass="k2-cls" />
                 <div class="k2-sub is-qty" title="@tLine">@tQty</div>
                 @if (tLine2 != null) { <div class="k2-l2 @(deployed ? "warn" : tLine2 is "已腐败" or "已损坏" ? "danger" : "")" title="@tLine">@tLine2</div> }
             </div>
@@ -480,6 +482,7 @@
             <div class="k2-art @(side != null ? "has-loot" : "")">@Icons.Markup(id)@if (dr) { <span class="loot-badge" title="本实例战利品（可封存；离开地牢后并回同名物品）" aria-label="本实例战利品">战</span> }@if (side == GameEngine.IdentifiedCardSuffix) { <span class="loot-badge apr-badge" title="已鉴定（普通白色，融合无属性）" aria-label="已鉴定">鉴</span> }@if (side == GameEngine.TutorialCardSuffix) { <span class="loot-badge apr-badge" title="首战教学样本（未鉴定；不能交易，单独成卡）" aria-label="首战教学">教</span> }@if (side == GameEngine.TutorialIdentifiedCardSuffix) { <span class="loot-badge apr-badge" title="首战教学样本·已鉴定（看过免费说明；不能交易，单独成卡）" aria-label="首战教学，已鉴定">教鉴</span> }@corner</div>
             <div class="k2-info">
                 <div class="k2-name-row"><b class="k2-name" title="@(dr ? title + "（本实例战利品，可封存）" : title)">@title</b>@if (e.PatchGradeTag(id) is string pg) { <i class="qtag @e.PatchGradeClass(id)" title="@($"{title}：{pg}色品阶")">@pg</i> }</div>
+                <ItemClassLine ItemId="@id" CssClass="k2-cls" />
                 <div class="k2-sub is-qty" title="@infoLine">@qty</div>
                 @if (line2 != null) { <div class="k2-l2 @(line2 is "已腐败" or "已损坏" ? "danger" : "")" title="@infoLine">@line2</div> }
             </div>

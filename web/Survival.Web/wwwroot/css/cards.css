@@ -724,3 +724,17 @@
 .list-deck .deck-toggle { min-height: 30px; }
 .list-deck .deck-member-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: var(--fs-aux); }
 .list-deck .deck-stack-row { padding-left: 12px; }
+
+/* ───── B64a 物品卡常态两级类别（S06／A07／S14 D11；02 Q1067 A）：名称下一行「{大类}·{小类}」 ─────
+   与名称、数量、状态、交互箭头分开成行；单行省略、全文在悬停。字号沿辅助字 14px（S14 §1.2 实现口径）。
+   ③④物品卡信息条是自适应高（主图区 minmax(0,1fr) 让出高度），新增一行只压主图，不截名称、数量和状态行。 */
+.item-cls { display: block; min-width: 0; font-size: var(--fs-aux, 14px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.item.k2i .k2-cls { line-height: 1.2; color: #b8a488; }
+.pc-title .pc-cls { line-height: 1.15; color: #5d5a45; }
+/* 锅卡标题原固定 28／24px 只放得下名称一行；有类别时按内容高（锅卡本身沿原 100% 高、内容区不变） */
+.center-scroll.four .pot-card.compact .pc-head:has(.pc-cls) { height: auto; }
+.pc-text > .ir-cls, .ir-text > .ir-cls { line-height: 1.25; color: var(--muted); }
+.fc-food .pc-text > .ir-cls { color: #5d5a45; }
+/* 设施物品槽卡（晾制位、陶窑／净水台批内）：原名称与状态同排，类别在其下另起一行 */
+.irow.fi-card .ir-text { flex-direction: column; align-items: stretch; gap: 0; }
+.irow.fi-card .ir-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; }

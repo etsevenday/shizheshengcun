@@ -17,8 +17,6 @@ public class B51c2bWiringTests
             "箭头自身作 ::after 的定位基准");
         Assert.That(css, Does.Contain(".irow.fi-card .card-arrow::after { inset: -3px; }"), "扩大点击区只贴着箭头");
         Assert.That(css, Does.Not.Contain(".irow.fi-card .card-arrow { position: static"), "试玩修复 B1：static 会让 ::after 盖满整张卡");
-        // 卡本体是起拖源（drag.js 在按钮上按下不起拖，卡身不是按钮）
-        var card = Web("Components/FacilityItemCard.razor");
-        Assert.That(card, Does.Contain("<div class=\"irow fi-card").And.Contain("data-drag=\"@($\"card:{key}\")\""));
+        // 卡本体是起拖源：B64a 起改由 bUnit 渲染断言（Survival.Web.Tests B64aCardClassUiTests.FacilityItemCard_BodyIsDragSource），不再读组件源码
     }
 }

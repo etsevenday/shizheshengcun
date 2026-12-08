@@ -1,0 +1,14 @@
+@* B64a（S06「2026-11-19 D11 物品卡常态显示两级类别」、A07 D11、S14 D11；02 Q1067 A）：普通物品卡名称下的一行「{大类}·{小类}」。
+   按稳定物品 ID 查内核 ItemCardClass（一件实物一条，同定义的实例、批次、品质相同），与名称、数量、品质、新鲜度、交互箭头分开读，常态可见。
+   只用在地面、随身、可查看的柜内、设施物品槽卡及其实际展开成员；对象卡、空槽、其他物品行不用。表里没有的 ID 不画。
+   类别只随物品 ID 变，不订阅会话变化（父卡重绘时参数变了才重绘）。 *@
+@if (ItemCardClass.Of(ItemId) is string cls)
+{
+    <span class="item-cls @CssClass" data-pt="card-class" title="@cls">@cls</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public string ItemId { get; set; } = "";
+    /// <summary>所在卡面的排版类（k2-cls 物品卡信息条、pc-cls 锅卡标题、ir-cls 物品行与槽卡）。</summary>
+    [Parameter] public string CssClass { get; set; } = "";
+}

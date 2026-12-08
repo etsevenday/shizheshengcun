@@ -23,9 +23,13 @@
      data-drag="@($"card:{key}")" data-drag-title="@name" data-drag-from="@where"
      @onclick="Pick" @onclick:stopPropagation="true" @onkeydown="Key">
     <span class="ir-icon">@Icons.Markup(Item.ItemId)</span>
+    @* B64a（S06／A07 D11）：设施物品槽卡名称下一行常态类别；名称与状态行原样 *@
     <span class="ir-text">
-        <span class="ir-name">@name</span>
-        @if (!string.IsNullOrEmpty(Status)) { <span class="ir-status">@Status</span> }
+        <span class="ir-line">
+            <span class="ir-name">@name</span>
+            @if (!string.IsNullOrEmpty(Status)) { <span class="ir-status">@Status</span> }
+        </span>
+        <ItemClassLine ItemId="@Item.ItemId" CssClass="ir-cls" />
     </span>
     <TransferArrow Owner="@Item.Owner" ItemId="@Item.ItemId" InstanceId="@Item.InstanceId" Enabled="@(gate == null && !busy)" Title="@gate" StopKeys="true" />
 </div>

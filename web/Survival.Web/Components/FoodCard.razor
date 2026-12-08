@@ -20,7 +20,8 @@
      @onclick="Select" @onclick:stopPropagation="true" @onkeydown="Key" @onkeydown:stopPropagation="true">
     <div class="ff-head">
         <span class="pc-ico" data-drag="@(ReadOnly || NoDrag ? null : $"card:{key}")" data-drag-title="@name" data-drag-from="@where">@Icons.Markup(Item.ItemId)</span>
-        <span class="pc-text"><span class="pc-name">@name</span>@if (Slot.HasValue) {<span class="pc-status">加工位@(Slot)</span>}</span>
+        @* B64a（S06／A07 D11，S14 D11-01「加工位卡与库存卡同定义标签相同」）：名称下一行常态类别 *@
+        <span class="pc-text"><span class="pc-name">@name</span><ItemClassLine ItemId="@Item.ItemId" CssClass="ir-cls" />@if (Slot.HasValue) {<span class="pc-status">加工位@(Slot)</span>}</span>
         @if (!ReadOnly)
         {
         @* B51c2b（S11／S09 §Q927 B）：沿原单击 1 份／件取到随身，加长按——同一 TransferArrow 节奏与停止规则，只认按下时这张卡（取完即停，不拿邻卡／新卡） *@
