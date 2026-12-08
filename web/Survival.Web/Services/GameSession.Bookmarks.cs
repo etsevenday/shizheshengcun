@@ -22,6 +22,23 @@ public sealed partial class GameSession
     /// <summary>B63a1（02 Q1231 A）：按书签定位到的设施卡（设施实例键；高亮用，换选中、开面板、换地图即清）。</summary>
     public string? BookmarkFacilityLocated { get; private set; }
 
+    /// <summary>
+    /// B63a1 试玩修复 3（02 Q1231 A「绑定本次面板实际对应的合法设施实例」）：这次手工制作面板是点已建成遮蔽棚卡打开的。
+    /// 顶栏「手工制作」（按 C）即使停在遮蔽棚条目也不是遮蔽棚的面板；任何一次换面板（开、关、换层）都清掉。
+    /// </summary>
+    private bool _shelterCardPanel;
+
+    /// <summary>点已建成遮蔽棚卡：照原入口打开手工制作的遮蔽棚条目，并记下这次面板属于这座遮蔽棚。</summary>
+    public void OpenShelterCard()
+    {
+        OpenHandCraft("shelter");
+        _shelterCardPanel = Panel == "craft" && CraftRecipe == "shelter";
+        Notify();
+    }
+
+    /// <summary>换面板时由 <c>SwitchPanel</c> 调：遮蔽棚卡打开的那次面板到此为止。</summary>
+    private void ForgetShelterCardPanel() => _shelterCardPanel = false;
+
     /// <summary>定位后要滚到可见并给焦点的元素选择器（GameScreen 渲染后取走一次）。</summary>
     public string? BookmarkReveal { get; set; }
 
@@ -61,7 +78,7 @@ public sealed partial class GameSession
             var key = Panel switch
             {
                 "craft" when CraftSite is { } w => w.Key,
-                "craft" when CraftCandidates == null && CraftRecipe == "shelter" => GameEngine.ShelterMarkKey(S.Ground),
+                "craft" when _shelterCardPanel && CraftCandidates == null && CraftRecipe == "shelter" => GameEngine.ShelterMarkKey(S.Ground),
                 BedPanel => GameEngine.BedMarkKey(S.Ground),
                 "drying" => GameEngine.DryingMarkKey(S.Ground),
                 "safehouse" => GameEngine.SafehouseMarkKey(S.CurrentLocation),

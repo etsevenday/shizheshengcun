@@ -24,15 +24,15 @@ window.survivalDrag = (function () {
     document.addEventListener('pointerup', onUp);
     document.addEventListener('pointercancel', function () { endQuick(); cancel(); });
     document.addEventListener('contextmenu', onContext, true);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) endQuick(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) stopQuick(); });
     document.addEventListener('keydown', onKey, true);
     // 拖动中滚动目标栏（滚轮或滚动条）：按最后的指针坐标重算高亮与落点，不按滚动前坐标投放（v0.7 第 5 节 U719）
     // 滚轮由 wheel.js 先同步滚动（它的捕获监听先注册），这里紧接着重算；拖滚动条走 scroll 事件
     var rehover = function () { if (st && st.started && st.lastX != null) { hover(st.lastX, st.lastY); place(st.lastX, st.lastY); } };
     document.addEventListener('wheel', rehover, true);
     document.addEventListener('scroll', rehover, true);
-    window.addEventListener('blur', function () { endQuick(); cancel(); });
-    document.documentElement.addEventListener('mouseleave', function () { endQuick(); if (st && st.started) cancel(); });
+    window.addEventListener('blur', function () { stopQuick(); cancel(); });
+    document.documentElement.addEventListener('mouseleave', function () { stopQuick(); if (st && st.started) cancel(); });
   }
 
   // 数量框、危险弹窗、菜单打开时背后的卡片不接收拖拽；战斗与敌踪选择中锁定一切拖拽（人物与战斗 v0.5 §16）；
@@ -341,13 +341,25 @@ window.survivalDrag = (function () {
     return !!(c && c !== el && el.contains(c));
   }
   // 卡缘：卡上下各取卡高的 20%（不少于 12、不多于 24 像素）
-  function edgeAt(el, x, y) {
-    var r = el.getBoundingClientRect();
+  function edgeAt(el, x, y) { return edgeIn(el.getBoundingClientRect(), x, y); }
+  function edgeIn(r, x, y) {
     if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
     var band = Math.max(12, Math.min(24, Math.round(r.height * 0.2)));
     return y - r.top <= band || r.bottom - y <= band;
   }
   function quickBlocked(el) { return blocked() || !el.isConnected || !!(el.closest && el.closest('[inert]')); }
+  // 试玩修复（Q1208 B「同一次按住从两件减为一件时，最后一件仍可继续取」）：收叠牌组只剩一件时正面卡换成普通卡、原元素被移除。
+  // 起按的卡不在了就改看它所在的那一行（仍在、没被遮罩 inert）和起按时的卡缘位置；转哪一件仍由会话按起按时的成员名单定，不认这个位置上的新卡
+  function quickGone(cur) {
+    if (cur.el.isConnected) return quickBlocked(cur.el);
+    return blocked() || !cur.row || !cur.row.isConnected || !!cur.row.closest('[inert]');
+  }
+  function quickRect(cur) {
+    if (!cur.el.isConnected) return cur.rect;
+    var r = cur.el.getBoundingClientRect();
+    cur.rect = { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height };
+    return cur.rect;
+  }
 
   function onQuickDown(ev) {
     lastPtype = ev.pointerType || 'mouse';
@@ -358,28 +370,30 @@ window.survivalDrag = (function () {
     var token = 0;
     try { token = net.invokeMethod('QuickHoldBegin', el.getAttribute('data-quick')) || 0; } catch (e) { token = 0; }
     if (!token) return;   // 单件、该批不足两份等：这次按压照原点卡／拖拽
-    q = { el: el, token: token, pid: ev.pointerId, ptype: lastPtype, armed: false, done: false, seq: 0, timer: setTimeout(arm, HOLD_MS) };
+    q = { el: el, row: el.closest('[data-pt^="shelf-"]') || el.parentElement, rect: null, token: token, pid: ev.pointerId, ptype: lastPtype, armed: false, done: false, seq: 0, timer: setTimeout(armQuick, HOLD_MS) };
+    quickRect(q);
   }
 
-  function arm() {
+  // B63a1 试玩修复：原名 arm，与上面自动滚动的 `var arm = null` 同闭包同名，函数被覆盖成 null，长按永不触发；改名 armQuick／quickTick
+  function armQuick() {
     if (!q) return;
     q.timer = 0;
-    if ((st && st.started) || quickBlocked(q.el)) { endQuick(); return; }
+    if ((st && st.started) || quickGone(q)) { endQuick(); return; }
     q.armed = true;
     if (st && !st.started) st = null;   // 达到长按阈值以后不从该手势再起拖
-    tick();
+    quickTick();
   }
 
-  function tick() {
+  function quickTick() {
     var cur = q;
     if (!cur || !cur.armed || cur.done) return;
     cur.timer = 0;
-    if (quickBlocked(cur.el)) { stopQuick(); return; }
+    if (quickGone(cur)) { stopQuick(); return; }
     var t0 = performance.now(), seq = ++cur.seq;
     net.invokeMethodAsync('QuickHoldStep', cur.token, seq).then(function (go) {
       if (q !== cur || cur.done) return;
       if (!go) { stopQuick(); return; }
-      cur.timer = setTimeout(tick, Math.max(0, REPEAT_MS - (performance.now() - t0)));
+      cur.timer = setTimeout(quickTick, Math.max(0, REPEAT_MS - (performance.now() - t0)));
     }, function () { if (q === cur) stopQuick(); });
   }
 
@@ -402,7 +416,7 @@ window.survivalDrag = (function () {
     if (!q || ev.pointerId !== q.pid) return;
     // 按住中再按右键：停下，这次右键不移物
     if (ev.button === 2) { swallowCtx = true; stopQuick(); return; }
-    if (edgeAt(q.el, ev.clientX, ev.clientY)) return;
+    if (edgeIn(quickRect(q), ev.clientX, ev.clientY)) return;
     // 离开起按卡缘：阈值前放弃长按（短按仍是点卡，越过起拖距离照原拖拽）；阈值后即停
     if (q.armed) stopQuick(); else endQuick();
   }

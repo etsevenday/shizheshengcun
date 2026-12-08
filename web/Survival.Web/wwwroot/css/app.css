@@ -2130,7 +2130,9 @@ h2 .qtag { margin-left: 6px; vertical-align: middle; }
 .bm-go:hover:not(:disabled) .bm-cap, .bm-go:focus-visible .bm-cap { background: color-mix(in srgb, currentColor 18%, transparent); }
 
 /* ───────────── B63a1 设施书签（02 Q1231 A）：面板标题旁「设为书签」同一行，数字层浮在按钮下方；按号定位到的设施卡加原定位高亮 ───────────── */
-.bm-tools.bm-inline { display: inline-block; position: relative; margin: 0 0 0 10px; vertical-align: middle; }
+/* 试玩修复 2：晾制架、陶窑／净水台等 passive-panel 的标题行外层是 overflow:hidden 的单行（cards.css ①），数字层若以 .bm-tools 为定位参照会被整块裁掉；
+   .bm-tools 不做定位参照、数字层不写 top/left——停在按钮正下方的原位，定位参照落到标题行外的 .sub-panel，不再被标题行裁 */
+.bm-tools.bm-inline { display: inline-block; margin: 0 0 0 10px; vertical-align: middle; }
 .bm-tools.bm-inline .bm-row { min-height: 0; }
-.bm-tools.bm-inline .bm-pick { position: absolute; top: 100%; left: 0; z-index: 40; width: 300px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+.bm-tools.bm-inline .bm-pick { position: absolute; z-index: 40; width: 300px; white-space: normal; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
 .ocard.bm-located { outline: 2px solid var(--accent); outline-offset: 1px; }

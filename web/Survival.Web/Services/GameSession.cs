@@ -922,6 +922,7 @@ public sealed partial class GameSession
         // 对话读完锁（Q10）：不打开任何面板；关闭（null）仍允许，便于对话出现时收起菜单
         if (panel != null && DialogueLocked) return;
         if (panel != null) BookmarkFacilityLocated = null;   // B63a1：点卡按原入口开面板后，书签定位高亮撤下
+        ForgetShelterCardPanel();   // B63a1 试玩修复 3：遮蔽棚卡打开的那次面板到此为止（开遮蔽棚卡的路径在打开后再记上）
         var from = Panel;
         var next = panel;
         // BM4a（Q590）：restore = 恢复一层原有窗口（关上层后的下一层，或已在下层、被提到最上层的同类页），沿用它原来的未提交状态；

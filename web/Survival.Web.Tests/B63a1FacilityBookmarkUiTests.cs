@@ -117,6 +117,38 @@ public class B63a1FacilityBookmarkUiTests : WebTestBase
         Assert.That(craft.FindAll("[data-pt=bookmark-tools]"), Is.Empty, "换成别的配方后不再是遮蔽棚的面板");
     }
 
+    /// <summary>
+    /// 试玩修复 3（02 Q1231 A「共用面板进入具体合法设施时才展示该实例入口」「绑定本次面板实际对应的合法设施实例」）：点过遮蔽棚卡之后，
+    /// 关掉面板再从顶栏按 C 打开手工制作，列表仍停在遮蔽棚条目——这不是遮蔽棚卡打开的那次面板，标题旁没有「设为书签」；
+    /// 直接从顶栏打开并选中遮蔽棚条目也没有。配对：再点遮蔽棚卡打开的那次有。
+    /// </summary>
+    [Test]
+    public void Q1231_TopBarCraft_OnShelterRecipe_NoEntry_CardOpenHas()
+    {
+        Built();
+        var cut = Ctx.RenderComponent<GameScreen>();
+        cut.Find("#fac-shelter").Click();
+        Assert.That((G.Panel, G.CraftRecipe), Is.EqualTo(((string?)"craft", (string?)"shelter")), "起点核对：点遮蔽棚卡开遮蔽棚条目");
+        Assert.That(cut.FindAll(".sub-head [data-pt=bookmark-set]"), Has.Count.EqualTo(1), "配对：遮蔽棚卡打开的那次有入口");
+        cut.InvokeAsync(() => G.OpenPanel(null));
+        Assert.That(G.Panel, Is.Null);
+
+        Key(cut, "c");
+        Assert.That(G.Panel, Is.EqualTo("craft"), "起点核对：按 C 开顶栏手工制作");
+        if (G.CraftRecipe != "shelter") cut.InvokeAsync(() => G.SelectCraftRecipe("shelter"));
+        Assert.That((G.CraftRecipe, G.CraftSite), Is.EqualTo(((string?)"shelter", (CraftWorkspace?)null)), "起点核对：列表停在遮蔽棚条目、没进设施工作区");
+        Assert.That((G.FacilityPanelMark, cut.FindAll("[data-pt=bookmark-tools]").Count), Is.EqualTo(((string?)null, 0)), "顶栏打开的不是遮蔽棚的面板");
+        cut.InvokeAsync(() => G.OpenPanel(null));
+
+        cut.InvokeAsync(() => G.OpenHandCraft("shelter"));
+        Assert.That((G.Panel, G.CraftRecipe), Is.EqualTo(((string?)"craft", (string?)"shelter")), "起点核对：顶栏预选遮蔽棚");
+        Assert.That(cut.FindAll("[data-pt=bookmark-tools]"), Is.Empty, "顶栏预选遮蔽棚也没有");
+        cut.InvokeAsync(() => G.OpenPanel(null));
+
+        cut.Find("#fac-shelter").Click();
+        Assert.That(G.FacilityPanelMark, Is.EqualTo("shelter|camp"), "配对：再点遮蔽棚卡又有");
+    }
+
     /// <summary>Q1231 范围：晾制架面板、安全屋面板（当前地点已建成）标题旁也有入口，各绑这一座。</summary>
     [Test]
     public void Q1231_DryingAndSafehouse_Entries()

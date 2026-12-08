@@ -63,6 +63,8 @@
     {
         if (View.Workspace is { } w) { G.OpenWorkspace(w); return; }
         if (View.Kind == "bed" && View.Stage == FacilityStage.Built) { G.OpenBed(); return; }
+        // B63a1 试玩修复 3（02 Q1231 A）：已建成遮蔽棚卡照原入口开手工制作的遮蔽棚条目，并记下这次面板属于这座遮蔽棚（标题旁出「设为书签」）
+        if (View.Kind == "shelter" && View.Stage == FacilityStage.Built) { G.OpenShelterCard(); return; }
         G.OpenHandCraft(View.StationId);
     }
 }
