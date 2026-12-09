@@ -7,7 +7,8 @@
 @if (G.PendingChoice is DropChoiceLayer layer)
 {
     <div class="modal-back" @onclick="Cancel">
-        <div @ref="box" class="modal drop-choice" data-pt="drop-choice" tabindex="-1" role="dialog" aria-label="@DropChoiceCopy.Title" @onclick:stopPropagation="true" @onkeydown="OnKey">
+        @* B65a 试玩修复 1（S14 D11—D17 首段「保持原最高输入层」）：层开着时写 data-tab-trap＝窗本身 id，app.js 把 Tab／Shift+Tab 留在层内首尾循环 *@
+        <div @ref="box" id="@GameSession.DropChoiceBoxId" data-tab-trap="@GameSession.DropChoiceBoxId" class="modal drop-choice" data-pt="drop-choice" tabindex="-1" role="dialog" aria-label="@DropChoiceCopy.Title" @onclick:stopPropagation="true" @onkeydown="OnKey">
             <h3 class="dq-head">@DropChoiceCopy.Title</h3>
             <div class="dc-list" role="group">
                 @foreach (var o in layer.Options)

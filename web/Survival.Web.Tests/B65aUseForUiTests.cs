@@ -250,7 +250,7 @@ public class B65aUseForUiTests : WebTestBase
         Assert.That(G.SlotHintLayer(true), Is.True);
     }
 
-    /// <summary>开发入口「B65a 用于…试用」：林昭同行并出血；随身绷带 2、烤肉 2、木材 3、打火器 1、两只水瓶（一只 500 毫升净水）；绷带卡「用于…」有「用药 · 林昭」。再点不重复招募。</summary>
+    /// <summary>开发入口「B65a 用于…试用」：林昭同行并出血；随身绷带 2、烤肉 2、木材 3、两只水瓶（一只 500 毫升净水），打火器放地面（试玩修复 4）；绷带卡「用于…」有「用药 · 林昭」。再点不重复招募。</summary>
     [Test]
     public void DevKit_SetsUpRows()
     {
@@ -259,9 +259,117 @@ public class B65aUseForUiTests : WebTestBase
         E.DebugUseForKit(S);
         Assert.That(S.Party.Count(x => x == Lin), Is.EqualTo(1), "再点不重复招募");
         Assert.That(S.Actors[Lin].Body.BleedTriggers, Is.GreaterThan(0), "林昭出血");
-        Assert.That(Count("bandage", Carried), Is.EqualTo(4));
+        // 试玩修复 4：kit 先把随身原有根卡放地面再放五张，再点一次上一份放地面、随身仍是 2 份绷带（原期望 4 是两次都叠在随身、随身 8/5 弹强制整理）
+        Assert.That(Count("bandage", Carried), Is.EqualTo(2));
+        Assert.That(E.RootCardCount(S), Is.EqualTo(5), "随身正好 5 张根卡，不超上限");
         var band = S.Items.First(i => i.ItemId == "bandage" && i.Owner == Carried);
         Assert.That(E.UseForOptions(S, DropSource.Parse($"card:{Carried}|bandage")!, band.InstanceId).Select(o => o.Text), Does.Contain("用药 · 林昭"));
         Assert.That(E.UseForOptions(S, DropSource.Parse($"card:{Carried}|wood")!, null).Select(o => o.Text), Does.Contain("添燃料 · 火堆"));
+    }
+
+    // ───────────── 试玩修复 ─────────────
+
+    /// <summary>
+    /// 试玩修复 1（S14 D11—D17 首段「保持原最高输入层」、S07 D12「通用入口不得绕过……子层遮罩」）：「用于…」层开着时整页只有这一处写 data-tab-trap，
+    /// 值是窗本身的 id（app.js 按它把 Tab／Shift+Tab 留在层内首尾循环、没有可聚焦控件时回窗本身——BM5b1 加工菜单同一机制）。配对：层没开时整页没有 data-tab-trap。
+    /// </summary>
+    [Test]
+    public void Fix1_UseForLayer_TabTrap()
+    {
+        Clean();
+        E.CreateItems(S, "wood", 3, Carried);
+        SelectGroup(Carried, "wood");
+        var cut = Ctx.RenderComponent<GameScreen>();
+        Assert.That(cut.FindAll("[data-tab-trap]"), Is.Empty, "配对：层没开");
+        cut.Find("[data-pt=use-for]").Click();
+        var traps = cut.FindAll("[data-tab-trap]");
+        Assert.That(traps, Has.Count.EqualTo(1));
+        Assert.That(traps[0].GetAttribute("data-pt"), Is.EqualTo("use-for-layer"));
+        Assert.That(traps[0].GetAttribute("data-tab-trap"), Is.EqualTo("use-for-box"));
+        Assert.That(traps[0].Id, Is.EqualTo("use-for-box"), "安全落点就是窗本身");
+        ClickRow(cut.FindComponent<UseForPicker>(), "添燃料 · 火堆");
+        Assert.That(cut.FindAll("[data-tab-trap]"), Is.Empty, "层关后不再接管 Tab");
+    }
+
+    /// <summary>试玩修复 1：B64b2「选择操作」层同样——开着时整页唯一的 data-tab-trap 在窗本身、值为窗 id「drop-choice-box」。配对：层没开时没有。</summary>
+    [Test]
+    public void Fix1_DropChoiceLayer_TabTrap()
+    {
+        Clean();
+        var here = Here;
+        E.CreateItems(S, "raw_meat", 1, here);
+        E.CreateItems(S, "raw_meat", 1, Carried);
+        var up = E.ResolveDrop(S, DropSource.Parse($"card:{here}|raw_meat")!, DropTarget.Parse("zone:carried")!);
+        var down = E.ResolveDrop(S, DropSource.Parse("card:carried|raw_meat")!, DropTarget.Parse($"zone:{here}")!);
+        var cut = Ctx.RenderComponent<GameScreen>();
+        Assert.That(cut.FindAll("[data-tab-trap]"), Is.Empty, "配对：层没开");
+        cut.InvokeAsync(() => G.OpenDropChoice($"card:{here}|raw_meat", "zone:carried", 0, false,
+            new DropIntent { Ok = true, Verb = DropVerb.Choose, Short = "选择操作", Choices = new() { up, down } }, "req"));
+        var traps = cut.FindAll("[data-tab-trap]");
+        Assert.That(traps, Has.Count.EqualTo(1));
+        Assert.That(traps[0].GetAttribute("data-pt"), Is.EqualTo("drop-choice"));
+        Assert.That(traps[0].GetAttribute("data-tab-trap"), Is.EqualTo("drop-choice-box"));
+        Assert.That(traps[0].Id, Is.EqualTo("drop-choice-box"));
+    }
+
+    private List<IReadOnlyList<object?>> FocusDrops() =>
+        Ctx.JSInterop.Invocations.Where(i => i.Identifier == "survivalPop.focusDrop").Select(i => i.Arguments).ToList();
+
+    /// <summary>
+    /// 试玩修复 3（照「选择操作」层 S07 D14「关闭回原来源上下文」）：「用于…」层 Esc（窗上按键）、「取消」、点遮罩关闭后，渲染后交给 survivalPop.focusDrop 的焦点目标是
+    /// 原卡下操作窗的「用于…」按钮（关层后仍在、正好 1 个），回退是来源卡（随身木材卡，正好 1 张）；每次关只排一次。
+    /// </summary>
+    [Test]
+    public void Fix3_CloseLayer_FocusBackToUseForButton_FallbackCard()
+    {
+        Clean();
+        E.CreateItems(S, "wood", 3, Carried);
+        SelectGroup(Carried, "wood");
+        var cut = Ctx.RenderComponent<GameScreen>();
+        var expect = ("[data-pt=use-for]", "[data-drop=\"zone:carried\"] [data-card=\"carried|wood\"]");
+
+        cut.Find("[data-pt=use-for]").Click();
+        cut.Find("[data-pt=use-for-layer]").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        Assert.That(G.PendingUseFor, Is.Null);
+        var calls = FocusDrops();
+        Assert.That(calls, Has.Count.EqualTo(1), "Esc：排一次");
+        Assert.That(((string)calls[0][0]!, (string?)calls[0][1]), Is.EqualTo(expect));
+        Assert.That(cut.FindAll(expect.Item1), Has.Count.EqualTo(1), "关层后「用于…」按钮仍在");
+        Assert.That(cut.FindAll(expect.Item2), Has.Count.EqualTo(1), "回退命中随身木材卡");
+
+        cut.Find("[data-pt=use-for]").Click();
+        cut.Find("[data-pt=use-for-cancel]").Click();
+        calls = FocusDrops();
+        Assert.That(calls, Has.Count.EqualTo(2), "「取消」：再排一次");
+        Assert.That(((string)calls[1][0]!, (string?)calls[1][1]), Is.EqualTo(expect));
+
+        cut.Find("[data-pt=use-for]").Click();
+        cut.Find(".modal-back").Click();
+        Assert.That(G.PendingUseFor, Is.Null, "点遮罩关层");
+        calls = FocusDrops();
+        Assert.That(calls, Has.Count.EqualTo(3), "点遮罩：再排一次");
+        Assert.That(((string)calls[2][0]!, (string?)calls[2][1]), Is.EqualTo(expect));
+    }
+
+    /// <summary>
+    /// 试玩修复 2（S12 Q1117「按原自用药品的确认步骤」）：口服补液（水分 +35）给水分 80 的林昭，预估页出自用那条「接近上限：水分溢出15.00，溢出部分浪费。」（原句，按林昭数值）。
+    /// 配对：林昭水分 50 时没有这一行。
+    /// </summary>
+    [Test]
+    public void Fix2_MedicineOnPreview_ShowsOverflow()
+    {
+        Clean();
+        WithLin();
+        S.Items.RemoveAll(i => i.ItemId == "oral_rehydration");
+        E.CreateItems(S, "oral_rehydration", 1, Carried);
+        SelectGroup(Carried, "oral_rehydration");
+        Actions().Find("[data-pt=use-for]").Click();
+        var cut = Ctx.RenderComponent<UseForPicker>();
+        ClickRow(cut, "用药 · 林昭");
+        Assert.That(cut.FindAll("[data-pt=med-on-overflow]"), Is.Empty, "配对：林昭水分 50 不溢出");
+        S.Actors[Lin].Stats.Hydration = 80;
+        G.Notify();
+        cut.Render();
+        Assert.That(cut.Find("[data-pt=med-on-overflow]").TextContent, Is.EqualTo("接近上限：水分溢出15.00，溢出部分浪费。"));
     }
 }

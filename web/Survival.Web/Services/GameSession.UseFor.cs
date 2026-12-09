@@ -10,7 +10,8 @@ namespace Survival.Web.Services;
 public sealed record UseForLayer(string SourceKey, int? UseId, string? MedActor);
 
 /// <summary>B65a：给同行者用药预估页的只读视图（S12 Q1117、S14 D12-04）。</summary>
-public sealed record MedicineOnView(string Title, string Effect, string Note, string? Risk, string Confirm, string? Why, ActionRequest Request);
+/// <remarks>Overflow：试玩修复 2，沿卡下自用那条「接近上限：…，溢出部分浪费。」（原句原判定，按患者数值；不能开始时无）。</remarks>
+public sealed record MedicineOnView(string Title, string Effect, string Note, string? Risk, string Confirm, string? Why, ActionRequest Request, string? Overflow = null);
 
 /// <summary>
 /// B65a（S07 D12、Q1071 B、Q1117 B、Q1118 A、Q1072 A）「用于…」的网页壳：卡下操作窗的「用于…」打开选择层，列内核 <see cref="GameEngine.UseForOptions"/> 的候选；
@@ -43,12 +44,28 @@ public sealed partial class GameSession
         Notify();
     }
 
-    /// <summary>「取消」、点遮罩或 Esc：什么都不执行，回到原卡下操作窗。</summary>
+    /// <summary>
+    /// 「取消」、点遮罩或 Esc：什么都不执行，回到原卡下操作窗。试玩修复 3（沿「选择操作」层 <see cref="CancelDropChoice"/>）：焦点回原卡下操作窗的「用于…」按钮；
+    /// 操作窗已不在时回来源卡（随身或当前地面的卡；其余来源找不到就不动）。
+    /// </summary>
     public void CancelUseFor()
     {
+        var p = PendingUseFor;
         PendingUseFor = null;
+        if (p != null)
+        {
+            DropFocusPending = UseForButtonSelector;
+            DropFocusFallback = State != null && DropSource.Parse(p.SourceKey) is { } src && E.CardHead(S, src) is { } head
+                && (head.Owner == ItemInstance.Carried || head.Owner == S.Ground) ? ShelfCardKeySelector(head.Owner, E.CardKey(head)) : null;
+        }
         Notify();
     }
+
+    /// <summary>卡下操作窗里的「用于…」按钮（关层后焦点回它）。</summary>
+    public const string UseForButtonSelector = "[data-pt=use-for]";
+
+    /// <summary>「用于…」层窗本身的 id：层开着时写进 data-tab-trap，app.js 把 Tab／Shift+Tab 留在层内循环，没有可聚焦控件时回窗本身（试玩修复 1）。</summary>
+    public const string UseForBoxId = "use-for-box";
 
     /// <summary>
     /// 选一行：先按当时状态只重验这一行；失效终止本次并在右栏反馈写原因（不改做别的目标、不换别人）。合法就进入该动作原默认流程（Q1118 A）。
@@ -117,7 +134,7 @@ public sealed partial class GameSession
         var note = cfg.Use is { IsMedicine: true } ? $"{minutes}分钟" : $"{minutes}分钟（即时）";   // 沿卡下自用：药品「{效果} · 5分钟」，护理品「{效果} · 5分钟（即时）」
         var confirm = why == null ? Preview(req).ConfirmText ?? "" : UseForCopy.MedLabel(E.ActorDisplayName(S, actor), cfg.Name);
         return new MedicineOnView(UseForCopy.Medicine + UseForCopy.Sep + E.ActorDisplayName(S, actor), E.MedicineOnEffectText(S, id, actor), note,
-            E.UseRiskText(cfg), confirm, why, req);
+            E.UseRiskText(cfg), confirm, why, req, Preview(req).OverflowText);
     }
 
     /// <summary>用药确认：提交前重验（患者、药品、效果门槛），失效留在预估页显示原因、不扣药不耗时；通过后关层，走原 5 分钟用药事务。</summary>

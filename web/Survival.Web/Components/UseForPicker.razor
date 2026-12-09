@@ -7,7 +7,9 @@
 @if (G.PendingUseFor is UseForLayer layer)
 {
     <div class="modal-back" @onclick="Cancel">
-        <div @ref="box" class="modal drop-choice use-for" data-pt="use-for-layer" tabindex="-1" role="dialog" aria-label="@UseForCopy.Title" @onclick:stopPropagation="true" @onkeydown="OnKey">
+        @* 试玩修复 1（S14 D11—D17 首段「保持原最高输入层」、S07 D12「不得绕过……子层遮罩」）：层开着时写 data-tab-trap＝窗本身 id，
+           app.js 把 Tab／Shift+Tab 留在层内首尾循环（同 BM5b1 加工菜单机制），不跑到层背后的顶栏、卡片 *@
+        <div @ref="box" id="@GameSession.UseForBoxId" data-tab-trap="@GameSession.UseForBoxId" class="modal drop-choice use-for" data-pt="use-for-layer" tabindex="-1" role="dialog" aria-label="@UseForCopy.Title" @onclick:stopPropagation="true" @onkeydown="OnKey">
             @if (layer.MedActor == null)
             {
                 <h3 class="dq-head">@UseForCopy.Title</h3>
@@ -28,6 +30,8 @@
                 <h3 class="dq-head" data-pt="med-on-title">@v.Title</h3>
                 <div class="ca-note" data-pt="med-on-effect">@v.Effect · @v.Note</div>
                 @if (v.Risk != null) { <div class="ca-note risk-line">⚠ @v.Risk</div> }
+                @* 试玩修复 2（Q1117「按原自用药品的确认步骤」）：沿卡下自用那条溢出提示，按患者数值 *@
+                @if (v.Overflow != null) { <div class="ca-note warn" data-pt="med-on-overflow">@v.Overflow</div> }
                 @if (v.Why != null) { <div class="ca-note bad" data-pt="med-on-why">@v.Why</div> }
                 <div class="btn-row">
                     <button class="secondary" data-pt="use-for-cancel" @onclick="Cancel">取消<EscCap On="@(G.EscOwner == EscOwner.UseFor)" /></button>

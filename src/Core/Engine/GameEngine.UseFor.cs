@@ -264,8 +264,9 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>
-        /// 开发入口「B65a 用于…试用」：给试玩看「用于…」各类行——林昭入队同行并出血、饱食水分降到 50（可喂可用药）；随身放草药绷带 2、烤肉 2、木材 3、打火器 1、
-        /// 装 500 毫升净水的水瓶 1、空水瓶 1；当前区第一座火堆熄火、燃料清零（木材可添、打火器在添燃料后可点）。不开工、不推进时间。
+        /// 开发入口「B65a 用于…试用」：给试玩看「用于…」各类行——林昭入队同行并出血、饱食水分降到 50（可喂可用药）；随身原有的根卡（开局锅、打火器等）先全放到当前区地面，
+        /// 再随身放草药绷带 2、烤肉 2、木材 3、装 500 毫升净水的水瓶 1、空水瓶 1（正好 5 张根卡，不弹强制整理）；打火器 1 放当前区地面（随身已满）；
+        /// 当前区第一座火堆熄火、燃料清零（木材可添、打火器在添燃料后可点）。不开工、不推进时间。
         /// </summary>
         public string DebugUseForKit(GameState s)
         {
@@ -281,10 +282,13 @@ namespace Survival.Core.Engine
                 a.Stats.Satiety = 50;
                 a.Stats.Hydration = 50;
             }
+            // B65a 试玩修复 4：随身原有根卡放地面，kit 五张正好放满随身（不再 8/5 弹强制整理）
+            foreach (var m in s.Items.Where(i => i.Owner == ItemInstance.Carried).OrderBy(i => i.InstanceId).ToList())
+                MoveItems(s, m, m.Count, s.Ground);
             CreateItems(s, "bandage", 2, ItemInstance.Carried);
             CreateItems(s, "cooked_meat", 2, ItemInstance.Carried);
             CreateItems(s, "wood", 3, ItemInstance.Carried);
-            CreateItems(s, "lighter", 1, ItemInstance.Carried);
+            CreateItems(s, "lighter", 1, s.Ground);
             var full = CreateItems(s, "water_bottle", 1, ItemInstance.Carried).Single();
             full.LiquidId = "clean_water";
             full.LiquidMl = 500;
@@ -294,7 +298,8 @@ namespace Survival.Core.Engine
                 fr.Fac.FireLit = false;
                 fr.Fac.FuelMinutes = 0;
             }
-            var text = $"开发：{ActorDisplayName(s, lin)}同行并出血；随身放草药绷带2、烤肉2、木材3、打火器1、净水水瓶1、空水瓶1；{ZoneName(s, s.Ground)}火堆熄火、燃料清零";
+            var zone = ZoneName(s, s.Ground);
+            var text = $"开发：{ActorDisplayName(s, lin)}同行并出血；随身原有物品放到{zone}地面，随身放草药绷带2、烤肉2、木材3、净水水瓶1、空水瓶1；打火器1放{zone}地面；{zone}火堆熄火、燃料清零";
             Emit(s, GameEventKind.Info, text + "。");
             return text;
         }

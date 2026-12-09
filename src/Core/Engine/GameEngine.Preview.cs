@@ -421,8 +421,19 @@ namespace Survival.Core.Engine
                 {
                     p.BaseMinutes = Config.ItemActions.UseMinutes;
                     if (plan?.Feed != null) { FillFeedPreview(s, p, plan.Feed); break; }
-                    // B65a（S12 Q1117 B）：给同行者用药——确认文字沿自用「{标签}·5分钟」；溢出按主角算不适用，不列
-                    if (plan?.Patient != null) { p.ConfirmText = $"{plan.Label}·{Config.ItemActions.UseMinutes}分钟"; break; }
+                    // B65a（S12 Q1117 B「按原自用药品的确认步骤」）：给同行者用药——确认文字沿自用「{标签}·5分钟」；
+                    // 试玩修复 2：临近上限的溢出沿自用原判定原句，按患者数值算（绷带回血按主角医疗等级，同 StartMedicineOn）
+                    if (plan?.Patient != null)
+                    {
+                        p.ConfirmText = $"{plan.Label}·{Config.ItemActions.UseMinutes}分钟";
+                        if (plan.UseItem != null && _items[plan.UseItem.ItemId].Use is Survival.Core.Config.ItemUseConfig pu && s.Actors.ContainsKey(plan.Patient))
+                        {
+                            var healer = SkillLevel(s.Actors[GameState.PlayerId], Medicine);
+                            using (FocusOutOfBattleOn(s, plan.Patient))
+                                p.Overflow = OverflowLines(s.Stats, pu, pu.IsBandage ? BandageHeal(s, healer) : pu.Health);
+                        }
+                        break;
+                    }
                     p.ConfirmText = plan != null ? $"{plan.Label}·{Config.ItemActions.UseMinutes}分钟" : "使用";
                     // 临近上限的溢出（原在网页 ItemDetail 里算，v0.7 起放进内核，卡下按钮与右栏共用）
                     var cfg = plan?.UseItem != null ? _items[plan.UseItem.ItemId] : _items.TryGetValue(r.TargetId, out var tc) ? tc : null;

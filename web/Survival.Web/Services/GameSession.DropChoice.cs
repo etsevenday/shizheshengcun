@@ -27,6 +27,9 @@ public sealed partial class GameSession
     public static string? DropChoiceTag(DropChoiceLayer layer, DropIntent option) =>
         layer.Options.Count(o => o.Short == option.Short) > 1 && option.Label.Length > 0 ? option.Label : null;
 
+    /// <summary>「选择操作」层窗本身的 id：层开着时写进 data-tab-trap（B65a 试玩修复 1，S14 D11—D17「保持原最高输入层」）。</summary>
+    public const string DropChoiceBoxId = "drop-choice-box";
+
     /// <summary>关闭选择层（Esc／「取消」／点遮罩）：什么都不执行；焦点回原来源卡（S07 D14「Esc 关闭回原来源上下文」）。</summary>
     public void CancelDropChoice()
     {
