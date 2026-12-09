@@ -1,5 +1,5 @@
 {
-  "desc": "B61a1 水瓶与取水装进容器（新开局起，野外散水源）：①新局营地地面两件「瓶装净水」各500毫升（530克；B50b2 Q717 默认收叠成「牌组 · 2张」，展开后逐瓶看）、不再有净水卡，详情目录句（S15 D6、S10 D6、Q1058 A）；②喝空同一瓶→「空水瓶」30克、详情「好想用来装点什么。」（S07 D13、S06 D6b）；③溪流浅滩点「取水」→选容器层（满瓶不列，Q1057 A），选空水瓶确认→装进所选容器、地面不出水卡、结果句「已从…取脏水500毫升，装入空水瓶。」（S05 D6／D6a）；⑤满瓶拖到散水源静默；锅从随身／地面拖到散水源松手直接开始（Q1114 A）；⑥随身29.4公斤时锅只列「可装600毫升」，装后30公斤，卡面原因「装入后携带将超过30公斤」，随身锅拖上去静默，放到地面再拖不受负重限制装满（Q1056 A）；⑦旧磨坊原瓶装补给点发「瓶装净水×2」实物瓶各500（S10 B61a、B61a-03）；⑩部分饮用后存读档，同一瓶余量不变（S10 D6）。来源：doc/开发记录/B61a1 水瓶与取水装进容器.md（B61a1.4、B61a1.5）；S10「2026-11-24 B61a 水只装在容器里」与「交互融合 D6」；02 Q1054—Q1058、Q1114",
+  "desc": "B61a1 水瓶与取水装进容器（新开局起，野外散水源）：①新局营地地面两件「瓶装净水」各500毫升（530克；B50b2 Q717 默认收叠成「牌组 · 2张」，展开后逐瓶看）、不再有净水卡，详情目录句（S15 D6、S10 D6、Q1058 A）；②喝空同一瓶→「空水瓶」30克、详情「好想用来装点什么。」（S07 D13、S06 D6b）；③溪流浅滩点「取水」→选容器层（满瓶不列，Q1057 A），选空水瓶确认→装进所选容器、地面不出水卡、结果句「已从…取脏水500毫升，装入空水瓶。」（S05 D6／D6a）；⑤满瓶拖到散水源静默；锅从随身／地面拖到散水源松手直接开始（Q1114 A）；⑥随身29.4公斤时锅只列「可装600毫升」，装后30公斤，卡面原因「装入后携带将超过30公斤」，随身锅拖上去静默，放到地面再拖不受负重限制装满（Q1056 A）；⑦旧磨坊原瓶装补给点发「瓶装净水×2」实物瓶各500（S10 B61a、B61a-03）；⑩部分饮用后存读档，同一瓶余量不变（S10 D6）。来源：doc/开发记录/B61a1 水瓶与取水装进容器.md（B61a1.4、B61a1.5）；S10「2026-11-24 B61a 水只装在容器里」与「交互融合 D6」；02 Q1054—Q1058、Q1114。B69b 起（S05 D37、S14 D37-02、02 Q1082 A、Q1083 A）：③溪流无限水源角标「无限」、选容器层无「本次消耗」；⑦旧磨坊瓶装净水点搜后「资源75%」、无补给行",
   "batch": "B61a1",
   "watch": ["pt=water-pick", "pt=water-pick-confirm", "pt=water-into-line"],
   "steps": [
@@ -56,6 +56,9 @@
     { "expect": "pt=water-pick-row", "nth": 1, "textIs": "空水瓶 · 可装500毫升" },
     { "click": "pt=water-pick-row", "nth": 1, "label": "选空水瓶" },
     { "expect": "pt=water-into-line", "textIs": "装入空水瓶：预计500毫升" },
+    { "expect": "pt=pop-consume", "absent": true, "label": "B69b S14 D37-02：无限水源只显示实际计划可装量，不写「本次消耗」（Q1083 A）" },
+    { "expect": "#res-water >> .k2-tag", "textIs": "无限", "label": "B69b Q1082 A：无限水源角标照旧「无限」" },
+    { "expect": "#res-water >> pt=res-refill", "absent": true, "label": "无限水源无补给恢复（S05 D37 表）" },
     { "expect": "pt=water-pick-confirm", "textIs": "取水（10分钟）[空格]" },
     { "shot": "pick-bottle", "mask": ["pt=card-lighter", ".save", ".desk-group.enemies"] },
     { "click": "pt=water-pick-confirm", "label": "确认取水" },
@@ -127,6 +130,8 @@
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "nth": 0, "text": "500毫升" },
     { "expect": "pt=shelf-ground >> pt=card-water_bottle", "nth": 1, "text": "500毫升" },
     { "expect": "pt=card-clean_water", "absent": true, "label": "不发净水卡" },
+    { "expect": "#res-w13_mill_bottles >> .k2-tag", "textIs": "资源75%", "label": "B69b S05 D37、02 Q1082 A：有限不补的瓶装净水点搜一次（10份）后 30÷40「资源75%」，去「·不补」" },
+    { "expect": "#res-w13_mill_bottles >> pt=res-refill", "absent": true, "label": "不补：无补给恢复行" },
     { "shot": "mill-bottles", "mask": ["pt=card-lighter", ".save", ".desk-group.enemies"] },
 
     { "note": "⑩ 部分饮用只减实际瓶内毫升，存读档后仍是原实例与真实余量（S10 D6）" },

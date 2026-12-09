@@ -1,5 +1,5 @@
 {
-  "desc": "B61a1 营区里的水装进自带容器（新开局起，开发入口记营区登记后传送营区广场）：④营区净水配给处是散水，动作名「领取」，点开选容器层列锅／空瓶／未满同种水瓶，选瓶只领实际可装的200毫升、库存只扣2份；锅拖到配给处松手直接领满（Q1054 A、Q1114 A、S10 B61a「营区配给把实际领到的净水装入玩家选择的容器」）；⑨鉴定所以物换物选「净水」报价后先选自带容器，按可装量发放、不超过原报价、新增重量按实际装入计（B61a1-01、Q1106 B）；施济处救助净水原额500毫升，只剩300毫升空间时先选容器、确认显示并实际装入300毫升（B61a1-01）；⑩配给处领取在办中存读档，「继续行动」后仍装进原来那只瓶（S10 D6「新规则下的在办取水照 S05 绑定」）。来源：doc/开发记录/B61a1 水瓶与取水装进容器.md（B61a1.4、B61a1.5）；S10「2026-11-24 B61a 水只装在容器里」；02 Q1054、Q1057、Q1106、Q1114",
+  "desc": "B61a1 营区里的水装进自带容器（新开局起，开发入口记营区登记后传送营区广场）：④营区净水配给处是散水，动作名「领取」，点开选容器层列锅／空瓶／未满同种水瓶，选瓶只领实际可装的200毫升、库存只扣2份；锅拖到配给处松手直接领满（Q1054 A、Q1114 A、S10 B61a「营区配给把实际领到的净水装入玩家选择的容器」）；⑨鉴定所以物换物选「净水」报价后先选自带容器，按可装量发放、不超过原报价、新增重量按实际装入计（B61a1-01、Q1106 B）；施济处救助净水原额500毫升，只剩300毫升空间时先选容器、确认显示并实际装入300毫升（B61a1-01）；⑩配给处领取在办中存读档，「继续行动」后仍装进原来那只瓶（S10 D6「新规则下的在办取水照 S05 绑定」）。来源：doc/开发记录/B61a1 水瓶与取水装进容器.md（B61a1.4、B61a1.5）；S10「2026-11-24 B61a 水只装在容器里」；02 Q1054、Q1057、Q1106、Q1114。B69b 起（S05 D37、S14 D37-02、02 Q1082 A、Q1083 A）：④⑩配给处角标由「x/80」改为「资源{p}%」并断言「补给恢复{r}%」，选容器层「本次消耗2.5%」（有限水源按实际装入毫升同分母）",
   "batch": "B61a1",
   "watch": ["pt=pause-dialog"],
   "steps": [
@@ -36,7 +36,8 @@
 
     { "note": "④ 营区净水配给处（Q1054 A）：动作名「领取」，选容器层列三件，选瓶装净水只预计200毫升" },
     { "expect": "[data-pt=res-go][data-node=h02_square_water]", "text": "领取", "label": "配给处动作名「领取」" },
-    { "expect": "#res-h02_square_water", "text": "80/80", "label": "起点库存80份" },
+    { "expect": "#res-h02_square_water >> .k2-tag", "textIs": "资源100%", "label": "起点库存80份：B69b 起角标写「资源100%」（S05 D37、02 Q1082 A；原断言「80/80」）" },
+    { "expect": "#res-h02_square_water >> pt=res-refill", "absent": true, "label": "满库存不写补给恢复（S05 D37）" },
     { "click": "[data-pt=res-go][data-node=h02_square_water]", "label": "点「领取」" },
     { "expect": "pt=water-pick", "inView": true },
     { "expect": "pt=water-pick-row", "count": 3, "label": "锅、空水瓶、未满的瓶装净水都可选" },
@@ -45,19 +46,22 @@
     { "expect": "pt=water-pick-row", "nth": 2, "textIs": "瓶装净水 · 可装200毫升" },
     { "click": "pt=water-pick-row", "nth": 2, "label": "选余300毫升的瓶装净水" },
     { "expect": "pt=water-into-line", "textIs": "装入瓶装净水：预计200毫升" },
+    { "expect": "pt=pop-consume", "textIs": "本次消耗2.5%", "label": "B69b S05 D37／D37-02：有限水源按实际装入200毫升（2份）÷上限80份「本次消耗2.5%」（Q1083 A 选容器层耗时排末尾）" },
     { "expect": "pt=water-pick-confirm", "text": "领取（10分钟）", "label": "确认「领取（耗时）」" },
     { "shot": "ration-pick", "mask": ["pt=card-lighter", ".save"] },
     { "click": "pt=water-pick-confirm", "label": "确认领取" },
     { "waitGone": "text=行动进行中", "timeout": 60000 },
     { "expect": ".event", "text": "已从营区净水配给处取净水200毫升，装入瓶装净水。" },
     { "expect": "pt=shelf-carried >> pt=card-water_bottle", "nth": 1, "text": "500毫升" },
-    { "expect": "#res-h02_square_water", "text": "78/80", "label": "只扣实际领到的2份" },
+    { "expect": "#res-h02_square_water >> .k2-tag", "textIs": "资源97.5%", "label": "只扣实际领到的2份：78÷80「资源97.5%」（S05 D37、02 Q1082 A；原断言「78/80」）" },
+    { "expect": "#res-h02_square_water >> pt=res-refill", "textIs": "补给恢复2.5%", "label": "日补60此刻只能加2份「补给恢复2.5%」（S05 D37 r）" },
     { "expect": "pt=card-clean_water", "absent": true, "label": "地面不出净水卡" },
     { "drag": "pt=shelf-carried >> pt=card-pot >> .pc-head", "to": "#res-h02_square_water", "label": "锅拖到配给处：松手直接开始（Q1114 A）" },
     { "waitGone": "text=行动进行中", "timeout": 60000 },
     { "expect": ".event", "text": "已从营区净水配给处取净水1000毫升，装入金属锅。" },
     { "expect": "pt=shelf-carried >> pt=card-pot", "text": "净水 1000/1000" },
-    { "expect": "#res-h02_square_water", "text": "68/80" },
+    { "expect": "#res-h02_square_water >> .k2-tag", "textIs": "资源85%", "label": "锅装1000毫升扣10份：68÷80「资源85%」（S05 D37、02 Q1082 A；原断言「68/80」）" },
+    { "expect": "#res-h02_square_water >> pt=res-refill", "textIs": "补给恢复15%" },
 
     { "note": "⑨ 鉴定所以物换物（Q1106 B）：只剩空水瓶可装，「净水」报价先选容器，确认行与按钮按实际可装500毫升" },
     { "key": "Escape", "until": "text=开发入口", "max": 6 },
@@ -143,6 +147,7 @@
     { "expect": ".event", "text": "已从营区净水配给处取净水500毫升，装入空水瓶。", "label": "读档后仍装进原来那只空水瓶" },
     { "expect": "pt=shelf-carried >> pt=card-water_bottle", "nth": 0, "text": "500毫升" },
     { "expect": "pt=card-clean_water", "absent": true },
-    { "expect": "#res-h02_square_water", "text": "63/80" }
+    { "expect": "#res-h02_square_water >> .k2-tag", "textIs": "资源78.7%", "label": "空水瓶再领500毫升扣5份：63÷80＝78.75向下取一位「资源78.7%」（S05 D37、02 Q1082 A；原断言「63/80」）" },
+    { "expect": "#res-h02_square_water >> pt=res-refill", "textIs": "补给恢复21.2%", "label": "17÷80＝21.25 向下取一位「补给恢复21.2%」" }
   ]
 }
