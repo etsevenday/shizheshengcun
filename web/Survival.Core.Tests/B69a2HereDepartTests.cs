@@ -308,4 +308,107 @@ public class B69a2HereDepartTests : TestBase
         var c = E.CheckHereDeparture(s, d.From, d.EdgeId);
         Assert.That((c.DirectGo, c.NeedsConfirm), Is.EqualTo((false, true)));
     }
+
+    // ───────────── 变异测试补测（bb8c39e7..ffe70d30 存活／无覆盖） ─────────────
+
+    /// <summary>
+    /// D4「受行动……限制的已开通边按现有原因禁用」：行动进行中按钮的提交判断——有原因（Blocked）、带着原移动请求、没有需确认理由，
+    /// 但既不能直接走也不开确认窗（变异 :70 DirectGo 的 &amp;&amp;→||）。配对：空闲时同一按钮 DirectGo。
+    /// </summary>
+    [Test]
+    public void Busy_Check_BlockedNeitherGoNorConfirm()
+    {
+        var s = New();
+        Assert.That(Check(s).DirectGo, Is.True, "配对：空闲直接走");
+        Start(s, ActionRequest.Wait(30));
+        var c = Check(s);
+        Assert.That(c.Blocked, Is.EqualTo(E.TravelLegBlocked(s, "field")), "移动开工校验原句");
+        Assert.That((c.Stale, c.Request != null, c.Reasons.Count), Is.EqualTo((false, true, 0)), "起点核对：不过时、带请求、无需确认理由");
+        Assert.That((c.DirectGo, c.NeedsConfirm), Is.EqualTo((false, false)));
+    }
+
+    /// <summary>
+    /// HereDepartCheck 两个结论的契约（变异 :68、:70）：过时或有原因时，不论有没有需确认理由、有没有请求，都既不直接走也不开确认窗；
+    /// 三者都不成立时才按理由分（D4「失败保持在真实起点」「期间若仅变为需确认则进入原确认」）。用构造的结果对象逐个组合断确切值。
+    /// </summary>
+    [Test]
+    public void CheckResult_StaleOrBlocked_Combinations()
+    {
+        var req = ActionRequest.Travel("field");
+        HereDepartCheck C(bool stale, string? blocked, bool reason)
+        {
+            var c = new HereDepartCheck { Stale = stale, Blocked = blocked, Request = req };
+            if (reason) c.Reasons.Add(TravelConfirmReason.ArriveNight);
+            return c;
+        }
+        var rows = new (bool Stale, string? Blocked, bool Reason, bool Confirm, bool Go)[]
+        {
+            (false, null, true, true, false),
+            (false, null, false, false, true),
+            (true, null, true, false, false),
+            (true, null, false, false, false),
+            (false, "行动进行中", true, false, false),
+            (false, "行动进行中", false, false, false),
+            (true, "行动进行中", true, false, false),
+        };
+        Assert.That(rows.Length, Is.EqualTo(7));
+        foreach (var r in rows)
+        {
+            var c = C(r.Stale, r.Blocked, r.Reason);
+            Assert.That((c.NeedsConfirm, c.DirectGo), Is.EqualTo((r.Confirm, r.Go)), $"Stale={r.Stale} Blocked={r.Blocked ?? "null"} 有理由={r.Reason}");
+        }
+        Assert.That(new HereDepartCheck().DirectGo, Is.False, "没有请求不直接走");
+    }
+
+    /// <summary>
+    /// S02 §D4「同方位有多个可走地点时各列一条，绑定各自真实路段」、开发假设 8（移动请求只认目的地，同一目的地只一枚，取出边顺序第一条）：
+    /// 测试配置给营地→农野荒地再加一条已开通的边（camp__field_b，30 分钟）——两条出边、只出一枚按钮，绑第一条 camp__field（15 分钟）。
+    /// </summary>
+    [Test]
+    public void TwoEdgesSameTarget_OneButton()
+    {
+        var cfg = LoadConfig();
+        var orig = cfg.Edges.Single(x => x.Id == "camp__field");
+        cfg.Edges.Add(new Survival.Core.Config.EdgeConfig { Id = "camp__field_b", A = "camp", B = "field", BaseMinutes = 30, InitiallyUnlocked = true, Bidirectional = true, Gate = orig.Gate, GateAlias = orig.GateAlias });
+        var e = new GameEngine(cfg);
+        var s = e.NewGame(12345);
+        e.DebugLegacyStory(s);
+        e.DebugUnlockEdge(s, "camp__field_b");
+        Assert.That(e.AdjacentUnlocked(s).Where(x => x.Other("camp") == "field").Select(x => x.Id), Is.EqualTo(new[] { "camp__field", "camp__field_b" }), "起点：两条已开通出边通向农野荒地");
+        var deps = e.HereDepartures(s).Where(d => d.Target == "field").ToList();
+        Assert.That(deps.Count, Is.EqualTo(1));
+        Assert.That((deps[0].EdgeId, deps[0].BaseMinutes, deps[0].Label), Is.EqualTo(("camp__field", 15, "右 · " + FieldName)));
+    }
+
+    /// <summary>
+    /// 原确认窗「☾ 到达时已入夜」同源判断（B51b Q725「求不出可信完成时不判到达是否入夜」；变异 :110）：到达时刻在夜里（22:00）时，
+    /// 可信完成为真；求不出完成（PlanFailed）为假；被拒（!Ok）为假。
+    /// </summary>
+    [Test]
+    public void ArriveNight_OnlyWhenOkAndPlanReliable()
+    {
+        var night = 22 * 60;   // S01 白天 06:00—18:00
+        Assert.That(E.ArrivesAtNight(new ActionPreview { Ok = true, EstimatedEndMinute = night }), Is.True, "配对：可信完成且到达在夜里");
+        Assert.That(E.ArrivesAtNight(new ActionPreview { Ok = true, PlanFailed = true, EstimatedEndMinute = night }), Is.False, "求不出完成不判");
+        Assert.That(E.ArrivesAtNight(new ActionPreview { Ok = false, EstimatedEndMinute = night }), Is.False, "被拒不判");
+    }
+
+    /// <summary>
+    /// Q1077 A「途中身体进入危险」的四种原预估信号各自单独成立都算（开发假设 2；变异 :131）：身体预估截止（Q682）、截止内风险句（Q675）、
+    /// 「各人风险」（Q702）、概率受伤限定句（Q687）。白天到达、其余全空，每种都只得一条 BodyDanger；四种都没有为空。
+    /// </summary>
+    [Test]
+    public void BodyDanger_EachSignalAlone()
+    {
+        ActionPreview P() => new ActionPreview { Ok = true, EstimatedEndMinute = 9 * 60 };
+        var cut = P(); cut.BodyCutoffMinutes = 10;
+        var risk = P(); risk.BodyRisks.Add("风险句");
+        var later = P(); later.LaterRisks.Add("约10分钟后：风险句");
+        var prob = P(); prob.ProbabilityNote = GameEngine.ProbabilityOnlyNote;
+        var cases = new[] { cut, risk, later, prob };
+        Assert.That(cases.Length, Is.EqualTo(4));
+        foreach (var p in cases)
+            Assert.That(E.TravelConfirmReasons(p, false), Is.EqualTo(new[] { TravelConfirmReason.BodyDanger }));
+        Assert.That(E.TravelConfirmReasons(P(), false), Is.Empty, "配对：都没有");
+    }
 }
