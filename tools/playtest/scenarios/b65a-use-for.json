@@ -155,10 +155,9 @@
     { "shot": "draw-layer", "mask": [".sl-now", ".event"] },
     { "click": "pt=use-for-opt >> text=取水 · ", "label": "选「取水 · …」" },
     { "expect": "pt=water-pick", "absent": true, "label": "不开选容器层（同拖放直接取水）" },
-    { "expect": "pt=cprog-float", "label": "直接开始取水行动" },
     { "waitGone": "pt=cprog-float", "timeout": 60000 },
     { "use": "dlg" },
-    { "expect": ".event", "text": "装入空水瓶", "label": "结果句：装入这只空水瓶" },
+    { "expect": ".event", "text": "装入空水瓶", "label": "直接开始取水（不另开确认，进度浮窗很短、不和它赛跑）；结果句：装入这只空水瓶" },
     { "expect": "pt=shelf-carried >> pt=card-water_bottle", "nth": 1, "text": "500毫升", "label": "同一只瓶装了 500毫升" },
     { "key": "Escape", "while": "pt=ca-title", "max": 3 },
 
