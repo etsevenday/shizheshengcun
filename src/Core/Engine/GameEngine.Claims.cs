@@ -222,11 +222,18 @@ namespace Survival.Core.Engine
         /// 资源卡角标和灰显的读法（Q260 选 A）：本次 Main 在本资源点搜集时，展示库存 = Available + 这次的预留，暂停同样；完成或退出后读真实库存。
         /// 只读，不改账；已领取、待守卫胜利这些不看库存的状态照旧。来源查询等其他地方仍读 <see cref="ResourceStock"/>。
         /// </summary>
+        /// <remarks>
+        /// B69b（S05 D37、02 Q1082 A 暂用）：有限资源（日补、不补、地牢本代箱）有存量时角标换成「资源{p}%」（p＝100×(可用＋本次预留)／cap，D37 取整），
+        /// 不补的去掉「·不补」、地牢箱去掉「本代剩余」；日补资源真实空为「资源0%」。非百分比几类保持原字：「可搜1次」「已搜空」「无限」「搜空不补」「本代已搜空」及领取类。
+        /// 来源查询（<see cref="ResourceStock"/>）不在 D37 范围，照旧写份数。
+        /// </remarks>
         public (string Badge, bool Empty) ResourceCardStock(GameState s, ResourceConfig r) =>
-            StockBadge(s, r, (s.Resources[r.NodeId].Available ?? 0) + OwnGatherHeld(s, r.NodeId));
+            StockBadge(s, r, (s.Resources[r.NodeId].Available ?? 0) + OwnGatherHeld(s, r.NodeId), percent: true);
 
-        private (string Badge, bool Empty) StockBadge(GameState s, ResourceConfig r, int avail)
+        private (string Badge, bool Empty) StockBadge(GameState s, ResourceConfig r, int avail, bool percent = false)
         {
+            if (percent && !r.IsCampaign && PercentCap(r) is int k && (avail > 0 || r.Refills) && PercentText(avail, k) is string p)
+                return (ResourcePercentCopy.Stock(p), avail <= 0);
             if (r.IsCampaign)
             {
                 if (!CampaignClaimed(s, r.NodeId)) return InstanceConditionMet(s, r) ? ("可领取", false) : ("待本代守卫胜利", true);

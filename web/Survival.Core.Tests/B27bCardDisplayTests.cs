@@ -237,18 +237,21 @@ public class B27bCardDisplayTests : TestBase
         // B61a1（Q1054 A）：营区净水配给处按散水领取，装进所选容器（空水壶 2000 毫升，能装下这一批全部）
         Start(s, ActionRequest.DrawWater(RefillNode, E.CreateItems(s, "ration_canteen", 1, ItemInstance.Carried).Single().InstanceId));
         Assert.That(s.Resources[RefillNode].Available, Is.EqualTo(0));
-        Assert.That(E.ResourceCardStock(s, r), Is.EqualTo(($"{per}/{r.Cap}", false)));
+        // B69b 改期望（S05 D37「资源{p}%」、02 Q1082 A：日补资源有存量写资源百分比）：原「{per}/{cap}」→ 资源 100×(0+预留10)/80＝12.5%；完成后真实空原「0/{cap}」→「资源0%」（D37 真实空显示 0%）
+        Assert.That(E.ResourceCardStock(s, r), Is.EqualTo(("资源12.5%", false)));
         Assert.That(E.ResourceStock(s, r), Is.EqualTo(($"0/{r.Cap}", true)));
         Run(s);
-        Assert.That(E.ResourceCardStock(s, r), Is.EqualTo(($"0/{r.Cap}", true)));
+        Assert.That(E.ResourceCardStock(s, r), Is.EqualTo(("资源0%", true)));
 
         var f = AtNode("h02_square");
         f.Resources[RefillNode].Available = r.Cap;
         Start(f, ActionRequest.DrawWater(RefillNode, E.CreateItems(f, "ration_canteen", 1, ItemInstance.Carried).Single().InstanceId));   // B61a1（Q1054 A）：装进所选容器
-        Assert.That(E.ResourceCardStock(f, r).Badge, Is.EqualTo($"{r.Cap}/{r.Cap}"));
+        // B69b 改期望（S05 D37 满显示 100%、Q1082 A）：原「{cap}/{cap}」→「资源100%」；完成后原「卡面＝来源读法」→ 卡面「资源75%」（80 份装走 20 份余 60），来源读法照旧「60/80」
+        Assert.That(E.ResourceCardStock(f, r).Badge, Is.EqualTo("资源100%"));
         Assert.That(E.ResourceStock(f, r).Badge, Is.EqualTo($"{r.Cap - f.Main!.ReservedResourceUnits}/{r.Cap}"));
         Run(f);
-        Assert.That(E.ResourceCardStock(f, r), Is.EqualTo(E.ResourceStock(f, r)));
+        Assert.That(E.ResourceCardStock(f, r), Is.EqualTo(("资源75%", false)));
+        Assert.That(E.ResourceStock(f, r), Is.EqualTo(("60/80", false)));
     }
 
     /// <summary>A03：不补点和本代箱的角标同样含这次预留。</summary>
@@ -259,14 +262,16 @@ public class B27bCardDisplayTests : TestBase
         var bottles = E.Resource("w34_depot_bottles");
         FakeGather(s, bottles.NodeId, bottles.Cap!.Value);
         Assert.That(E.ResourceStock(s, bottles), Is.EqualTo(("搜空不补", true)));
-        Assert.That(E.ResourceCardStock(s, bottles), Is.EqualTo(($"{bottles.Cap}/{bottles.Cap}·不补", false)));
+        // B69b 改期望（S05 D37、Q1082 A：不补的有存量换「资源{p}%」、去掉「·不补」）：原「{cap}/{cap}·不补」→「资源100%」
+        Assert.That(E.ResourceCardStock(s, bottles), Is.EqualTo(("资源100%", false)));
 
         var d = New();
         var box = E.Resource("d05_04_cache0");
         d.Resources[box.NodeId].Available = 1;
         FakeGather(d, box.NodeId, 1);
         Assert.That(E.ResourceStock(d, box), Is.EqualTo(("本代已搜空", true)));
-        Assert.That(E.ResourceCardStock(d, box), Is.EqualTo(($"本代剩余1/{box.Cap}", false)));
+        // B69b 改期望（S05 D37、Q1082 A：地牢本代箱有存量换「资源{p}%」、去掉「本代剩余」）：原「本代剩余1/2」→「资源50%」
+        Assert.That(E.ResourceCardStock(d, box), Is.EqualTo(("资源50%", false)));
     }
 
     /// <summary>A03：别的卡真空照写；别的行动不加回；本卡只加这次的预留，旧档残留的 Reserved 不算。</summary>
@@ -288,13 +293,15 @@ public class B27bCardDisplayTests : TestBase
         w.Resources[RefillNode].Available = 0;
         w.Resources[RefillNode].Reserved = 5;
         Start(w, ActionRequest.Wait(30));
-        Assert.That(E.ResourceCardStock(w, water), Is.EqualTo(($"0/{water.Cap}", true)), "在办的不是搜集");
+        // B69b 改期望（S05 D37 真实空 0%）：原「0/{cap}」→「资源0%」
+        Assert.That(E.ResourceCardStock(w, water), Is.EqualTo(("资源0%", true)), "在办的不是搜集");
 
         var o = AtNode("h02_square");
         o.Resources[RefillNode].Available = 0;
         o.Resources[RefillNode].Reserved = 5;
         o.Main = new ActionState { Type = ActionType.Gather, TargetId = RefillNode, ReservedResourceUnits = 2 };
-        Assert.That(E.ResourceCardStock(o, water), Is.EqualTo(($"2/{water.Cap}", false)), "只加这次的 2，不加全部 Reserved 5");
+        // B69b 改期望（S05 D37）：原「2/{cap}」→ 100×2/80＝「资源2.5%」
+        Assert.That(E.ResourceCardStock(o, water), Is.EqualTo(("资源2.5%", false)), "只加这次的 2，不加全部 Reserved 5");
     }
 
     /// <summary>A03：已领取、待守卫胜利、无限这些不看库存的状态不被盖掉。</summary>

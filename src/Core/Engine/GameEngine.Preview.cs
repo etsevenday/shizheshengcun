@@ -42,7 +42,7 @@ namespace Survival.Core.Engine
             c.SimCopy = true;
             SimReadDialogues(c);
             var res = Start(c, r.WithRequestId(null));
-            if (!res.Ok) { p.Ok = false; p.Reason = res.Reason; return p; }
+            if (!res.Ok) { p.Ok = false; p.Reason = res.Reason; p.ConsumeText = p.ConsumePercent = null; return p; }
             var id = res.ActionId!.Value;
             var here = s.CurrentLocation;
             // 点火与自用的结构化字段（v0.7 第 4.1、7 节）：开始那一刻的结果在副本上直接读出，与真实开始同一路径
@@ -307,6 +307,12 @@ namespace Survival.Core.Engine
                     {
                         p.Outputs = plan.Outputs;
                         p.Notes.AddRange(plan.Notes);
+                        // B69b（S05 D37、Q1083 A）：本次计划扣量占上限的百分比（与 Start 扣的同一 plan.Units）
+                        if (ConsumeLine(res, plan.Units) is string consume)
+                        {
+                            p.ConsumeText = consume;
+                            p.ConsumePercent = consume.Substring(ResourcePercentCopy.ConsumeLabel.Length);
+                        }
                     }
                     if (res.BulkWater)
                     {

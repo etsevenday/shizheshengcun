@@ -442,6 +442,13 @@ namespace Survival.Core.Engine
         /// <summary>B61a1（S05 D6、Q1057 A 暂用）：散水取水的预估行「装入{容器名}：预计{毫升}毫升」；不是散水取水或不能开始为 null。</summary>
         public string? WaterFillLine { get; set; }
         /// <summary>
+        /// B69b（S05 D37、02 Q1083 A）：「本次消耗{d}%」——能开工的有限资源采集／搜集／取水按开工计划份数（实际工具、技能、库存与所选容器）算；
+        /// 无限水源、唯一领取、不能开工或缺完整选择（散水源未选容器）为 null。只在右栏预估与开始浮窗显示，卡面不显示。
+        /// </summary>
+        public string? ConsumeText { get; set; }
+        /// <summary>B69b：<see cref="ConsumeText"/> 的数值部分「{d}%」（右栏左列「本次消耗」、右列这一段）；无为 null。</summary>
+        public string? ConsumePercent { get; set; }
+        /// <summary>
         /// B61a1 修复：散水取水装进随身容器时，装入预计整百毫升（Q1056 A）后的随身重量（克），右栏「负重」行沿原「{公斤}公斤」写法显示；
         /// 地面容器、不是散水取水或不能开始为 null（地面容器沿原「采集后不自动增加」）。
         /// </summary>
