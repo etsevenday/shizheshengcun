@@ -59,17 +59,18 @@
                 var busy = e.IsBusy(s) || G.Running || G.CityBrowsing;
                 // Q582（选 B）：该位被别处占用但保留了未提交选择（Taken）时仍是这一位的放入层，来源区与提交条照留
                 var src = G.FireMenuTarget(out _, out _) ? SourceState(fk, k, pot, busy) : null;
-                @* B45b（Q587 选 A）：主层只显示设施标题，不重复同名路径首段；进入工位／锅／内容子层后才显示实际存在的完整层级 *@
-                @if (level > 0)
+                @* B65b（S10 D15、Q1073 A、Q1120 A）：检查层标题区的实际归属路径「{火堆名} › {锅名} › {内容}」，不含「加工位」段；最后一段为当前对象，
+                   点上级重验身份后回那一层并关下层（父链失效回最近仍合法的父层）。火堆本层（主层、停在加工位）只有标题这一段，沿 Q587 不重复显示；
+                   右栏 Q339 原路径与 Q548 只换右栏的行为不动（FireCrumbs）。Esc／「返回」仍逐层 *@
+                @if (G.FireMenuPath() is { } path)
                 {
-                    <nav class="fire-crumbs fm-crumbs" aria-label="层级路径">
-                        @{ var path = Path(name, k, entered ? occ : null, pot, m.Inner); }
+                    <nav class="fire-crumbs fm-crumbs" aria-label="层级路径" data-pt="inspect-path">
                         @for (var i = 0; i < path.Count; i++)
                         {
                             var c = path[i];
                             @if (i > 0) { <span class="fc-sep" aria-hidden="true">›</span> }
-                            @if (i == path.Count - 1) { <b aria-current="location">@c.label</b> }
-                            else { <button type="button" class="linkish" @onclick="() => G.FireMenuGoLevel(c.level)">@c.label</button> }
+                            @if (i == path.Count - 1) { <b aria-current="location" data-pt="inspect-path-cur">@c.Label</b> }
+                            else { <button type="button" class="linkish" data-pt="inspect-path-up" data-kind="@c.Kind" @onclick="() => G.FireMenuCrumb(c)">@c.Label</button> }
                         }
                     </nav>
                 }
@@ -197,6 +198,12 @@
                         @* 内容层（直烤食材／煅烧批、锅里的水或食材）与锅这一层：原选卡操作（取出、取下、食用／饮用……），锚点 fm-obj *@
                         var objSel = m.Inner ?? ObjSel(occ!);
                         <div class="fm-obj" id="fm-obj">
+                            @if (pot != null && m.Inner == null)
+                            {
+                                @* B65b（S10 D16、Q1119 A「同一火堆的原加工范围……火堆仍最多一口锅」）：锅页的同类切换只取这一座火堆加工位里的同定义锅；
+                                   原规则最多一口，所以只有这一件、整组不出（S14 D16-03） *@
+                                <PeerNav Peers="@e.FirePotPeers(s, fk, pot)" CurrentId="@pot.InstanceId" OnPick="id => G.FireMenuPeer(id)" />
+                            }
                             @* Q584（选 A）：锅这一层同时有整锅拾取等对象操作与底部装水／放入食材，多个可能动作时都不标无焦点默认 Enter 键帽 *@
                             <CardActions Sel="objSel" AnchorId="fm-obj" HideEnterCap="@(pot != null && m.Inner == null && src is { Show: true })" />
                             @if (pot != null && m.Inner == null)
@@ -259,27 +266,6 @@
     {
         G.FireMenuPickSlot(slot);
         if (sel.Kind == SelectionKind.PotLiquid || sel.InstanceId != pot.InstanceId) G.FireMenuPickInner(sel);
-    }
-
-    private List<(string label, int level)> Path(string name, int? k, ItemInstance? occ, ItemInstance? pot, Selection? inner)
-    {
-        var e = G.E;
-        var list = new List<(string, int)> { (name, 0) };
-        if (k is not int kk) return list;
-        list.Add((CardStates.FireSlotName(kk), 1));
-        if (pot != null)
-        {
-            list.Add((e.ItemName(pot.ItemId), 2));
-            if (inner != null)
-            {
-                var label = inner.Kind == SelectionKind.PotLiquid ? e.ItemName(inner.Id)
-                    : inner.InstanceId is int iid && e.FindItem(G.S, iid) is ItemInstance f ? (f.Count > 1 ? $"{e.ItemName(f.ItemId)}×{f.Count}" : e.ItemName(f.ItemId)) : e.ItemName(inner.Id);
-                list.Add((label, 3));
-            }
-        }
-        else if (occ != null)
-            list.Add((occ.Count > 1 ? $"{e.ItemName(occ.ItemId)}×{occ.Count}" : e.ItemName(occ.ItemId), 2));
-        return list;
     }
 
     // ───────────── 原料来源（Q544）、数量（Q545／Q562）与放入（Q556／Q557） ─────────────

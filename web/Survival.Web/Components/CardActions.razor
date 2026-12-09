@@ -19,6 +19,12 @@
             <span class="ir-icon">@Icons.Markup(m.Icon)</span>
             @* B54（Q790）：副行写本组实际总数（含预留），有真实预留时括注预留数；数量上限、按钮与请求仍按 m.Available *@
             <span class="ca-title" data-pt="ca-title"><b>@m.Name</b><small>@CardStates.CardActionTitleText(m.From, m.Total, m.Reserved)</small></span>
+            @if (Sel == null && m.Mode == Mode.Single && m.Instance is ItemInstance peerIt && e.PeerSwitchable(peerIt))
+            {
+                @* B65b（S10 D16、Q1119 A）：主界面选卡盘里随身／当前地面的储水容器，同一行同一物品定义另有候选时，标题区给「上一件」「下一件」（只有一件不出）；
+                   锅不在这里（Q1120 A 地面／随身的锅沿原卡片操作），火堆里的锅在加工菜单锅页 *@
+                <PeerNav Peers="@G.RowPeersOf(peerIt)" CurrentId="@peerIt.InstanceId" OnPick="id => G.SwitchPeer(peerIt.InstanceId, id)" />
+            }
         </div>
 
         @if (m.Batches != null)

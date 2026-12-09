@@ -1,0 +1,31 @@
+@inherits GameComponent
+
+@* B65b（S10 D16、S14 D16-02／D16-03；02 Q1074 A、Q1119 A）：详情标题区的「上一件」「下一件」——同一真实父层、同一物品定义的候选按原显示顺序（内核 RowPeers／FirePotPeers 给出）。
+   只有一件或当前件不在候选里整组不出；首件「上一件」、末件「下一件」禁用；不循环、不跨父层。点按只把目标实例号交给 OnPick，由会话重验后切换（失效就留在当前详情）。 *@
+@{
+    GameEngine.PeerSteps(Peers, CurrentId, out var prev, out var next);
+}
+@if (Peers.Count > 1 && Peers.Any(p => p.InstanceId == CurrentId))
+{
+    <span class="peer-nav" role="group" data-pt="peer-nav">
+        <button type="button" class="secondary peer-btn" data-pt="peer-prev" disabled="@(prev == null)"
+                @onclick="() => Pick(prev)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@InspectNavCopy.Prev</button>
+        <button type="button" class="secondary peer-btn" data-pt="peer-next" disabled="@(next == null)"
+                @onclick="() => Pick(next)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">@InspectNavCopy.Next</button>
+    </span>
+}
+
+@code {
+    /// <summary>候选（显示顺序，含当前件）。</summary>
+    [Parameter] public IReadOnlyList<ItemInstance> Peers { get; set; } = new List<ItemInstance>();
+    /// <summary>当前详情那一件的实例号。</summary>
+    [Parameter] public int CurrentId { get; set; }
+    /// <summary>点了某一方向：交出目标实例号。</summary>
+    [Parameter] public EventCallback<int> OnPick { get; set; }
+
+    private async Task Pick(ItemInstance? target)
+    {
+        if (target == null) return;
+        await OnPick.InvokeAsync(target.InstanceId);
+    }
+}

@@ -138,15 +138,21 @@ public class B45bFacMenuTests : TestBase
 
     // ───────────── Q587 路径首段不重复标题 ─────────────
 
-    /// <summary>Q587-A01：主层只显示设施标题、不显示路径；子层显示完整「{设施名} › 加工位{序号} › {锅名} › {内容}」实际存在的层级。</summary>
+    /// <summary>
+    /// Q587-A01：主层只显示设施标题、不显示路径；子层显示实际存在的层级。
+    /// B65b 改期望（S10「2026-11-19 D15」「检查层路径沿 Q1073，无「加工位」段」、02 Q1073 A）：菜单路径改由 GameSession.FireMenuPath（内核 InspectPath）给出、
+    /// 不含「加工位」段，火堆本层（主层与停在加工位）只有标题这一段即不显示（沿 Q587）。原断言为守卫「@if (level > 0)」与
+    /// 「var list = new List&lt;(string, int)&gt; { (name, 0) };」（Q339 格式「{设施名} › 加工位{序号} › …」，该格式现只留在右栏 FireCrumbs）。
+    /// 行为另由网页 bUnit B65bInspectNavUiTests.D15_01_PathUpOpensThatLayer_ClosesLower 渲染验证。
+    /// </summary>
     [Test]
     public void Q587_A01_NoPathOnMainLayer()
     {
         var menu = Web("Components", "FireMenu.razor");
         var nav = menu.IndexOf("<nav class=\"fire-crumbs fm-crumbs\"", StringComparison.Ordinal);
-        var guard = menu.LastIndexOf("@if (level > 0)", nav, StringComparison.Ordinal);
+        var guard = menu.LastIndexOf("@if (G.FireMenuPath() is { } path)", nav, StringComparison.Ordinal);
         Assert.That(guard, Is.GreaterThan(0).And.LessThan(nav));
-        Assert.That(menu, Does.Contain("var list = new List<(string, int)> { (name, 0) };"), "子层路径仍从设施名起");
+        Assert.That(Web("Services", "GameSession.InspectNav.cs"), Does.Contain("return path is { Count: >= 2 } ? path : null;"), "火堆本层只有标题一段时不显示路径");
     }
 
     // ───────────── Q588 不可放入的来源仍显示但不能选 ─────────────
