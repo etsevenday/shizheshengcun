@@ -22,6 +22,8 @@
     var light = Ui.Light(Clock.MinuteOfDay(s.GameMinute), lc.IsIndoor);
     var fireOn = lc.HasFire && s.Locations[LocationId].Facility.FireLit && lc.SceneFireX.HasValue && lc.SceneFireY.HasValue;
     var picked = sel.Kind is SelectionKind.Location or SelectionKind.Clear;
+    // B69a2（S02 §D4）：每条已开通的实际相邻出边一枚方位按钮「{方向} · {地点名}」（无方位「前往{地点名}」），沿出边顺序
+    var deps = e.HereDepartures(s);
     @* 试玩修复 M298：主目标的下一段还没发现时点亮当前地点卡（探索入口），不泄露未发现的地点 *@
     @* B42：当前地图卡本体是悬停热区，右栏读与点击同一份探索预估（不选中、不推进） *@
     @* B69a1（S02 §D36）：通行条件「定位」滚到这张卡并给焦点（data-pt=here-card），定位高亮 route-located *@
@@ -56,6 +58,24 @@
             <span class="mc-chip" title="天气玩法待独立立项：现在只是占位，没有任何数值效果">天气：待接入</span>
         </div>
         <div class="mc-bottom">
+            @if (deps.Count > 0)
+            {
+                @* B69a2（S02 §D4；Q1077 A、Q1242 C、Q1243 A）：点按钮按此刻同源预估——需确认就开原移动确认窗（锚在按钮旁），否则直接走一段；
+                   悬停／聚焦右栏读同一移动预估；受行动限制按原因禁用，被拒按移动开工校验原句禁用（原确认窗给「终止本次远征…」的离开不禁用） *@
+                <div class="mc-dirs" data-pt="here-dirs" data-wheel="x">
+                    @foreach (var d in deps)
+                    {
+                        var dWhy = busy ? BusyReason() : d.Blocked;
+                        <button @key="@("dir-" + d.EdgeId)" type="button" id="@GameSession.HereDepartAnchor(d.Target)" class="loc-btn dir-btn" data-pt="here-dir" data-target="@d.Target"
+                                disabled="@(dWhy != null)" title="@dWhy"
+                                @onmouseenter="() => HoverDir(d)" @onfocus="() => HoverDir(d)" @onmouseleave="Unhover" @onblur="Unhover"
+                                @onclick="() => Depart(d)" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                            <strong>@d.Label</strong>
+                            @if (dWhy != null) { <small>@dWhy</small> }
+                        </button>
+                    }
+                </div>
+            }
             <div class="mc-progress">
                 <span>@(full ? "已充分探索" : $"探索{ls.Progress}%")</span>
                 <div class="loc-progress" aria-label="@($"探索度{ls.Progress}%")"><i style="width:@(ls.Progress)%"></i></div>
@@ -207,6 +227,19 @@ else
     {
         G.Select(new Selection { Kind = SelectionKind.Entrance, Id = LocationId });
         G.OpenPop("travel", LocationId, AnchorId);
+    }
+
+    /// <summary>B69a2：方位按钮悬停／聚焦——右栏读与原移动确认窗同一请求的预估（标题沿原确认窗「前往{地点名}」）；只读。</summary>
+    private void HoverDir(HereDeparture d) =>
+        G.Hover(ActionRequest.Travel(d.Target, G.E.NeedsExpeditionConfirm(G.S, d.Target)), $"前往{G.E.LocName(d.Target)}");
+
+    /// <summary>B69a2：点方位按钮（一次激活一个请求；请求发出后锁住，重复点击不排队）。</summary>
+    private async Task Depart(HereDeparture d)
+    {
+        if (starting || G.Running) return;
+        starting = true;
+        try { await G.HereDepart(d); }
+        finally { starting = false; }
     }
 
     private void HoverExplore() => G.Hover(ExploreReq, "探索周边");

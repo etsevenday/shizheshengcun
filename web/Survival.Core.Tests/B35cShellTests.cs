@@ -271,7 +271,9 @@ public class B35cShellTests
         var help = Web("Services/HelpCatalog.cs");
         string Entry(string id) => Slice(help, $"Id = \"{id}\"", "new HelpEntry");
         Assert.That(Entry("nearby"), Does.Contain("按钮就在对象卡上或卡旁的小浮窗里：" + body + "；点击敌踪卡打开操作盘"));
-        Assert.That(Entry("travel"), Does.Contain("\"一次只能沿一条已知路线走到相邻地点，没有自动寻路。" + q916 + "\","));
+        // B69a2 改（S02 §D4 系统说明句；02 Q1081 暂用 A「只加在“地图、探索与资源→移动”条目，接在原句后面」）：原期望本段以 q916 结尾（"…" + q916 + "\",），
+        // 现为 q916 后接 MapCopy.HereDepartHelp；Q916 原句本身不变。渲染结果见 bUnit B69a2HereDepartUiTests.Help_TravelEntryOnly
+        Assert.That(Entry("travel"), Does.Contain("\"一次只能沿一条已知路线走到相邻地点，没有自动寻路。" + q916 + "\" + MapCopy.HereDepartHelp,"));
         Assert.That(Entry("maplayers"), Does.Contain("\"点远处的已知地点，路线区会列出实际能走的路线和每段时间。" + q916 + "浏览、缩放、切层都不推进游戏时间。\","));
         Assert.That(Regex.Matches(help, Regex.Escape(body)).Count, Is.EqualTo(3), "只在原三处");
         foreach (var old in new[] { "在旁边的浮窗里确认移动", "区域地图上的相邻地点或“前往”", "但一次只能确认下一段相邻路线" })

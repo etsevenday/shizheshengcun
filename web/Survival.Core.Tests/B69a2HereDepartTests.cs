@@ -210,6 +210,33 @@ public class B69a2HereDepartTests : TestBase
 
     // ───────────── Q1077 A 其余情形 ─────────────
 
+    /// <summary>
+    /// S02 §D4「远征进入或终止……先开原相邻移动确认」：远征进行中、人在墓门缓冲，走回地穴被原移动拒绝而原确认窗给「终止本次远征…」——
+    /// 按钮不禁用、点了需确认（ExpeditionLeave）；配对：没有进行中的远征时同一条路可直接走。
+    /// </summary>
+    [Test]
+    public void ExpeditionLeave_ButtonOpensConfirm()
+    {
+        var free = B21EntryTests.AtBuffer(E, 2136);
+        var back = E.HereDepartures(free).Single(x => x.Target == "c03_crypt");
+        Assert.That((back.Blocked, back.LeaveConfirm), Is.EqualTo(((string?)null, false)));
+        Assert.That(E.CheckHereDeparture(free, back.From, back.EdgeId).DirectGo, Is.True, "配对：未开始远征原路离开不扣惩罚");
+
+        var s = B21EntryTests.AtBuffer(E, 2135);
+        s.Progress.Flags.Add("hub_registered");
+        Start(s, ActionRequest.Travel("d01_02", true));
+        Assert.That(Run(s), Is.EqualTo(SegmentStatus.Completed));
+        Assert.That(s.Expedition, Is.Not.Null, "起点：远征已开始");
+        E.DebugTeleport(s, "d01_01");
+        Assert.That(E.TravelLegBlocked(s, "c03_crypt"), Is.Not.Null, "起点核对：原移动拒绝");
+        Assert.That(E.CanAbortExpedition(s), Is.Null, "起点核对：此刻能终止");
+        var d = E.HereDepartures(s).Single(x => x.Target == "c03_crypt");
+        Assert.That((d.Blocked, d.LeaveConfirm), Is.EqualTo(((string?)null, true)));
+        var c = E.CheckHereDeparture(s, d.From, d.EdgeId);
+        Assert.That(c.Reasons, Is.EqualTo(new[] { TravelConfirmReason.ExpeditionLeave }));
+        Assert.That((c.NeedsConfirm, c.DirectGo), Is.EqualTo((true, false)));
+    }
+
     /// <summary>Q1077 A「途中身体进入危险」：饱食、水分为 0、健康 0.3，途中进入濒死——先确认。</summary>
     [Test]
     public void Q1077_BodyDanger_Confirm()
