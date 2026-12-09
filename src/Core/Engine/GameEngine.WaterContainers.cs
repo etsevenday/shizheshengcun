@@ -369,6 +369,7 @@ namespace Survival.Core.Engine
             var text = DrawWaterCopy.ResultText(res.Name, ItemName(water), units * unit, before) + AwardGatherXp(s, res, a) + "。";
             ClearAction(s, a);
             Emit(s, GameEventKind.ActionCompleted, text, null, res.Outputs.Keys);
+            s.LastSettled = new SettledWork(ActionType.Gather, res.NodeId, s.Ground, c!.InstanceId);   // B69b（S05 D38）：成功装水，界面可保留原水源
             NoteGather(s, res);   // B13 PRO06：装到水也算取水
             UpdateFlags(s);
             return true;

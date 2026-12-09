@@ -900,6 +900,7 @@ namespace Survival.Core.Engine
             // B57b（S09 Q980）：工地开工／继续时的实际校验没通过，工地、材料与进度不动，提示“{配方名}未完成：{实际原因}。无经验。”
             if (err != null) return ActionResult.Fail(p.SiteCheck && p.Recipe != null ? SiteFailText(p.Recipe.Name, err) : err);
             RememberRequest(s, r.RequestId);
+            s.LastSettled = null;   // B69b（S05 D38）：开始任何行动即不再保留上一次结算的对象
 
             var a = new ActionState
             {

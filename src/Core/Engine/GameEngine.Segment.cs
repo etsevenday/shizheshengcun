@@ -760,6 +760,7 @@ namespace Survival.Core.Engine
             }
             ClearAction(s, a);
             Emit(s, GameEventKind.ActionCompleted, text + "。", null, res.Outputs.Keys);
+            s.LastSettled = new SettledWork(ActionType.Gather, res.NodeId, s.Ground);   // B69b（S05 D38）：成功结算，界面可保留原对象
             NoteGather(s, res);   // B13 PRO06
 
             if (a.HazardHit && res.Hazard != null)

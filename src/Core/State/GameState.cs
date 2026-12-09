@@ -362,6 +362,11 @@ namespace Survival.Core.State
         /// 这期间写出的生命态普通日志（进入濒死、抵抗致死等）统一记 E；不改真实时钟。不进存档。
         /// </summary>
         [JsonIgnore] public int? LifeLogMinute { get; set; }
+        /// <summary>
+        /// B69b（S05 D38、02 Q1084 A）：最近一次成功结算的采集／搜集／取水或清理（对象、地点与所在区、取水所用容器）。
+        /// 只供界面在推进结束、回到普通场景时决定是否重新选中原对象；开始任何行动即清空。不进存档（读档不补选），只换引用不改内容，Clone 共享无碍。
+        /// </summary>
+        [JsonIgnore] public SettledWork? LastSettled { get; set; }
 
         /// <summary>
         /// B47b（R03 §Q617）：战斗播放用的显示快照——只深拷人物（身体、熟练度）、名册、同行、终局标记与战斗（站位、AP、状态、队列、战报），
@@ -1775,6 +1780,25 @@ namespace Survival.Core.State
         public int Minute { get; set; }
         public string Kind { get; set; } = "";
         public string Text { get; set; } = "";
+    }
+
+    /// <summary>B69b（S05 D38）：一次成功结算的采集／搜集／取水（Gather，TargetId 为资源点）或清理（Clear，TargetId 为地点）。只读快照，不进存档。</summary>
+    public sealed class SettledWork
+    {
+        public ActionType Type { get; }
+        public string TargetId { get; }
+        /// <summary>结算时的当前地面（地点或安全屋屋内）。</summary>
+        public string Ground { get; }
+        /// <summary>取水装入的容器实例；其余为 null。</summary>
+        public int? ContainerId { get; }
+
+        public SettledWork(ActionType type, string targetId, string ground, int? containerId = null)
+        {
+            Type = type;
+            TargetId = targetId;
+            Ground = ground;
+            ContainerId = containerId;
+        }
     }
 
     public enum GameEventKind

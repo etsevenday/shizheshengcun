@@ -154,6 +154,7 @@ namespace Survival.Core.Engine
             var text = got != null ? $"{label}完成：{got}。" : $"{label}完成：本次未找到可用物资；已消耗1次{label}机会。";
             Emit(s, GameEventKind.ActionCompleted, text, null, got != null ? new[] { a.LootItemId! } : null);
             Emit(s, GameEventKind.Info, $"{LocName(loc)}{label}{ClearChargesText(s, loc)}；本次耗时{Clock.Duration(a.ElapsedMinutes)}。");
+            s.LastSettled = new SettledWork(ActionType.Clear, loc, s.Ground);   // B69b（S04／S05 D38）：清理成功结束，界面可保留这块地的「清理」
             return true;
         }
     }
