@@ -92,6 +92,7 @@ namespace Survival.Core.Engine
                     var cause = prevLit && !litNow && r.Type != ActionType.Travel ? "火堆燃尽，" : "";
                     var why = reasons.Count > 0 ? $"（{string.Join("，", reasons)}）" : "";
                     p.Warnings.Add($"预计{Clock.HHmm(cs.GameMinute)}起{cause}工作倍率变为×{f:0.##}{why}");
+                    p.FactorChanges++;   // B69a2（Q1242 C）：方位出发按结构化条数判断，不解析文案
                     prevFactor = f;
                 }
                 prevLit = litNow;
@@ -216,7 +217,10 @@ namespace Survival.Core.Engine
                     p.ConfirmText = "确认移动";
                     var tb = Config.Story.TutorialBattle;
                     if (TutorialGateOpen(s) && !s.Story.TutorialTriggered && s.CurrentLocation == tb.FromLocationId && r.TargetId == tb.LocationId)
+                    {
                         p.Warnings.Add($"第一次到达{LocName(tb.LocationId)}会遇到一只{_enemies[tb.EnemyId].Name}（首战）");   // B41b（R05 Q421 第 3 项）：到达不再直接开战
+                        p.FirstBattle = true;   // B69a2（Q1077 A）
+                    }
                     break;
                 }
                 case ActionType.Explore:

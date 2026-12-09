@@ -19,6 +19,8 @@ namespace Survival.Core.Engine
         public const string PickAdjacent = "先选相邻地点。";
         /// <summary>Q916 A：系统说明三处移动帮助同句（Q1001 A 定稿 R315：就近执行只换移动分句、移动段换第二句、分层地图按“路线区会列出…”＋本句＋“浏览、缩放、切层都不推进游戏时间。”）。</summary>
         public const string Help = "点相邻地图卡在浮窗里确认移动；在区域地图上，先选相邻地点，在路线区点“出发”。";
+        /// <summary>B69a2（S02 §D4「系统说明增加「在当前地点卡点方位，可沿已开通的路线前往相邻地点。需要确认风险时先看预览。」」；02 Q1081 暂用 A：只加在「移动」条目原句后）。</summary>
+        public const string HereDepartHelp = "在当前地点卡点方位，可沿已开通的路线前往相邻地点。需要确认风险时先看预览。";
         /// <summary>逐字稿 §2 P07a 区名。</summary>
         public const string Here = "当前位置";
         public const string Target = "所选目的地";

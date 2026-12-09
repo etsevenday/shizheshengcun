@@ -486,6 +486,10 @@ namespace Survival.Core.Engine
         // ───── B47a3（R09 Q682—Q687）：身体预估截断与完成计划分区 ─────
         /// <summary>完成计划区的提示：教学首战预告、工作倍率变化及其时刻、点火燃尽等（不含身体与生死风险）。</summary>
         public List<string> PlanWarnings { get; set; } = new List<string>();
+        /// <summary>B69a2（S02 §D4、Q1242 C）：完成计划区里「预计{时刻}起…工作倍率变为×…」提醒的条数（入夜、低体力或合并都算）。</summary>
+        public int FactorChanges { get; set; }
+        /// <summary>B69a2（S02 §D4、Q1077 A）：完成计划区有首战预告（「第一次到达{地点}会遇到一只{敌人}（首战）」）。</summary>
+        public bool FirstBattle { get; set; }
         /// <summary>身体区：截止范围内的阈值提醒句（“途中{属性}将越过提醒阈值，行动会暂停”）。</summary>
         public List<string> BodyAlerts { get; set; } = new List<string>();
         /// <summary>有身体危险时：从现在起到共同截止段末的分钟（身体值 StatsAfter 取该时刻）；无危险为 null（原完整预估）。</summary>
