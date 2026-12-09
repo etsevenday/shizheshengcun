@@ -118,6 +118,91 @@ public class B65bInspectNavTests : TestBase
         Assert.That(E.InspectPath(s, fires[0].Key, groundPot), Is.Null);
     }
 
+    // ───────────── 变异测试补测（B65b.8） ─────────────
+
+    /// <summary>
+    /// S10 D15「火堆 › 金属锅 › 生肉」的段类型：锅里的水「净水」是内容段（不是锅段）；直接放在加工位上的直烤生肉没有锅，路径两段为火堆段、内容段（不把生肉当锅段）。
+    /// 锅里两份生肉时内容段写「生肉×2」——与右栏 Q339 原路径（FacilityViewRules.FireCrumbs）同一内容段写法，只少「加工位」段（Q1073 A）。
+    /// </summary>
+    [Test]
+    public void D15_SegmentKinds_AndContentCount()
+    {
+        var s = Camp();
+        var pot = E.CreateItems(s, "pot", 1, s.Ground).Single();
+        Ok(E.DoInstant(s, InstantRequest.PutInFire(pot.InstanceId)));
+        Assert.That(E.InspectPath(s, s.Ground, pot, "clean_water")!.Select(c => c.Kind), Is.EqualTo(new[] { "fire", "pot", "content" }), "锅里的水是内容段");
+
+        // 现行放锅、放加工位都按一份一件；一叠两份只来自读入的旧存档，这里直接把锅里那份记成两份
+        var raw2 = E.CreateItems(s, "raw_meat", 1, s.Ground).Single();
+        Ok(E.DoInstant(s, InstantRequest.PutFoodInPot(raw2.InstanceId, pot.InstanceId, 1)));
+        var two = s.Items.Single(i => i.ItemId == "raw_meat" && i.Owner == ItemInstance.ContainerOwner(pot.InstanceId));
+        two.Count = 2;
+        Assert.That(E.InspectPath(s, s.Ground, two)!.Count, Is.EqualTo(3), "起点：仍在这口锅里");
+        var path = E.InspectPath(s, s.Ground, two)!;
+        Assert.That(path.Select(c => c.Label), Is.EqualTo(new[] { "火堆", "金属锅", "生肉×2" }));
+        Assert.That(path[2].Label, Is.EqualTo(E.FireCrumbs(s, two)![3].Label), "与右栏原路径内容段同写法");
+
+        var t = Camp();
+        var raw = E.CreateItems(t, "raw_meat", 1, t.Ground).Single();
+        Ok(E.DoInstant(t, InstantRequest.PutInFireSlot(raw.InstanceId, 0, 1)));
+        var roast = E.FireSlots(t, t.Ground)[0]!;
+        Assert.That(E.InspectPath(t, t.Ground, roast)!.Select(c => c.Kind), Is.EqualTo(new[] { "fire", "content" }), "直烤生肉是内容段，不是锅段");
+        Assert.That(E.InspectPath(t, t.Ground, roast)![1].InstanceId, Is.EqualTo(roast.InstanceId));
+    }
+
+    /// <summary>S10 D15「不存在的父层不进路径」：菜单绑定的火堆键找不到这一座（例：已不存在）时没有路径，不改认别的火堆。</summary>
+    [Test]
+    public void D15_MissingFire_NoPath()
+    {
+        var s = Camp();
+        var (_, meat) = PotWithMeat(s);
+        Assert.That(E.InspectPath(s, GameEngine.FireIdOf(s.Ground) + "#99", meat), Is.Null);
+        Assert.That(E.InspectPath(s, GameEngine.FireIdOf(s.Ground) + "#99", null), Is.Null);
+        Assert.That(E.InspectPath(s, s.Ground, null), Is.Not.Null, "配对：这一座在就有路径");
+    }
+
+    /// <summary>
+    /// Q1119 A「只在已有详情且确有候选时启用」、Q1120 A：本批卡下操作窗的切换只给储水容器；地面两把同名石刀、两份生肉不是可切换容器，候选为空（不出按钮）。
+    /// 配对：同一地面两只分量水壶有两件候选。
+    /// </summary>
+    [Test]
+    public void D16_NonContainers_NotSwitchable()
+    {
+        var s = Camp();
+        var k1 = E.CreateItems(s, "stone_knife", 1, s.Ground).Single();
+        E.CreateItems(s, "stone_knife", 1, s.Ground);
+        Assert.That(E.PeerSwitchable(k1), Is.False);
+        Assert.That(E.RowPeers(s, k1, ShelfSort.Manual), Is.Empty);
+        var m1 = E.CreateItems(s, "raw_meat", 1, s.Ground).Single();
+        Assert.That(E.PeerSwitchable(m1), Is.False);
+        var c1 = Canteen(s, s.Ground);
+        Canteen(s, s.Ground);
+        Assert.That(E.RowPeers(s, c1, ShelfSort.Manual).Count, Is.EqualTo(2), "配对：两只分量水壶");
+    }
+
+    /// <summary>
+    /// S10 D16「目标失效时……仍在有效的当前详情」与 PeerSteps 约定：当前件已不在候选里（离开了这一行）时两个方向都没有，不拿候选里的第一件或第二件顶上。
+    /// 配对：在候选里时首件只有下一件。
+    /// </summary>
+    [Test]
+    public void D16_CurrentNotInPeers_NoSteps()
+    {
+        var s = Camp();
+        var c1 = Canteen(s, s.Ground);
+        var c2 = Canteen(s, s.Ground);
+        var c3 = Canteen(s, s.Ground);
+        var peers = E.RowPeers(s, c1, ShelfSort.Manual);
+        Assert.That(peers.Count, Is.EqualTo(3), "起点：三只");
+        var gone = Canteen(s, Carried);
+        GameEngine.PeerSteps(peers, gone.InstanceId, out var prev, out var next);
+        Assert.That((prev, next), Is.EqualTo(((ItemInstance?)null, (ItemInstance?)null)));
+        GameEngine.PeerSteps(new List<ItemInstance> { c2 }, gone.InstanceId, out var p1, out var n1);
+        Assert.That((p1, n1), Is.EqualTo(((ItemInstance?)null, (ItemInstance?)null)), "只有一件且不是当前件");
+        GameEngine.PeerSteps(peers, c1.InstanceId, out var p0, out var n0);
+        Assert.That((p0, n0!.InstanceId), Is.EqualTo(((ItemInstance?)null, c2.InstanceId)), "配对：首件只有下一件");
+        Assert.That(Ids(peers), Does.Contain(c3.InstanceId));
+    }
+
     /// <summary>S10 D15 查看只读：取路径前后存档逐字相同。</summary>
     [Test]
     public void D15_ReadOnly()
