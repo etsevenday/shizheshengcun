@@ -3,7 +3,7 @@
 @* 区域地图面板内的路线区（批次 B35c；S14 2026-11-13 B35 节 Q591、2026-11-16 B35 节 Q793／Q803，2026-11-17 B35 次要节 Q915；逐字稿 §2 P07a）。
    顺序按 P07a 区名「当前位置」「所选目的地」「下一路段」「已知路线」；点地图上的地点只选中（不移动），在这里点「出发」才提交一次相邻移动，成功收起地图。
    没选目的地显示 Q803 默认句；远处只看已知路线，「出发」灰并在旁边只写「先选相邻地点。」（Q915），「选中下一段」改选真实相邻首站（Q793 B）；
-   其他真实原因（路线未开通、无已开通路线、移动校验原因）照原句。远征进入与未通关离开保留原「确认开始远征并前往」「终止本次远征…」与原要点（Q591）。
+   其他真实原因（无已开通路线、移动校验原因）照原句；路线未开通时「出发」旁只写「路线未开通」，信息区列「通行条件」逐项（B69a1，S02 §D36）。远征进入与未通关离开保留原「确认开始远征并前往」「终止本次远征…」与原要点（Q591）。
    预计耗时、到达时刻、负重、倍率、入夜与警示与原节点旁浮窗同源（G.Preview 同一请求）；全局右栏仍只读。
    B35c 试玩修复：信息在上方可滚动，“出发”／原因／“选中下一段”放在底部固定动作条。 *@
 @{
@@ -37,6 +37,8 @@
         {
             <div class="mr-sec"><div class="mr-k">@MapCopy.NextLegTitle</div><div class="mr-v">@MapCopy.NextLeg(e.LocName(leg.From), e.LocName(leg.To), leg.Minutes)</div></div>
         }
+        @* B69a1（S02 §D36）：挡路那条未开通边的「通行条件」逐项（在可滚动信息区，底部动作条只写「路线未开通」） *@
+        <RouteConditionList Rows="route.Conditions" />
         @if (!route.Adjacent && route.Path is { Count: > 0 } path)
         {
             <div class="mr-sec">
@@ -104,7 +106,8 @@
         {
             <div class="mr-go">
                 <button type="button" class="primary mr-depart" disabled>@MapCopy.Depart</button>
-                @if (route.Blocked is string why) { <span class="mr-why">@why</span> }
+                @* B69a1（次要口径②按 A）：通行条件已分项时，「出发」旁只写「路线未开通」；其他原因照原句 *@
+                @if (route.Blocked is string why) { <span class="mr-why" data-pt="map-why">@(route.Conditions != null ? MapCopy.RouteLocked : why)</span> }
             </div>
             @if (route.SelectNext is string nx)
             {

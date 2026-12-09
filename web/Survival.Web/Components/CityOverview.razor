@@ -159,7 +159,12 @@
                     else
                     {
                         <button type="button" class="primary" disabled>@MapCopy.Depart</button>
-                        @if (route.Blocked is string why) { <div class="ci-line warn">@why</div> }
+                        @* B69a1（S02 §D36，次要口径①②按 A）：门槛挡路时原因行缩成「路线未开通」，下面列「通行条件」逐项；其他原因照原句 *@
+                        @if (route.Blocked is string why)
+                        {
+                            <div class="ci-line warn" data-pt="city-why">@(route.Conditions != null ? MapCopy.RouteLocked : why)</div>
+                            <RouteConditionList Rows="route.Conditions" />
+                        }
                         @if (route.SelectNext is string nx)
                         {
                             <button type="button" data-pt="city-next" class="secondary" @onclick="() => Pick(nx)">@MapCopy.SelectNext(e.LocName(nx))</button>
@@ -178,7 +183,9 @@
                     }
                     else if (!v.Remote && !focusB.IsHere && focusB.Discovered && focusB.Blocked != null && !pinned)
                     {
-                        <div class="ci-line warn">@focusB.Blocked</div>
+                        @* B69a1：悬停预览同样分项（指针移开就收起，不给「定位」） *@
+                        <div class="ci-line warn">@(focusB.Conditions != null ? MapCopy.RouteLocked : focusB.Blocked)</div>
+                        <RouteConditionList Rows="focusB.Conditions" AllowLocate="false" />
                     }
                     @if (focusB.Discovered)
                     {

@@ -921,7 +921,7 @@ public sealed partial class GameSession
         if (IsTopPanel(panel) && InBattleUi) return;
         // 对话读完锁（Q10）：不打开任何面板；关闭（null）仍允许，便于对话出现时收起菜单
         if (panel != null && DialogueLocked) return;
-        if (panel != null) BookmarkFacilityLocated = null;   // B63a1：点卡按原入口开面板后，书签定位高亮撤下
+        if (panel != null) { BookmarkFacilityLocated = null; RouteLocated = null; }   // B63a1：点卡按原入口开面板后，书签定位高亮撤下（B69a1 通行条件定位高亮同）
         ForgetShelterCardPanel();   // B63a1 试玩修复 3：遮蔽棚卡打开的那次面板到此为止（开遮蔽棚卡的路径在打开后再记上）
         var from = Panel;
         var next = panel;
@@ -1805,6 +1805,7 @@ public sealed partial class GameSession
         if (sel.Key != Selected.Key) { _bmPickKey = null; _bmPickTarget = null; }   // B63b：换卡收起书签数字层
         BookmarkGhostLocated = null;
         BookmarkFacilityLocated = null;   // B63a1
+        RouteLocated = null;   // B69a1：通行条件定位高亮同样撤下
         Selected = sel;
         CardPopCovered = false;   // B32d（Q378）：玩家重新点来源，操作盘照原条件再打开
         Pop = null;
@@ -1887,6 +1888,7 @@ public sealed partial class GameSession
         _bmPickTarget = null;
         BookmarkGhostLocated = null;
         BookmarkFacilityLocated = null;   // B63a1
+        RouteLocated = null;   // B69a1：通行条件定位高亮同样撤下
     }
 
     /// <summary>Esc 或收起操作条：清空选中，右栏回到默认的人物页。</summary>
@@ -1902,6 +1904,7 @@ public sealed partial class GameSession
         _bmPickTarget = null;
         BookmarkGhostLocated = null;
         BookmarkFacilityLocated = null;   // B63a1
+        RouteLocated = null;   // B69a1：通行条件定位高亮同样撤下
         Notify();
     }
 

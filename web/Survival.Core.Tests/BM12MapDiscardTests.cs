@@ -190,9 +190,7 @@ public class BM12MapDiscardTests : TestBase
         Assert.That(r.SelectNext, Is.EqualTo("h02_square"));
         Assert.That(MapCopy.SelectNext(E.LocName("h02_square")), Is.EqualTo(Copy("selectNextLeg").Replace("{站}", E.LocName("h02_square"))));
         Assert.That(s.Main, Is.Null, "看路线不出发");
-        var city = Code(Web("Components", "CityOverview.razor"));
-        Assert.That(city, Does.Contain("<button type=\"button\" class=\"primary\" disabled>@MapCopy.Depart</button>"));
-        Assert.That(city, Does.Contain("@if (route.Blocked is string why) { <div class=\"ci-line warn\">@why</div> }"));
-        Assert.That(city, Does.Contain("@onclick=\"() => Pick(nx)\">@MapCopy.SelectNext(e.LocName(nx))</button>"), "点击只改选");
+        // B69a1 改测试（S02 §D36 城市层原因行分项，CityOverview 这一行改写；按测试防假绿第 8 条网页壳行为改用 bUnit）：
+        // 原三条 CityOverview.razor 源码断言（灰出发、原因行、「选中下一段」只改选）移到 Survival.Web.Tests B69a1RouteConditionsUiTests.Q1006_CityRemote_Bunit
     }
 }

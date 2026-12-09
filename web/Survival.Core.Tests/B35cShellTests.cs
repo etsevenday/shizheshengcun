@@ -82,17 +82,9 @@ public class B35cShellTests
         Assert.That(depart, Does.Contain("if (!res.Ok) { Notice = res.Reason; Notify(); return; }"), "失败留在原页");
     }
 
-    /// <summary>B35-Q793-01、B35S-Q915-01：远处只看路线——出发灰，旁边写拦截原因（远处为“先选相邻地点。”，其他真实原因照原）；“选中下一段”在路线区。</summary>
-    [Test]
-    public void Q793_RemoteDisabled_SelectNextInRouteArea()
-    {
-        var route = Code(Web("Components/MapRouteArea.razor"));
-        // B35c 试玩修复改写法：远处的灰“出发”、原因与“选中下一段”同在底部动作条的非相邻分支（期望内容不变，只换所在位置）
-        var remote = Slice(route, "<button type=\"button\" class=\"primary mr-depart\" disabled>@MapCopy.Depart</button>", "</aside>");
-        Assert.That(remote, Does.Contain("@if (route.Blocked is string why) { <span class=\"mr-why\">@why</span> }"));
-        Assert.That(remote, Does.Contain("@MapCopy.SelectNext(e.LocName(nx))"));
-        Assert.That(Slice(route, "<div class=\"mr-actions\">", "</aside>"), Does.Contain("@MapCopy.SelectNext(e.LocName(nx))"));
-    }
+    // Q793_RemoteDisabled_SelectNextInRouteArea（原读 MapRouteArea.razor 源码）B69a1 移走：S02 §D36、次要口径②把「出发」旁原因 span 改成
+    // 「门槛挡路写“路线未开通”，其余照原句」，按测试防假绿第 8、9 条网页壳行为改用 bUnit——灰出发、旁边原句「先选相邻地点。」、底部动作条里的「选中下一段」
+    // 及点它只改选不出发，见 Survival.Web.Tests B69a1RouteConditionsUiTests.Q793_RouteAreaRemote_Bunit。
 
     /// <summary>B35-Q803-01、B35S-Q915-01：右栏默认句与脚注换短稿；旧浮窗句、副标与两条“不提供自动寻路”句删除；右栏不再给“选中下一段”（Q591 右栏只读）。</summary>
     [Test]

@@ -305,7 +305,9 @@ else
             }
             else if (lockHere.Edge != null)
             {
-                <div class="blocked">路线未开通，@lockHere.Reason</div>
+                @* B69a1（S02 §D36，次要口径①按 A）：选中的相邻未开通地点——原因缩成「路线未开通」，下面列「通行条件」逐项；悬停临时预览不给「定位」 *@
+                <div class="blocked">@MapCopy.RouteLocked</div>
+                <RouteConditionList Rows="@e.RouteConditions(s, lockHere.Edge)" AllowLocate="@(PeekNode == null)" />
             }
             else if (path != null && path.Count > 0)
             {

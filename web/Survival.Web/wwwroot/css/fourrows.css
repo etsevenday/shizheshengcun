@@ -1308,3 +1308,16 @@
 .map-route .mr-go { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; }
 .map-route .mr-depart { min-height: 36px; min-width: 96px; font-size: var(--fs-body); }
 .map-route .mr-why { color: #f0b3a5; }
+
+/* ───── B69a1 路线「通行条件」分项（S02 §D36；02 Q1080 按 A）：路线区、地图右栏、城市层右列共用。像素为开发方取舍 ───── */
+.route-conds { display: grid; gap: 2px; }
+.route-conds .rc-k { color: var(--muted); font-size: var(--fs-aux); }
+.route-conds .rc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.route-conds .rc-sub { padding-left: 12px; }
+.route-conds .rc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; color: #f0b3a5; overflow-wrap: anywhere; }
+.route-conds .rc-row.met { color: var(--muted); }
+.route-conds .rc-any { display: grid; color: var(--text); }
+.route-conds .rc-text { flex: 1 1 auto; min-width: 0; }
+.route-conds .rc-locate { min-height: 32px; min-width: 48px; padding: 2px 10px; font-size: var(--fs-aux); }
+/* 定位到的当前地点卡（同书签定位高亮） */
+.map-card.route-located { outline: 2px solid var(--accent); outline-offset: 1px; }

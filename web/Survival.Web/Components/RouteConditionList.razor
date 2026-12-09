@@ -1,0 +1,49 @@
+@inherits GameComponent
+
+@* B69a1 路线「通行条件」分项（S02 §D36、S14 2026-11-24「在原路线详情显示「通行条件」」、02 Q1080 按 A；次要口径①③⑤按 A）。
+   区域地图路线区、地图右栏选中的相邻未开通地点、城市层到不了时的原因行三处共用。每个门槛一行用原条件句，已满足的直接接「（已满足）」；
+   “或”条件「以下任一：」再分子行；只有未满足的当前地点探索行有「定位」（收起地图、滚到当前地点卡、高亮并给焦点）。
+   行本身只读：点条件不代做清障、战斗、交付、开路或移动。内容随每次渲染按真实状态重算（门槛解除后不再显示为未满足）。 *@
+@if (Rows is { Count: > 0 })
+{
+    <div class="route-conds" data-pt="route-conds">
+        <div class="rc-k">@MapCopy.ConditionsTitle</div>
+        <ul class="rc-list">
+            @foreach (var r in Rows)
+            {
+                @if (r.AnyOf != null)
+                {
+                    <li class="rc-row rc-any" data-pt="route-cond-any">
+                        <span class="rc-text">@MapCopy.ConditionText(r)</span>
+                        <ul class="rc-list rc-sub">
+                            @foreach (var c in r.AnyOf) { @RowItem(c) }
+                        </ul>
+                    </li>
+                }
+                else
+                {
+                    @RowItem(r)
+                }
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    /// <summary>这条路的通行条件（内核 <see cref="GameEngine.RouteConditions"/>）；null 或空表不渲染。</summary>
+    [Parameter] public List<RouteConditionRow>? Rows { get; set; }
+
+    /// <summary>是否给「定位」（悬停临时预览为 false：指针一移开预览就收起，按钮够不着）。</summary>
+    [Parameter] public bool AllowLocate { get; set; } = true;
+
+    private RenderFragment RowItem(RouteConditionRow r) => __builder =>
+    {
+        <li class="rc-row @(r.Met ? "met" : "")" data-pt="route-cond" data-met="@(r.Met ? "1" : "0")">
+            <span class="rc-text">@MapCopy.ConditionText(r)</span>
+            @if (AllowLocate && r.LocateNode is string node)
+            {
+                <button type="button" class="secondary small-btn rc-locate" data-pt="route-cond-locate" @onclick="() => G.LocateRouteCondition(node)">@MapCopy.Locate</button>
+            }
+        </li>
+    };
+}
