@@ -267,6 +267,102 @@ namespace Survival.Core.Engine
             return list;
         }
 
+        // ───────────────────────── 通行条件分项（B69a1，S02 §D36） ─────────────────────────
+
+        /// <summary>
+        /// 路线详情「通行条件」逐项（批次 B69a1；S02 §D36、S14 D36-01、02 Q1080 按 A）：只给未开通的边，已开通的返回空表（不显示通行条件）。
+        /// 每个有公开原句的门槛一行（地图事实与实例事实用 factLabels 原句、探索 N% 与到访过用 <see cref="GateBlockedReason"/> 同一原句），
+        /// 满足与否按当前真实状态；“或”收成一行「以下任一：」再分子行，同句合并（如首战胜利与旧档等效同一原句只列一行）；
+        /// if 只读适用的分支，contextEquals／literal 这类结构判断与没有公开原句的事实不单列。
+        /// 只有“未满足的探索 N%”且该地点就是当前地点（地牢里同类也算）给可定位节点。有门槛却一项公开原句都没有时给一行原兜底句“暂不开放”。
+        /// 只读：不锁存、不改状态。原 <see cref="GateBlockedReason"/> 行为不变。
+        /// </summary>
+        public List<RouteConditionRow> RouteConditions(GameState s, EdgeConfig e)
+        {
+            if (EdgeOpen(s, e)) return new List<RouteConditionRow>();
+            var g = GateOf(e);
+            List<RouteConditionRow> rows;
+            if (g == null)
+            {
+                if (!string.IsNullOrEmpty(e.Gate)) throw new InvalidOperationException($"连接 {e.Id} 的门槛 {e.Gate} 未定义");
+                var any = e.UnlockAny.Select(u => ExploreRow(s, u.Location, u.Progress, null)).ToList();
+                rows = AnyOfRows(any, any.Any(r => r.Met));
+            }
+            else rows = CondRows(s, e, g.Predicate);
+            rows = DedupRows(rows);
+            if (rows.Count == 0 && !EvaluateGate(s, e)) rows.Add(new RouteConditionRow { Text = "暂不开放" });
+            return rows;
+        }
+
+        private List<RouteConditionRow> CondRows(GameState s, EdgeConfig e, GatePredicate p)
+        {
+            switch (p.Op)
+            {
+                case "and":
+                    return p.Args.SelectMany(a => CondRows(s, e, a)).ToList();
+                case "or":
+                {
+                    var alts = new List<RouteConditionRow>();
+                    foreach (var a in p.Args)
+                    {
+                        var rows = DedupRows(CondRows(s, e, a));
+                        if (rows.Count == 0) continue;   // 这一支没有公开原句（隐藏条件）：不单列
+                        var alt = rows.Count == 1 && rows[0].AnyOf == null
+                            ? rows[0]
+                            : new RouteConditionRow { Text = string.Join("、", rows.Select(RowKey)), Met = Eval(s, e, a) };
+                        var same = alts.FirstOrDefault(x => x.Text == alt.Text);
+                        if (same == null) { alts.Add(alt); continue; }
+                        // 同句去重：同一原句的两支（首战胜利／旧档等效）只列一行，任一满足即满足
+                        if (alt.Met) { same.Met = true; same.LocateNode = null; }
+                    }
+                    return AnyOfRows(alts, Eval(s, e, p));
+                }
+                case "fact":
+                case "instanceFact":
+                    return Config.Map.FactLabels.TryGetValue(p.Key!, out var label)
+                        ? new List<RouteConditionRow> { new RouteConditionRow { Text = label, Met = Eval(s, e, p) } }
+                        : new List<RouteConditionRow>();
+                case "visited":
+                    return new List<RouteConditionRow> { new RouteConditionRow { Text = $"到访过{LocName(BindNode(e, p.Node))}", Met = Eval(s, e, p) } };
+                case "exploreAtLeast":
+                    return new List<RouteConditionRow> { ExploreRow(s, BindNode(e, p.Node), Threshold(p), p.Scope) };
+                case "if":
+                    return Eval(s, e, p.Condition!) ? CondRows(s, e, p.Then!) : CondRows(s, e, p.Else!);
+                default:
+                    return new List<RouteConditionRow>();   // literal、contextEquals：结构判断，不单列
+            }
+        }
+
+        /// <summary>探索 N% 一行：原句同 <see cref="Unmet"/>；未满足且就是当前地点时可定位到当前地点卡。</summary>
+        private RouteConditionRow ExploreRow(GameState s, string node, int v, string? scope)
+        {
+            var now = scope == null ? (s.Locations.TryGetValue(node, out var l) ? l.Progress : 0) : ExploreOf(s, node, scope);
+            var met = now >= v;
+            return new RouteConditionRow
+            {
+                Text = scope == GateScopes.CurrentInstance ? $"在本次地牢里把{LocName(node)}探索到{v}%（现在{now}%）" : ExploreNeed(s, node, v),
+                Met = met,
+                LocateNode = !met && node == s.CurrentLocation ? node : null,
+            };
+        }
+
+        /// <summary>“或”的各支：一支以上收成「以下任一：」一行（子行各带真实状态），只剩一支就直接是那一行，没有为空。</summary>
+        private static List<RouteConditionRow> AnyOfRows(List<RouteConditionRow> alts, bool met)
+        {
+            if (alts.Count == 0) return new List<RouteConditionRow>();
+            if (alts.Count == 1) return alts;
+            return new List<RouteConditionRow> { new RouteConditionRow { Text = MapCopy.AnyOf, Met = met, AnyOf = alts } };
+        }
+
+        private static string RowKey(RouteConditionRow r) => r.AnyOf == null ? r.Text : r.Text + string.Join("／", r.AnyOf.Select(RowKey));
+
+        /// <summary>同句去重：同一原句只留第一行。</summary>
+        private static List<RouteConditionRow> DedupRows(List<RouteConditionRow> rows)
+        {
+            var seen = new HashSet<string>();
+            return rows.Where(r => seen.Add(RowKey(r))).ToList();
+        }
+
         // ───────────────────────── 重判与锁存 ─────────────────────────
 
         /// <summary>

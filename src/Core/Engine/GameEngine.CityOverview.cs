@@ -72,6 +72,8 @@ namespace Survival.Core.Engine
         public int PathMinutes => Path?.Sum(p => p.Minutes) ?? 0;
         /// <summary>去不了的原因（未发现、道路未发现、门槛原因）；可去或就是当前地点为 null。</summary>
         public string? Blocked { get; set; }
+        /// <summary>B69a1（S02 §D36）：门槛挡路时，挡路那条未开通边的「通行条件」逐项；其他原因（未发现、道路未发现）或可去为 null。</summary>
+        public List<RouteConditionRow>? Conditions { get; set; }
         /// <summary>人物短句（“陆衡 · 值守登记员 · 岗位”“机构当班接续员 · 代班”“韩策 · 固定同行者”）；未发现为空。</summary>
         public List<string> People { get; set; } = new List<string>();
         /// <summary>可公开的服务正式名（只列已实装的）。</summary>
@@ -166,7 +168,13 @@ namespace Survival.Core.Engine
                 else
                 {
                     b.Path = b.Discovered ? CityPath(s, city, here, id) : null;
-                    if (b.Path == null) b.Blocked = b.Discovered ? CityPathBlocked(s, city, here, id) : "尚未发现";
+                    if (b.Path == null && !b.Discovered) b.Blocked = "尚未发现";
+                    else if (b.Path == null)
+                    {
+                        var (why, gateEdge) = CityPathBlock(s, city, here, id);
+                        b.Blocked = why;
+                        if (gateEdge != null) b.Conditions = RouteConditions(s, gateEdge);   // B69a1（S02 §D36）：城市层原因行分项
+                    }
                 }
                 v.Buildings.Add(b);
             }
@@ -237,21 +245,26 @@ namespace Survival.Core.Engine
         }
 
         /// <summary>城内到不了的原因：沿已知（已开通或已揭示）的内部路能连上时，写第一条未开通边的门槛原因；连不上写“道路未发现”。</summary>
-        private string CityPathBlocked(GameState s, string cityId, string fromId, string targetId)
+        private string CityPathBlocked(GameState s, string cityId, string fromId, string targetId) => CityPathBlock(s, cityId, fromId, targetId).Why;
+
+        /// <summary>
+        /// 同 <see cref="CityPathBlocked"/>，另给挡路的那条未开通边（门槛原因非空时才有；B69a1 S02 §D36 城市层原因行分项用）。
+        /// </summary>
+        private (string Why, EdgeConfig? Edge) CityPathBlock(GameState s, string cityId, string fromId, string targetId)
         {
             var set = new HashSet<string>(CityMembers(cityId));
             var known = ShortestIn(set, fromId, targetId, e => Known(s, e.A) && Known(s, e.B) && (EdgeOpen(s, e) || EdgeRevealed(s, e)));
-            if (known == null) return "道路未发现";
+            if (known == null) return ("道路未发现", null);
             foreach (var st in known)
             {
                 var e = EdgeBetween(st.From, st.To);
                 if (e != null && !EdgeOpen(s, e))
                 {
                     var why = GateBlockedReason(s, e);
-                    return why.Length > 0 ? why : "目前没有已开通的路线";
+                    return why.Length > 0 ? (why, e) : ("目前没有已开通的路线", null);
                 }
             }
-            return "目前没有已开通的路线";
+            return ("目前没有已开通的路线", null);
         }
 
         private List<MapPathStep>? ShortestIn(HashSet<string> set, string fromId, string targetId, Func<EdgeConfig, bool> usable)

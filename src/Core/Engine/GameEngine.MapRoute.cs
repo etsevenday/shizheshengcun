@@ -35,6 +35,33 @@ namespace Survival.Core.Engine
         public static string EdgeLocked(string reason) => $"路线未开通，{reason}";
         public const string NoRoute = "目前没有已开通的路线能走到这里";
         public const string Unknown = "尚未发现";
+        /// <summary>B69a1（S02 §D36、02 Q1080 暂用 A 句；次要口径②按 A）：通行条件分项后，「出发」旁与右栏的原因缩成这一句。</summary>
+        public const string RouteLocked = "路线未开通";
+        /// <summary>B69a1（S14 2026-11-24「在原路线详情显示「通行条件」」）：分项列表的标题。</summary>
+        public const string ConditionsTitle = "通行条件";
+        /// <summary>B69a1（02 Q1080 暂用 A 句，次要口径③按 A）：已满足的门槛行照原句直接接这一句。</summary>
+        public const string Met = "（已满足）";
+        /// <summary>“或”条件开头（原 <see cref="GameEngine.GateBlockedReason"/> 同字，02 Q1080 A「沿「以下任一：」」）。</summary>
+        public const string AnyOf = "以下任一：";
+        /// <summary>B69a1（02 Q1080 暂用 A 句）：当前地点探索行的定位按钮。</summary>
+        public const string Locate = "定位";
+        /// <summary>一行门槛给玩家看的字：原句，已满足再接「（已满足）」；「以下任一：」本身不带状态（子行各带）。</summary>
+        public static string ConditionText(RouteConditionRow r) => r.AnyOf == null && r.Met ? r.Text + Met : r.Text;
+    }
+
+    /// <summary>
+    /// 路线「通行条件」的一行（批次 B69a1；S02 §D36、02 Q1080 按 A）。只读。
+    /// </summary>
+    public sealed class RouteConditionRow
+    {
+        /// <summary>原条件句（factLabels 原句、“把X探索到N%（现在M%）”、“到访过X”）；“或”组为「以下任一：」。</summary>
+        public string Text { get; set; } = "";
+        /// <summary>按当前真实状态已满足（“或”组为任一支满足）。</summary>
+        public bool Met { get; set; }
+        /// <summary>可定位的当前地点（只有未满足的当前地点探索行有，次要口径⑤）；其余为 null，只显示文字。</summary>
+        public string? LocateNode { get; set; }
+        /// <summary>“或”组的子行（各带真实状态）；普通行为 null。</summary>
+        public List<RouteConditionRow>? AnyOf { get; set; }
     }
 
     /// <summary>区域地图路线区（地图普通层与城市层共用）：当前位置、所选目的地、下一路段、已知路线与“出发”的结构性拦截。只读。</summary>
@@ -53,6 +80,11 @@ namespace Survival.Core.Engine
         public string? SelectNext { get; set; }
         /// <summary>“出发”的结构性拦截（不相邻＝“先选相邻地点。”、路线未开通、无路线、尚未发现）；相邻为 null，具体能否走再看移动预览的真实原因。</summary>
         public string? Blocked { get; set; }
+        /// <summary>
+        /// B69a1（S02 §D36）：挡路的那条未开通边的「通行条件」逐项——相邻未开通为直连这条边，城内到不了为沿已知内部路的第一条未开通边；
+        /// 其他拦截（远处、无路线、未发现）为 null。有它时界面在「出发」旁只写“路线未开通”（次要口径②），<see cref="Blocked"/> 仍是原整句（出发拒绝沿用）。
+        /// </summary>
+        public List<RouteConditionRow>? Conditions { get; set; }
     }
 
     public sealed partial class GameEngine
@@ -77,7 +109,7 @@ namespace Survival.Core.Engine
                 return r;
             }
             var locked = AdjacentLocked(s).FirstOrDefault(x => x.Target == targetId);
-            if (locked.Edge != null) { r.Blocked = MapCopy.EdgeLocked(locked.Reason); return r; }
+            if (locked.Edge != null) { r.Blocked = MapCopy.EdgeLocked(locked.Reason); r.Conditions = RouteConditions(s, locked.Edge); return r; }
             var city = CityOf(here);
             var sameCity = city != null && CityOf(targetId) == city;
             var path = sameCity ? CityPath(s, city!, here, targetId) : MapPathTo(s, targetId);
@@ -89,7 +121,10 @@ namespace Survival.Core.Engine
                 r.Blocked = MapCopy.PickAdjacent;
                 return r;
             }
-            r.Blocked = sameCity ? CityPathBlocked(s, city!, here, targetId) : MapCopy.NoRoute;
+            if (!sameCity) { r.Blocked = MapCopy.NoRoute; return r; }
+            var (why, gateEdge) = CityPathBlock(s, city!, here, targetId);
+            r.Blocked = why;
+            if (gateEdge != null) r.Conditions = RouteConditions(s, gateEdge);
             return r;
         }
 
