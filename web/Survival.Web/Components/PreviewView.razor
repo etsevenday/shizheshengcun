@@ -74,6 +74,11 @@
             @* B51c1（S08／R02 B51 Q772）：本单完成后确定归 0 时，耐久前后值后接「 · 预计本次生产结束后损坏」（完成不可信时不接，Q875 A） *@
             <div><span>使用@(p.ToolName)</span><b>@Ui.N(p.ToolDurabilityBefore.Value)/@Ui.N(p.ToolMaxDurability.Value) → @(p.PlanFailed ? GameEngine.UnknownText(p) : $"{Ui.N(p.ToolDurabilityAfter ?? 0)}/{Ui.N(p.ToolMaxDurability.Value)}")@(p.ToolBreaksAfterOrder ? GameEngine.ToolBreakForecastSuffix : "")</b></div>
         }
+        @* B69b（S05 D37、02 Q1083 A）：「本次消耗{d}%」按实际选的工具与容器、开工计划份数算；算不出（不能开工、未选容器、无限水源、唯一领取）不显示 *@
+        @if (p.Ok && p.ConsumePercent != null)
+        {
+            <div data-pt="pv-consume"><span>@ResourcePercentCopy.ConsumeLabel</span><b>@p.ConsumePercent</b></div>
+        }
     </div>
 
     @* BM4b 试玩修复（Q589 资源／操作预估在 1280×720 首屏）：耗时与工具 → 单次产出 → 当前风险／不可用原因 → 身体变化、负重与经验 → 可能物资等 *@

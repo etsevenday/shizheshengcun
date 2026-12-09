@@ -2224,6 +2224,27 @@ public sealed partial class GameSession
         }
     }
 
+    /// <summary>
+    /// B69b（S05 D38、S04 文首 D38、S14 D38-01／D38-02、02 Q1084 A）：采集／搜集／取水或清理成功结算、推进结束回到普通场景时，
+    /// 重新选中这张资源卡（右栏回它的预估）或这块地的「清理」——按钮照常可点、不自动开下一轮、不新加按钮、不移动键盘焦点，
+    /// 下一次提交仍按当时的工具、库存、容器与条件重验（拖入的工具、所选容器不跟随）。内核 TakeSettleRetain 判定不保留的情况（耗尽、容器已满、
+    /// 自动暂停、战斗、对白、主／子行动未结束）与这里的更高输入层（一级面板、七日提示、超额整理、鸟瞰浏览、编队）都不选中；已选中的对象不另清。
+    /// 不经 Select：选中只是恢复入口，不收起刚到的结果提示。
+    /// </summary>
+    private void ApplySettleRetain()
+    {
+        var w = E.TakeSettleRetain(S);
+        if (w == null || Panel != null || SevenDayPending || OverflowPending || CityBrowsing || FormationOpen || DialogueLocked) return;
+        var sel = w.Type == ActionType.Clear
+            ? new Selection { Kind = SelectionKind.Clear, Id = w.TargetId }
+            : new Selection { Kind = SelectionKind.Resource, Id = w.TargetId };
+        if (sel.Key == Selected.Key) return;
+        ClearSelectionSilently();
+        SelectedBatchKey = null;
+        Selected = sel;
+        DetailTab = DetailTab.Object;
+    }
+
     /// <summary>某批次最多能拾取多少：30 公斤上限与随身五张根卡同时校验（锅按锅加内容计、算 1 张；内核同一函数）。</summary>
     public int MaxPickup(string itemId, int available, ItemInstance? inst = null)
     {
@@ -2638,6 +2659,7 @@ public sealed partial class GameSession
                 _skip = false;
                 // 到达新地点后旧右栏选中（含随身卡）与只依附它的临时状态由 Notify 里的 ResetOnLocationChange 统一清（Q281）
                 if (State != null) ReconcileSelection();
+                if (State != null) ApplySettleRetain();
                 Commit();
                 Notify();
             }

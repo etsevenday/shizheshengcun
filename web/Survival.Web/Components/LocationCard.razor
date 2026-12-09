@@ -107,7 +107,7 @@
                 {
                     @* B12（Q31）：新节点清理开放，按钮写 clearLabel（“清理翻找”/城市“整理搜集”）与逐点分钟；地牢房间每代 1 次 *@
                     var clearLabel = e.ClearLabelAt(LocationId);
-                    <button @key="@("clear")" type="button" class="loc-btn" disabled="@(clearWhy != null)" title="@(clearWhy ?? "单击直接开始；右侧显示预测")"
+                    <button @key="@("clear")" type="button" class="loc-btn" data-pt="here-clear" disabled="@(clearWhy != null)" title="@(clearWhy ?? "单击直接开始；右侧显示预测")"
                             @onmouseenter="HoverClear" @onfocus="HoverClear" @onmouseleave="Unhover" @onblur="Unhover"
                             @onclick="Clear" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
                         <strong>@clearLabel · @(e.ClearMinutesAt(LocationId))分钟</strong>

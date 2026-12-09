@@ -362,6 +362,8 @@
                             }
                         </SubContent>
                         <Line2>
+                            @* B69b（S05 D37、02 Q1083 A）：卡面只出「资源{p}%」（角标）与原补给此刻能加入实量时的「补给恢复{r}%」，不写剩几小时刷新；「本次消耗{d}%」只在右栏预估与开始浮窗 *@
+                            @if (e.ResourceRefillLine(s, r) is string refill) { <div class="oc-line" data-pt="res-refill" title="@refill">@refill</div> }
                             @if (r.Hazard != null) { var hz = $"{Ui.Pct(e.HazardChance(s, r))}{r.Hazard.Label} · 健康−{Ui.T(e.HazardLoss(s, r))}"; <div class="oc-line warn-line" title="@hz">@hz</div> }
                             @* Q28：按钮缩成“动词 + 时长”让出约70%图片区，不能开始的实际原因改写在卡面状态角标里，不隐藏 *@
                             @if (cardWhy != null) { <div class="oc-line warn-line res-why" title="@cardWhy">@cardWhy</div> }

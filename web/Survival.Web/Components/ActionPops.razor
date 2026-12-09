@@ -252,6 +252,8 @@
                         <div class="apop-facts">
                             <span data-pt="water-pick-time"><i class="pf-ico">⏱</i>@(p.PlanFailed ? GameEngine.UnknownText(p) : Clock.Duration(p.EstimatedMinutes))</span>
                             <span><i class="pf-ico">◷</i>@(p.PlanFailed ? GameEngine.UnknownText(p) : Clock.HHmm(p.EstimatedEndMinute) + "完成")</span>
+                            @* B69b（S05 D37、Q1083 A）：有限水源按所选容器实际装取量算「本次消耗{d}%」，无限水源不显示 *@
+                            @if (p.ConsumeText != null) { <span data-pt="pop-consume">@p.ConsumeText</span> }
                         </div>
                         @if (p.HazardProbability > 0) { <div class="apop-risk">@(p.HazardLabel)@(Ui.Pct(p.HazardProbability)) · 健康−@(Ui.T(p.HazardHealthLoss))</div> }
                         @foreach (var wn in p.Warnings) { <div class="apop-risk">@wn</div> }
@@ -289,6 +291,8 @@
                             {
                                 <span title="使用拖入的这一把，不可用时不会自动换"><i class="pf-ico">⚒</i>@p.ToolName @Ui.N(p.ToolDurabilityBefore.Value)→@GameEngine.ToolAfterText(p)</span>
                             }
+                            @* B69b（S05 D37、Q1083 A）：按拖入的这一把工具的开工计划份数算「本次消耗{d}%」 *@
+                            @if (p.ConsumeText != null) { <span data-pt="pop-consume">@p.ConsumeText</span> }
                         </div>
                         @if (p.HazardProbability > 0) { <div class="apop-risk">@(p.HazardLabel)@(Ui.Pct(p.HazardProbability)) · 健康−@(Ui.T(p.HazardHealthLoss))</div> }
                         @foreach (var wn in p.Warnings) { <div class="apop-risk">@wn</div> }
@@ -299,7 +303,7 @@
                     }
                 </ChildContent>
                 <Actions>
-                    <button type="button" class="primary apop-go" data-enter disabled="@(!p.Ok || busy)" @onclick="() => Gather(req)">@(p.Ok ? p.ConfirmText : "无法开始")<EnterCap On="@(p.Ok && !busy)" /></button>
+                    <button type="button" class="primary apop-go" data-pt="gather-pop-go" data-enter disabled="@(!p.Ok || busy)" @onclick="() => Gather(req)">@(p.Ok ? p.ConfirmText : "无法开始")<EnterCap On="@(p.Ok && !busy)" /></button>
                     <button type="button" class="secondary apop-cancel" @onclick="G.ClosePop">取消<EscCap On="@G.EscOnDisk" /></button>
                 </Actions>
             </AnchorPop>
