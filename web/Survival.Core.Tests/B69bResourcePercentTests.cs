@@ -101,6 +101,61 @@ public class B69bResourcePercentTests : TestBase
         Assert.That(E.ResourceRefillLine(s, r), Is.EqualTo("补给恢复50%"));
     }
 
+    /// <summary>
+    /// 变异补测（ResourcePercent.cs:52）：D37「r＝原补给规则按当前账能加入的实量」，原 00:00 补给补到不超过「上限−预留」（S05 搜集案 04/05「补充上限按可用＋已预留计算」）。
+    /// 野果丛现存 4、开工扣 2 进预留：可用 2、预留 2，原补给只能再加 6−2−2＝2 份 →「补给恢复33.3%」（不是日补 3 份的 50%）；卡面存量含本次预留「资源66.6%」。
+    /// </summary>
+    [Test]
+    public void D37_Refill_CappedByReserved()
+    {
+        var s = At("woods");
+        var r = E.Resource(Berries);
+        s.Resources[Berries].Available = 4;
+        Start(s, ActionRequest.Gather(Berries));
+        Assert.That((s.Resources[Berries].Available, s.Resources[Berries].Reserved), Is.EqualTo(((int?)2, 2)), "起点：可用 2、预留 2");
+        Assert.That(GameEngine.RefillUnits(r, s.Resources[Berries]), Is.EqualTo(2));
+        Assert.That(E.ResourceRefillLine(s, r), Is.EqualTo("补给恢复33.3%"));
+        Assert.That(E.ResourceCardStock(s, r).Badge, Is.EqualTo("资源66.6%"));
+    }
+
+    /// <summary>
+    /// 变异补测（ResourcePercent.cs:50）：D37 表「有限、不补给的件数资源…无恢复量」——不补的（非日补池，哪怕配置写了日补数）补给量 0；
+    /// 没有上限的（D37「只有有限且 K 大于 0 才计算」）补给量 0。对照：日补且有上限的按实量（缺 3 份补 3）。
+    /// </summary>
+    [Test]
+    public void D37_RefillUnits_NonRefillOrNoCap_Zero()
+    {
+        var finite = new Survival.Core.Config.ResourceConfig { PoolMode = Survival.Core.Config.PoolModes.Finite, Cap = 40, DailyRefill = 5 };
+        Assert.That(GameEngine.RefillUnits(finite, new ResourceState { Available = 10 }), Is.EqualTo(0), "不补的件数资源无恢复量");
+        var noCap = new Survival.Core.Config.ResourceConfig { PoolMode = Survival.Core.Config.PoolModes.Renewable, Cap = null, DailyRefill = 3 };
+        Assert.That(GameEngine.RefillUnits(noCap, new ResourceState { Available = 1 }), Is.EqualTo(0), "无上限不计算");
+        var renew = new Survival.Core.Config.ResourceConfig { PoolMode = Survival.Core.Config.PoolModes.Renewable, Cap = 6, DailyRefill = 3 };
+        Assert.That(GameEngine.RefillUnits(renew, new ResourceState { Available = 3 }), Is.EqualTo(3), "对照：日补有上限，缺 3 补 3（D37-01）");
+    }
+
+    /// <summary>
+    /// D37「只有有限且 K 大于 0 才计算百分比」：测试账户把野果丛上限改成 0——卡面不写「资源…%」、没有补给恢复、预估没有本次消耗。
+    /// 对照见 D37_01（上限 6 时三处都有）。
+    /// </summary>
+    [Test]
+    public void D37_ZeroCap_NoPercent()
+    {
+        var cfg = LoadConfig();
+        cfg.Resources.Single(x => x.NodeId == Berries).Cap = 0;
+        var e = new GameEngine(cfg);
+        var s = e.NewGame(12345);
+        e.DebugLegacyStory(s);
+        s.SuppressEnemyApproach = true;
+        AtNode(e, s, "woods");
+        s.Resources[Berries].Available = 3;
+        var r = e.Resource(Berries);
+        Assert.That(e.ResourceCardStock(s, r).Badge, Does.Not.StartWith("资源"));
+        Assert.That(e.ResourceRefillLine(s, r), Is.Null);
+        var p = e.Preview(s, ActionRequest.Gather(Berries));
+        Assert.That(p.Ok, Is.True, p.Reason);
+        Assert.That(p.ConsumeText, Is.Null);
+    }
+
     // ───────────── Q1082 A 非百分比几类 ─────────────
 
     /// <summary>

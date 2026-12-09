@@ -97,6 +97,32 @@ public class B69bSettleRetainTests : TestBase
         Assert.That(E.TakeSettleRetain(s), Is.Null);
     }
 
+    /// <summary>
+    /// 变异补测（SettleRetain.cs:20）：D38-02／Q1084 A「主／子行动未结束」不保留——只有主行动在办、只有子行动在办，各自都不保留
+    /// （起点：成功结算后直接摆一个在办行动，模拟结算同一时刻另有行动未结束；对照：D38_01 两者都空时保留）。
+    /// </summary>
+    [Test]
+    public void D38_02_MainOnly_Or_SubOnly_NotRetained()
+    {
+        var s = At("woods");
+        s.Resources[Berries].Available = 6;
+        Start(s, ActionRequest.Gather(Berries));
+        Run(s);
+        Assert.That(s.LastSettled, Is.Not.Null, "起点：已成功结算");
+        s.Main = new ActionState { Type = ActionType.Wait, TargetId = "", Status = ActionStatus.Paused };
+        Assert.That(s.Sub, Is.Null);
+        Assert.That(E.TakeSettleRetain(s), Is.Null, "只有主行动未结束");
+
+        var t = At("woods");
+        t.Resources[Berries].Available = 6;
+        Start(t, ActionRequest.Gather(Berries));
+        Run(t);
+        Assert.That(t.LastSettled, Is.Not.Null, "起点：已成功结算");
+        t.Sub = new ActionState { Type = ActionType.Rest, TargetId = "", IsSub = true };
+        Assert.That(t.Main, Is.Null);
+        Assert.That(E.TakeSettleRetain(t), Is.Null, "只有子行动未结束");
+    }
+
     /// <summary>离开结算时的地点（移动）不保留。</summary>
     [Test]
     public void D38_LeftPlace_NotRetained()
