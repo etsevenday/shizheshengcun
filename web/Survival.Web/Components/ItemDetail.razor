@@ -257,10 +257,13 @@ else
                     <div class="ca-note bad" data-pt="carcass-tool-why">@ci.ToolWhy</div>
                 }
                 <h4>@InspectNavCopy.Outputs</h4>
-                @foreach (var o in ci.Outputs)
-                {
-                    <div data-pt="carcass-out"><ItemRow Icon="@o.Key" Name="@e.ItemName(o.Key)" Qty="@($"×{o.Value}")" /></div>
-                }
+                @* 试玩修复 4：产物行并排（窄时换行），尸体检查层三段在 1280×720 右栏首屏内 *@
+                <div class="carcass-outs">
+                    @foreach (var o in ci.Outputs)
+                    {
+                        <div data-pt="carcass-out"><ItemRow Icon="@o.Key" Name="@e.ItemName(o.Key)" Qty="@($"×{o.Value}")" /></div>
+                    }
+                </div>
                 @if (canDiscard && s.Battle == null)
                 {
                     <div class="tbar-row keep-row">

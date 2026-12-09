@@ -81,9 +81,24 @@ public sealed partial class GameSession
             && E.GroundDecks(S, target.Owner).FirstOrDefault(d => d.Toggle && d.Items.Any(i => i.InstanceId == target.InstanceId)) is { } deck
             && deck.Front.InstanceId != target.InstanceId)
             _deckOpen.Add(deck.DeckKey);
+        var forward = peers.IndexOf(target) > peers.FindIndex(p => p.InstanceId == currentId);
         Select(new Selection { Kind = SelectionKind.Tool, Id = target.ItemId, Owner = target.Owner, InstanceId = target.InstanceId });
+        // 试玩修复 1、2：渲染后把新选中的卡滚进行内可见区（卡下操作窗锚在它上面），焦点给同一方向按钮；到头（该方向已禁用）就给另一方向
+        PeerRevealPending = forward
+            ? new[] { PeerFocusNext, PeerFocusPrev, PeerFocusPop }
+            : new[] { PeerFocusPrev, PeerFocusNext, PeerFocusPop };
         return true;
     }
+
+    /// <summary>
+    /// B65b 试玩修复 1、2：切换后的待办——GameScreen 渲染后调 survivalPop.peerReveal：先把 #card-sel 滚进可见区，再按顺序把焦点给第一个可用的按钮
+    /// （同方向「下一件」／「上一件」→ 另一方向 → 卡下操作窗本身），读一次即清。
+    /// </summary>
+    public string[]? PeerRevealPending { get; set; }
+
+    public const string PeerFocusNext = ".card-pop [data-pt=peer-next]";
+    public const string PeerFocusPrev = ".card-pop [data-pt=peer-prev]";
+    public const string PeerFocusPop = ".card-pop .cact";
 
     /// <summary>
     /// D16（Q1119 A）：火堆加工菜单锅页切到同一座火堆里同一定义的另一口锅——火堆原规则最多一口锅，候选至多一件、按钮不出；

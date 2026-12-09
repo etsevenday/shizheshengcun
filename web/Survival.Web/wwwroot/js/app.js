@@ -1256,6 +1256,28 @@ window.survivalPop = (function () {
       }
       setTimeout(go, 0);
     },
+    // B65b 试玩修复 1、2（S10 D16）：「上一件」「下一件」切换后，先把新选中的卡（#card-sel）滚进它所在行的可见区（卡下操作窗锚在它上面，
+    // 滚出可见区会被当作来源消失而收盘），再把焦点交给切换窗里的那个方向按钮（已禁用就给另一个方向；都不可用给操作窗本身），不让焦点掉到页面上。
+    // 卡还没画出（牌组刚展开）就等几帧；在 inert（对白等更高层）里不给焦点；程序给的焦点不触发悬停只读查看
+    peerReveal: function (anchorSel, focusSels) {
+      var tries = 0;
+      function shown(el) { return !!(el && (el.offsetWidth || el.offsetHeight)); }
+      function go() {
+        var a = document.querySelector(anchorSel);
+        if (!shown(a)) { if (++tries < 20) requestAnimationFrame(go); return; }
+        try { a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { try { a.scrollIntoView(); } catch (e2) { } }
+        var f = null;
+        for (var i = 0; i < focusSels.length && !f; i++) {
+          var c = document.querySelector(focusSels[i]);
+          if (shown(c) && !c.disabled && !(c.closest && c.closest('[inert]'))) f = c;
+        }
+        if (!f) return;
+        window.__survivalPeekMute = true;
+        try { try { f.focus({ preventScroll: true }); } catch (e3) { f.focus(); } }
+        finally { window.__survivalPeekMute = false; }
+      }
+      setTimeout(go, 0);
+    },
     // B64b1（S07 D17、S14 D17-01）：普通拖拽移动成功后，焦点给本次实际落地的物品卡（卡本身不可聚焦时给卡里第一个可聚焦的把手，如锅卡标题行）。
     // 落地卡被筛掉、在收起的牌组里或尚未画出（等约 20 帧）时回来源区原卡（fb；来源已空为 null 不动）；落地卡在 inert（更高层遮罩）下不给也不回退。
     // 程序给的焦点不触发悬停只读查看（同书签定位的 __survivalPeekMute），不开详情、不激活

@@ -331,6 +331,13 @@
             catch (JSException) { /* 旧缓存 app.js：只是不滚动聚焦，选中照常 */ }
         }
         // B32g（逐字稿 §1.5 Q401 选 C）：新开的一级浏览／工具面板已收起原物品操作盘；盘卸下、遮罩解除后焦点交给新面板第一个可用控件
+        // B65b 试玩修复 1、2（S10 D16）：「上一件」「下一件」切换后把新选中的卡滚进可见区（不让卡下操作窗因锚点滚出而收起），焦点留在切换按钮上
+        if (G.PeerRevealPending is { } peerFocus)
+        {
+            G.PeerRevealPending = null;
+            try { await JS.InvokeVoidAsync("survivalPop.peerReveal", "#card-sel", peerFocus); }
+            catch (JSException) { /* 旧缓存 app.js：只是不滚动聚焦，选中照常 */ }
+        }
         // B67（S14 D22）：来源定位层——滚到当前场景的真实资源卡并给它焦点（不点它、不开操作窗）
         if (G.LocateFocusPending is string lid)
         {

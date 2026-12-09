@@ -753,10 +753,25 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 /* B65b（S10 D16）：标题区「上一件」「下一件」靠右，窄时换行 */
 .ca-head { flex-wrap: wrap; }
 .peer-nav { margin-left: auto; display: inline-flex; gap: 4px; flex: none; }
-.peer-nav .peer-btn { min-height: 0; padding: 2px 8px; font-size: var(--fs-aux); }
+.peer-nav .peer-btn { min-height: 0; padding: 2px 8px; font-size: var(--fs-aux); position: relative; }
+/* B65b 试玩修复 3：可点区域上下各扩到 40px 高（伪元素，不撑排版；两个按钮左右不扩，互不重叠） */
+.peer-nav .peer-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 40px; transform: translateY(-50%); z-index: 1; }
+.fire-menu .fm-crumbs .linkish { position: relative; }
+.fire-menu .fm-crumbs .linkish::after { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 40px; transform: translateY(-50%); z-index: 1; }
 /* B65b（R06 D44）：右栏尸体检查层「可用工具」「预计产物」两组 */
-.carcass-inspect { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
-.carcass-inspect h4 { margin: 4px 0 0; font-size: var(--fs-aux); color: var(--muted); font-weight: 600; }
+.carcass-inspect { display: flex; flex-direction: column; gap: 2px; margin: 0 0 2px; }
+.carcass-inspect h4 { margin: 0; font-size: var(--fs-aux); line-height: 1.15; color: var(--muted); font-weight: 600; }
+/* B65b 试玩修复 4：只收紧尸体检查层——行内边距、行高、图标缩小，工具名与耐久同一行，两项产物并排；内容与文字不变。
+   1280×720 下「处理尸体」按钮落在底部「丢弃」条之上；更矮的窗口里可滚动，scroll-margin-bottom 让按钮滚进视野时不被粘底的丢弃条盖住 */
+.carcass-inspect .irow { min-height: 0; padding: 1px 4px; gap: 4px; }
+.carcass-inspect .ir-icon { width: 18px; height: 18px; }
+.carcass-inspect .ir-icon svg { width: 16px; height: 16px; }
+.carcass-inspect .ir-name { gap: 2px; }
+.carcass-inspect .ir-text { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 4px; line-height: 1.15; }
+.carcass-inspect .carcass-outs { display: flex; flex-wrap: wrap; gap: 2px; }
+.carcass-inspect .carcass-outs > div { flex: 1 1 80px; min-width: 0; }
+.carcass-inspect .tbar-row { margin-top: 0; }
+.carcass-inspect .tbar-go { min-height: 40px; padding-top: 4px; padding-bottom: 4px; scroll-margin-bottom: 64px; }
 .ca-use-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .ca-use { min-height: 40px; padding: 4px 14px; border: 0; border-radius: 4px; background: #9db786; color: #1d2a18; font-size: var(--fs-body); font-weight: 600; white-space: nowrap; }
 .ca-use:hover:not(:disabled, .gate-off) { background: #b3cd9b; }

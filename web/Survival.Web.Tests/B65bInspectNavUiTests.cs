@@ -235,6 +235,46 @@ public class B65bInspectNavUiTests : WebTestBase
     }
 
     /// <summary>
+    /// B65b 试玩修复 1、2（开发记录 B65b.3 假设 3「让被选中的卡在行里可见、卡下操作窗锚到它」）：整屏里点「下一件」后，渲染完调一次 survivalPop.peerReveal——
+    /// 先把锚点 #card-sel 滚进可见区，焦点依次试同方向按钮、另一方向按钮、卡下操作窗本身（到末件「下一件」禁用时落到「上一件」，不掉到页面上）；
+    /// 点「上一件」则顺序反过来。待办读一次即清。选择器在真实整屏里都找得到（不是空选择器）。配对：切换被拒（目标已离开地面）不发这次调用。
+    /// </summary>
+    [Test]
+    public void PlayFix_PeerSwitch_RevealsCardAndKeepsFocusInPop()
+    {
+        Clean();
+        var c1 = Canteen(S.Ground, "clean_water", 500);
+        var c2 = Canteen(S.Ground, "dirty_water", 1200);
+        var screen = Ctx.RenderComponent<GameScreen>();
+        G.Select(new Selection { Kind = SelectionKind.Tool, Id = "ration_canteen", Owner = S.Ground, InstanceId = c1.InstanceId });
+        screen.Render();
+        List<object?[]> Calls() => Ctx.JSInterop.Invocations.Where(i => i.Identifier == "survivalPop.peerReveal").Select(i => i.Arguments.ToArray()).ToList();
+        Assert.That(Calls(), Is.Empty, "起点：只选中，不发");
+
+        screen.Find(GameSession.PeerFocusNext).Click();
+        Assert.That(G.Selected.InstanceId, Is.EqualTo(c2.InstanceId));
+        var next = Calls();
+        Assert.That(next, Has.Count.EqualTo(1));
+        Assert.That(next[0][0], Is.EqualTo("#card-sel"), "滚动的是选中卡（卡下操作窗的锚点）");
+        Assert.That(next[0][1], Is.EqualTo(new[] { GameSession.PeerFocusNext, GameSession.PeerFocusPrev, GameSession.PeerFocusPop }), "同方向优先，末件禁用时落另一方向，再落卡下操作窗");
+        Assert.That(G.PeerRevealPending, Is.Null, "读一次即清");
+        Assert.That(screen.FindAll("#card-sel"), Has.Count.EqualTo(1), "锚点在整屏里");
+        Assert.That(screen.FindAll(GameSession.PeerFocusPrev), Has.Count.EqualTo(1));
+        Assert.That(screen.FindAll(GameSession.PeerFocusPop), Has.Count.EqualTo(1));
+
+        screen.Find(GameSession.PeerFocusPrev).Click();
+        Assert.That(G.Selected.InstanceId, Is.EqualTo(c1.InstanceId));
+        var prev = Calls();
+        Assert.That(prev, Has.Count.EqualTo(2));
+        Assert.That(prev[1][1], Is.EqualTo(new[] { GameSession.PeerFocusPrev, GameSession.PeerFocusNext, GameSession.PeerFocusPop }), "「上一件」方向反过来");
+
+        Ok(E.DoInstant(S, InstantRequest.Pickup(c2.InstanceId, 1)));
+        Assert.That(G.SwitchPeer(c1.InstanceId, c2.InstanceId), Is.False);
+        screen.Render();
+        Assert.That(Calls(), Has.Count.EqualTo(2), "配对：没切换就不滚、不挪焦点");
+    }
+
+    /// <summary>
     /// S14 D16-03「同一火堆只有一口可查看的锅时不显示切换」：火堆锅页没有「上一件」「下一件」。
     /// 配对（组件本身）：给两件同定义候选时按钮出现（同一个 PeerNav）。
     /// </summary>
