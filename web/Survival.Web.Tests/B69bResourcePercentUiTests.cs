@@ -167,6 +167,50 @@ public class B69bResourcePercentUiTests : WebTestBase
         Assert.That(G.Selected.Kind, Is.EqualTo(SelectionKind.None));
     }
 
+    /// <summary>起点：拖工具起手时指针悬停在这把工具上（B42 悬停覆盖），再把它拖到果园块根地、点浮窗「开始」等完成。返回工具的悬停键。</summary>
+    private async Task<string> HoverToolThenDropGather(int stock)
+    {
+        At("w11_orchard");
+        S.Resources[Orchard].Available = stock;
+        var knife = E.CreateItems(S, "stone_knife", 1, ItemInstance.Carried).Single();
+        G.Notify();
+        var key = Peek.Sel(SelectionKind.Tool, knife.ItemId, knife.Owner, knife.InstanceId);
+        G.PeekEnter(key);
+        Assert.That(G.PeekKeyNow, Is.EqualTo(key), "起点：右栏是这把工具的悬停覆盖");
+        G.ShowAction(ActionRequest.Gather(Orchard, knife.InstanceId), "采集果园块根地");
+        var pops = Ctx.RenderComponent<ActionPops>();
+        await pops.Find("[data-pt=gather-pop-go]").ClickAsync(new MouseEventArgs());
+        await WaitIdle();
+        return key;
+    }
+
+    /// <summary>
+    /// B69b 试玩修复 1（Q1084 A「重新选中后右栏回这张资源卡」）：开工前留着工具的悬停覆盖，结算保留时覆盖结束，
+    /// 右栏是这张资源卡的点选预估（眉标「已选中 · 」、有「本次消耗16.6%」，10/12 再扣 2）。
+    /// </summary>
+    [Test]
+    public async Task PlayFix1_Retain_EndsStaleHover_RailShowsResource()
+    {
+        await HoverToolThenDropGather(12);
+        Assert.That((G.Selected.Kind, G.Selected.Id), Is.EqualTo((SelectionKind.Resource, Orchard)));
+        Assert.That(G.PeekKeyNow, Is.Null, "旧悬停覆盖已结束");
+        var rail = Ctx.RenderComponent<DetailPanel>();
+        Assert.That(rail.Find("[data-pt=pv-consume]").TextContent, Is.EqualTo("本次消耗16.6%"));
+        Assert.That(rail.Markup, Does.Contain("已选中 · "));
+    }
+
+    /// <summary>B69b 试玩修复 1 对照（D38-02）：采空不保留时不动悬停覆盖（仍是那把工具）、不选中，右栏没有资源预估。</summary>
+    [Test]
+    public async Task PlayFix1_NotRetained_KeepsHover()
+    {
+        var key = await HoverToolThenDropGather(2);
+        Assert.That(S.Resources[Orchard].Available, Is.EqualTo(0), "起点：已采空");
+        Assert.That(G.Selected.Kind, Is.EqualTo(SelectionKind.None));
+        Assert.That(G.PeekKeyNow, Is.EqualTo(key), "不保留时悬停覆盖照旧");
+        var rail = Ctx.RenderComponent<DetailPanel>();
+        Assert.That(rail.FindAll("[data-pt=pv-consume]"), Is.Empty);
+    }
+
     /// <summary>
     /// D38-02「上次水瓶已装满」：把空水瓶拖到溪流直接取水，装满 500 毫升后不选中水源卡；
     /// 对照：随身余量只够装 500 毫升的空水壶（没装满）取水后选中原水源卡。

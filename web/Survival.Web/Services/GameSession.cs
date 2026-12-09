@@ -2238,6 +2238,9 @@ public sealed partial class GameSession
         var sel = w.Type == ActionType.Clear
             ? new Selection { Kind = SelectionKind.Clear, Id = w.TargetId }
             : new Selection { Kind = SelectionKind.Resource, Id = w.TargetId };
+        // B69b 试玩修复 1（Q1084 A「重新选中后右栏回这张卡」）：开工前留下的悬停覆盖（如拖工具起手时悬停的那把工具）一并结束，右栏回原对象的预估；
+        // 不保留（上面 return）时不动悬停与焦点
+        PeekClear();
         if (sel.Key == Selected.Key) return;
         ClearSelectionSilently();
         SelectedBatchKey = null;
