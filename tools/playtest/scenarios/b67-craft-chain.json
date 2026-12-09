@@ -51,6 +51,7 @@
     { "key": "ctrl+a" }, { "key": "Backspace" },
     { "type": "钢材" },
     { "expect": "pt=craft-no-match", "textIs": "没有符合条件的配方。", "label": "不跨工坊取锻炉的钢材配方" },
+    { "hover": [4, 4], "label": "鼠标移开（B69a2 起搜索框正下方是当前地点卡的方位按钮：关窗后鼠标停在它上面会触发悬停，右栏换成「前往农野荒地」预测，S02 §D4 悬停预览）" },
     { "key": "Escape", "label": "ESC 关工作区" },
     { "expect": "[data-craft-close]", "absent": true },
     { "expect": "[data-fold=craftchain]", "label": "详情仍是陶壳（选中实物未变）" },

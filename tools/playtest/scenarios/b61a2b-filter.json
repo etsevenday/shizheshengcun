@@ -147,7 +147,7 @@
     { "click": "text==传送到所选地牢父地点", "label": "开发入口：回到地牢父地点" },
     { "key": "Escape", "while": "text==保存并返回标题", "max": 3 },
     { "use": "dlg" },
-    { "click": "text=墓门缓冲", "label": "选去入口缓冲的路线：右栏出进入预告" },
+    { "click": "#loc-d01_01 >> text=墓门缓冲", "label": "选去入口缓冲的路线（点相邻地图卡；B69a2 起当前地点卡上另有「前往墓门缓冲」方位按钮，text=墓门缓冲 会落到它上面直接出发）：右栏出进入预告" },
     { "expectText": "处理后才可饮用：随身脏水2000毫升；按现有净水片/滤芯，最多可处理2000毫升（每批2000毫升）。", "label": "Q1140 原句：4瓶整件正好凑一批、净水片2" },
     { "eval": "([...document.querySelectorAll('[data-water-line]')].find(x => x.textContent.includes('处理后才可饮用')).scrollIntoView({block: 'center'}), true)", "label": "把预告饮水块滚进右栏可视区" },
     { "shot": "dungeon-2000", "mask": [".save"], "clip": ".panel.detail" },
@@ -161,13 +161,13 @@
     { "click": ".g3-actions .primary", "label": "一瓶交给林昭" },
     { "key": "Escape", "while": ".gear-panel", "max": 4 },
     { "expect": "pt=shelf-carried >> pt=card-water_bottle >> text=瓶装脏水", "count": 3 },
-    { "click": "text=墓门缓冲" },
+    { "click": "#loc-d01_01 >> text=墓门缓冲" },
     { "expectText": "处理后才可饮用：随身脏水2000毫升；按现有净水片/滤芯，最多可处理2000毫升（每批2000毫升）。", "label": "Q1176 A：交给林昭的那瓶仍计入全队随身" },
     { "key": "Escape", "while": ".apop", "max": 2 },
 
     { "note": "Q1140 A：放下一瓶，随身1500整件凑不出正好2000 → 最多可处理0" },
     { "click": "pt=shelf-carried >> pt=card-water_bottle >> .card-arrow", "label": "放下一瓶脏水到地面" },
-    { "click": "text=墓门缓冲" },
+    { "click": "#loc-d01_01 >> text=墓门缓冲" },
     { "expectText": "处理后才可饮用：随身脏水1500毫升；按现有净水片/滤芯，最多可处理0毫升（每批2000毫升）。", "label": "Q1140 原句：1500凑不出一批" }
   ]
 }
